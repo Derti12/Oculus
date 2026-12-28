@@ -1,0 +1,164 @@
+package derti.oculus.config;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import org.bukkit.configuration.Configuration;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Owns config.yml. Values missing from the server's copy are taken from the config bundled in
+ * the jar, so updates that add new keys keep working without the admin editing the file. The
+ * file itself is never changed.
+ */
+public final class ConfigManager {
+
+    /** Lists the admin composes: when the file has its own, bundled entries are not mixed in. */
+    private static final List<String> COLLECTIONS = List.of("gui.decor", "lumy.reactions", "notes.categories",
+            "locator-bar.colors", "themes.list", "core.firmware.levels");
+
+    /** Tiles of config-version 1 and where the wires of the current main screen lead. */
+    private static final Map<String, List<Integer>> MOVED_TILES = Map.of(
+            "bank", List.of(20, 20), "notes", List.of(22, 22), "map", List.of(32, 24),
+            "contracts", List.of(28, 38), "radar", List.of(30, 40), "core", List.of(34, 42));
+
+    /**
+     * A bundled value that is different now. A file from before {@code version} that still has the old
+     * one gets the new one; whatever the admin changed stays.
+     */
+    private record Replaced(int version, String path, Object old) {
+    }
+
+    private static final List<Replaced> REPLACED = List.of(
+            new Replaced(4, "bank.gui.icons.fine-player.item-model", "oculus:bank/fine"),
+            new Replaced(4, "bank.gui.icons.empty.item-model", "oculus:gui/empty"),
+            // Notes are called by their titles, not by numbers.
+            new Replaced(5, "notes.gui.view-title",
+                    "<dark_gray>▍</dark_gray><gray>ECHO</gray> <dark_gray>⁄⁄ запись #<id></dark_gray>"),
+            new Replaced(5, "messages.notes-not-found",
+                    "<prefix><gray>Запись</gray> <white>#<id></white> <gray>не найдена.</gray>"),
+            new Replaced(5, "messages.notes-list-entry", "<dark_gray> #<id></dark_gray> <category> <white><title></white>"
+                    + " <dark_gray><date></dark_gray><scheduled> <show> <edit> <delete>"),
+            new Replaced(5, "messages.notes-delete-confirm", "<prefix><gray>Удалить запись</gray> <white>#<id> «<title>»</white>"
+                    + "<gray>? Это необратимо.</gray> <confirm>"),
+            new Replaced(5, "messages.notes-deleted",
+                    "<prefix><gray>Запись</gray> <white>#<id> «<title>»</white> <gray>удалена.</gray>"),
+            new Replaced(5, "messages.notes-draft-existing", "редактирование #<id>"),
+            new Replaced(5, "core.firmware.levels.v2.features",
+                    List.of("<gray>• тема «Индиго» в синем корпусе</gray>", "<gray>• помех меньше</gray>")),
+            new Replaced(5, "core.firmware.levels.v3.features",
+                    List.of("<gray>• тема «Закат» в медном корпусе</gray>", "<gray>• помех ещё меньше</gray>")),
+            new Replaced(5, "core.firmware.levels.v4.features",
+                    List.of("<gray>• тема «Сингулярность» в лиловом корпусе</gray>", "<gray>• помех почти нет</gray>")),
+            new Replaced(5, "messages.notes-saved", "<prefix><white>Запись #<id> «<title>» сохранена.</white>"));
+
+    /** For a short time all windows had big tiles; the slots of those files fit no picture any more. */
+    private static final int BIG_TILES = 3;
+
+    /** Everything that says where a button is. */
+    private static final Pattern PLACES = Pattern.compile(".*(\\.slot|\\.tab-slot|-slots|\\.pattern)");
+
+    private final JavaPlugin plugin;
+    private volatile OculusSettings settings;
+    private int version;
+    private int warnings;
+
+    public ConfigManager(JavaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    /**
+     * (Re)loads config.yml from disk.
+     *
+     * @return number of warnings produced while validating the file
+     */
+    public int load() {
+        plugin.saveDefaultConfig();
+        plugin.reloadConfig();
+        version = plugin.getConfig().getInt("config-version", 1);
+        fillMissing(plugin.getConfig());
+        if (upgrade(plugin.getConfig())) {
+            plugin.getLogger().info("config.yml was written for the windows with big tiles, which are gone: slots and patterns of"
+                    + " the menus are taken from the current layout. To arrange them yourself, set config-version: 4");
+        }
+        SettingsParser parser = new SettingsParser(plugin.getConfig(), plugin.getLogger());
+        settings = parser.parse();
+        warnings = parser.warnings();
+        return warnings;
+    }
+
+    /** {@code config-version} of the file on the server; an older one is brought up to date in memory. */
+    public int version() {
+        return version;
+    }
+
+    /** Warnings of the last {@link #load}. */
+    public int warnings() {
+        return warnings;
+    }
+
+    /**
+     * Copies missing values from the bundled defaults, in memory only. Bukkit's own fallback is
+     * not enough: it is skipped by every getter that is given an explicit fallback value.
+     */
+    static void fillMissing(FileConfiguration config) {
+        Configuration bundled = config.getDefaults();
+        if (bundled == null) {
+            return;
+        }
+        List<String> own = COLLECTIONS.stream()
+                .filter(path -> config.get(path, null) instanceof ConfigurationSection section
+                        && !section.getKeys(false).isEmpty())
+                .map(path -> path + ".")
+                .toList();
+        for (String path : bundled.getKeys(true)) {
+            if (!bundled.isConfigurationSection(path) && !config.contains(path, true)
+                    && own.stream().noneMatch(path::startsWith)) {
+                config.set(path, bundled.get(path));
+            }
+        }
+    }
+
+    /**
+     * Brings an older file to the current layout, in memory only. The slots of the menus must match
+     * the pictures of the pack, so a file written for the big tiles gets them from the bundled config.
+     *
+     * @return whether slots were replaced
+     */
+    static boolean upgrade(FileConfiguration config) {
+        int version = config.getInt("config-version", 1);
+        if (version < 2 && MOVED_TILES.entrySet().stream()
+                .allMatch(tile -> config.getInt("apps." + tile.getKey() + ".slot") == tile.getValue().getFirst()
+                        || config.getInt("apps." + tile.getKey() + ".slot") == tile.getValue().getLast())) {
+            MOVED_TILES.forEach((id, slots) -> config.set("apps." + id + ".slot", slots.getLast()));
+        }
+        Configuration bundled = config.getDefaults();
+        if (bundled == null) {
+            return false;
+        }
+        for (Replaced value : REPLACED) {
+            if (version < value.version() && value.old().equals(config.get(value.path()))) {
+                config.set(value.path(), bundled.get(value.path()));
+            }
+        }
+        if (version != BIG_TILES) {
+            return false;
+        }
+        boolean changed = false;
+        for (String path : bundled.getKeys(true)) {
+            if (PLACES.matcher(path).matches() && !path.startsWith("apps.") && config.contains(path, true)
+                    && !Objects.equals(config.get(path), bundled.get(path))) {
+                config.set(path, bundled.get(path));
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    public OculusSettings settings() {
+        return settings;
+    }
+}

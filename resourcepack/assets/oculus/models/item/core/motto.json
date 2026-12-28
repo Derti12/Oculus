@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/core/motto",
+    "layer1": "oculus:item/core/motto_detail"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/note/lore",
+    "layer1": "oculus:item/note/lore_detail"
+  }
+}

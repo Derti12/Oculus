@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/contract/create",
+    "layer1": "oculus:item/contract/create_detail"
+  }
+}

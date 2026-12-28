@@ -1,0 +1,839 @@
+package derti.oculus.applications.npc;
+
+import com.destroystokyo.paper.ClientOption;
+import derti.oculus.api.ActionResult;
+import derti.oculus.api.CloseReason;
+import derti.oculus.api.OculusNpcApi;
+import derti.oculus.applications.bank.BankManager;
+import derti.oculus.applications.npc.NpcPose.Gesture;
+import derti.oculus.applications.npc.TalkCamera.Shot;
+import derti.oculus.config.NpcSettings;
+import derti.oculus.config.SoundSpec;
+import derti.oculus.config.Text;
+import derti.oculus.config.ThemeSpec;
+import derti.oculus.hud.ActionBar;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Input;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One player talking to a mechanic. The player really stands where they stood all the time; only
+ * their client looks through a {@link TalkCamera} and sees a double in their place. Nothing of it is
+ * visible to others, except that the mechanic turns to the player and moves his hands.
+ */
+final class Conversation {
+
+    /** The slot held meanwhile. The wheel goes to a neighbour of it, keys 1-5 to the answers. */
+    static final int NEUTRAL_SLOT = 6;
+
+    private static final int TO_WIDE = 26;
+    private static final int BETWEEN = 16;
+    private static final int BACK = 14;
+    /** While the button is held, the client repeats the click every four ticks. */
+    private static final int CLICK_GAP = 6;
+    private static final int REFRESH = 10;
+    /** The client looks through the camera by then, so it does not see its own jump. */
+    private static final int STEP_AT = 5;
+    private static final int STEP_TICKS = 14;
+    /** The implant is not in before he has worked for a while. */
+    private static final int WORK_TICKS = NpcPose.TOOL_READY + 30;
+    private static final int MENU_TIMEOUT = 60 * 20;
+
+    private static final int ANSWER_WIDTH = 190;
+    /** Ticks the plate of a finished work can be read before another plugin goes on. */
+    private static final int PLATE_TICKS = 50;
+
+    /**
+     * A piece of what he says that fits on the bar.
+     *
+     * @param first runs when he begins to say it
+     * @param hold  ticks it stays longer than usual
+     */
+    private record Line(Markup words, String speaker, Acting acting, @Nullable Runnable first, int hold) {
+
+        String text() {
+            return words.text();
+        }
+    }
+
+    private final JavaPlugin plugin;
+    private final Player player;
+    private final NpcFigure figure;
+    private final NpcSettings settings;
+    private final Workshop workshop;
+    /** Since the last visit. */
+    private long daysAway;
+    private final ActionBar actionBar;
+    private final ThemeSpec theme;
+    private final boolean pack;
+    private final boolean woken;
+
+    /** Where the player stands during the conversation; a step away from {@link #came} if that was too near. */
+    private final Location stood;
+    private final Location came;
+    private final boolean flew;
+    private final int slot;
+    private final TalkCamera camera;
+    private final Interaction clicks;
+    private final Mannequin twin;
+    private final BossBar upperBar = BossBar.bossBar(TalkText.upper(), 0, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
+
+    private final Deque<Line> lines = new ArrayDeque<>();
+    private Runnable afterwards = () -> { };
+    private @Nullable Line line;
+    /** Letters that are shown, and how far he really is: a cue comes at its letter. */
+    private int spoken;
+    private double said;
+    private int lineAge;
+    private int cue;
+    private int pause;
+    private double speed;
+    /** Ticks since everything of the line was said and done. */
+    private int doneAge;
+    /** Ticks until a gesture that ends by itself gives way to the one of the line. */
+    private int aside;
+    private @Nullable TalkScreen screen;
+    private boolean choosing;
+    private List<String> asked = List.of();
+    private IntConsumer picked = index -> { };
+    /** The question on the bar while the player chooses; empty: which keys to use. */
+    private String prompt = "";
+    /** When the player does not choose. */
+    private Runnable silence = () -> { };
+    /** Another plugin that leads the conversation. */
+    private @Nullable TalkSession guide;
+    private @Nullable CloseReason reason;
+    /** What must not be called from inside of a call of that plugin. */
+    private @Nullable Runnable soon;
+    private int idle;
+    /** Hangs on the left while the player chooses. */
+    private @Nullable Runnable plate;
+    /** The firmware he talks about. */
+    private String firmware = "";
+    private int choice;
+    private int menuAge;
+    private boolean leaving;
+    private boolean stepping;
+    private int worked;
+    private boolean twinShown;
+    private boolean installed;
+    private int age;
+    private int clickedAt;
+    private boolean forward;
+    private boolean backward;
+    private boolean jump;
+    private boolean sneak;
+
+    Conversation(JavaPlugin plugin, Player player, NpcFigure figure, Location npcFeet, NpcSettings settings,
+                 Workshop workshop, ActionBar actionBar, CameraPackets packets, boolean pack) {
+        this.plugin = plugin;
+        this.player = player;
+        this.figure = figure;
+        this.settings = settings;
+        this.workshop = workshop;
+        this.actionBar = actionBar;
+        this.pack = pack;
+        theme = workshop.theme(player);
+        came = player.getLocation();
+        Location back = StepBack.find(player, npcFeet);
+        stood = back == null ? came : back;
+        flew = player.isFlying();
+        slot = player.getInventory().getHeldItemSlot();
+        Input input = player.getCurrentInput();
+        forward = input.isForward();
+        backward = input.isBackward();
+        jump = input.isJump();
+        sneak = input.isSneak();
+
+        player.closeInventory();
+        player.clearActiveItem();
+        player.getInventory().setHeldItemSlot(NEUTRAL_SLOT);
+        actionBar.hold(player);
+        camera = new TalkCamera(plugin, player, stood, npcFeet, packets);
+        clicks = catchClicks();
+        twin = twin(npcFeet);
+        woken = figure.asleep();
+        figure.attend(player);
+        if (pack) {
+            player.showBossBar(upperBar);
+        }
+        quiet();
+    }
+
+    /** His own dialogue, from the config. */
+    void greet() {
+        Workshop.Greeting greeting = workshop.greet(player);
+        daysAway = greeting.days();
+        if (woken) {
+            add("wake", null);
+        }
+        say(greeting.id(), this::ask);
+    }
+
+    Player player() {
+        return player;
+    }
+
+    NpcFigure figure() {
+        return figure;
+    }
+
+    // ── what the player's client sees ────────────────────────────
+
+    /** The camera is always inside of this box, so a click hits it wherever the camera looks. */
+    private Interaction catchClicks() {
+        double reach = 0;
+        double low = 0;
+        double high = 0;
+        for (Location place : camera.places()) {
+            reach = Math.max(reach, Math.max(Math.abs(place.getX() - stood.getX()), Math.abs(place.getZ() - stood.getZ())));
+            low = Math.min(low, place.getY() - stood.getY());
+            high = Math.max(high, place.getY() - stood.getY());
+        }
+        float width = (float) (reach + 2) * 2;
+        float height = (float) (high - low + 4);
+        Interaction box = stood.getWorld().spawn(stood.clone().add(0, low - 2, 0), Interaction.class, created -> {
+            created.setVisibleByDefault(false);
+            created.setPersistent(false);
+            created.setInteractionWidth(width);
+            created.setInteractionHeight(height);
+        });
+        player.showEntity(plugin, box);
+        return box;
+    }
+
+    private Mannequin twin(Location npcFeet) {
+        Location place = came.clone();
+        place.setDirection(npcFeet.toVector().subtract(stood.toVector()).setY(0));
+        place.setPitch(0);
+        return stood.getWorld().spawn(place, Mannequin.class, created -> {
+            created.setVisibleByDefault(false);
+            created.setPersistent(false);
+            created.setProfile(ResolvableProfile.resolvableProfile(player.getPlayerProfile()));
+            created.setSkinParts(player.getClientOption(ClientOption.SKIN_PARTS));
+            created.setMainHand(player.getClientOption(ClientOption.MAIN_HAND));
+            created.setDescription(null);
+            created.setImmovable(true);
+            created.setGravity(false);
+            created.setInvulnerable(true);
+            created.setCollidable(false);
+            created.setSilent(true);
+            created.setBodyYaw(place.getYaw());
+            EntityEquipment worn = created.getEquipment();
+            for (EquipmentSlot part : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
+                worn.setItem(part, player.getInventory().getItem(part).clone(), true);
+            }
+        });
+    }
+
+    // ── what is said ─────────────────────────────────────────────
+
+    private void say(String id, Runnable then) {
+        say(id, null, then);
+    }
+
+    private void say(String id, @Nullable Runnable first, Runnable then) {
+        add(id, first);
+        afterwards = then;
+        next();
+    }
+
+    private void add(String id, @Nullable Runnable first) {
+        List<String> texts = settings.speech().getOrDefault(id, List.of());
+        boolean one = NpcSettings.ONE_OF.contains(id) && !texts.isEmpty();
+        int begin = one ? ThreadLocalRandom.current().nextInt(texts.size()) : 0;
+        Runnable once = first;
+        for (int i = begin; i < (one ? begin + 1 : texts.size()); i++) {
+            Acting acting = Acting.of(id, i, settings.cameraMoves());
+            for (Markup piece : pieces(Markup.parse(fill(texts.get(i))))) {
+                lines.add(new Line(piece, settings.name(), acting, once, 0));
+                once = null;
+            }
+        }
+        if (once != null) { // nothing to say, but something to do
+            once.run();
+        }
+    }
+
+    private static List<Markup> pieces(Markup words) {
+        return words.split(NpcSettings.pieces(words.text()));
+    }
+
+    private String fill(String text) {
+        return workshop.fill(text, player, daysAway, firmware);
+    }
+
+    private void next() {
+        line = lines.poll();
+        lineAge = 0;
+        spoken = 0;
+        said = 0;
+        cue = 0;
+        pause = 0;
+        speed = 1;
+        doneAge = 0;
+        aside = 0;
+        if (line == null) {
+            figure.perform(player, Gesture.STAND);
+            Runnable then = afterwards;
+            afterwards = () -> { };
+            then.run();
+        } else {
+            show(line.acting().shot());
+        }
+    }
+
+    /** Whatever hangs in front of the camera is only right for the place it was made for. */
+    private void show(Shot shot) {
+        if (camera.shot() != shot) {
+            clearScreen();
+            if (choosing || line == null || shot == Shot.FACE || camera.shot() == Shot.EYES) {
+                quiet(); // otherwise the next words are there at once
+            }
+            camera.go(shot, camera.shot() == Shot.EYES ? TO_WIDE : BETWEEN);
+        }
+    }
+
+    private void clearScreen() {
+        if (screen != null) {
+            screen.remove();
+            screen = null;
+        }
+    }
+
+    private TalkScreen screen() {
+        if (screen == null) {
+            screen = new TalkScreen(plugin, player, camera.place(), theme);
+        }
+        return screen;
+    }
+
+    private void speak(Line now) {
+        Gesture gesture = now.acting().gesture();
+        if (lineAge == 0) {
+            figure.perform(player, gesture);
+            if (now.first() != null) {
+                now.first().run();
+            }
+        }
+        lineAge++;
+        if (aside > 0 && --aside == 0) {
+            figure.perform(player, gesture);
+        }
+        int before = spoken;
+        int length = now.text().length();
+        proceed(now.words());
+        spoken = pack ? Math.max(spoken, (int) said) : length;
+        if (spoken != before || lineAge % REFRESH == 0) {
+            write(now);
+        }
+        if (spoken != before && lineAge % 3 == 1) {
+            play(settings.voice());
+        }
+        if (gesture == Gesture.WORK && ++worked >= NpcPose.TOOL_READY && (worked - NpcPose.TOOL_READY) % 14 == 0) {
+            play(settings.work());
+            player.spawnParticle(Particle.ELECTRIC_SPARK, stood.clone().add(0, 1.7, 0), 6, 0.2, 0.15, 0.2, 0.05);
+        }
+        // Long enough to read it, for those who do not click.
+        if (complete(now) && ++doneAge > 26 + length + now.hold() && !busy(now)) {
+            next();
+        }
+    }
+
+    /** One tick of talking: letters up to the next cue, and the cue. */
+    private void proceed(Markup words) {
+        if (pause > 0) {
+            pause--;
+            return;
+        }
+        said = Math.min(words.text().length(), said + settings.lettersPerSecond() / 20.0 * speed);
+        while (cue < words.cues().size() && pause == 0 && words.cues().get(cue).at() <= said) {
+            Markup.Cue now = words.cues().get(cue++);
+            said = now.pause() > 0 ? now.at() : said;
+            pause = now.pause();
+            speed = now.speed() > 0 ? now.speed() : speed;
+            gesture(now);
+        }
+    }
+
+    private void gesture(Markup.Cue now) {
+        if (now.gesture() != null) {
+            figure.perform(player, now.gesture());
+            aside = now.gesture().ticks;
+        }
+    }
+
+    private boolean complete(Line now) {
+        return said >= now.text().length() && cue >= now.words().cues().size() && pause == 0;
+    }
+
+    /** The player does not want to wait: all the words, and the last gesture of them. */
+    private void complete(Markup words) {
+        words.cues().stream().skip(cue).filter(left -> left.gesture() != null).reduce((first, second) -> second).ifPresent(this::gesture);
+        cue = words.cues().size();
+        pause = 0;
+        said = words.text().length();
+        spoken = words.text().length();
+    }
+    /** The last words of the operation wait for his hands. */
+    private boolean busy(Line said) {
+        return said.acting().gesture() == Gesture.WORK && lines.isEmpty() && worked < WORK_TICKS;
+    }
+
+    private void write(Line said) {
+        if (said.text().isEmpty()) {
+            quiet();
+        } else {
+            actionBar.held(player, TalkText.speech(said.speaker(), theme.primary(), said.text(), spoken, pack));
+        }
+    }
+
+    /** Only the bar. */
+    private void quiet() {
+        actionBar.held(player, pack ? TalkText.lower() : Component.empty());
+    }
+
+    // ── answers ──────────────────────────────────────────────────
+
+    private void ask() {
+        ask(workshop.options(player), null);
+    }
+
+    /** @param left shown on the left meanwhile */
+    private void ask(List<String> answers, @Nullable Runnable left) {
+        ask("", answers.stream().map(this::label).toList(), left, index -> answer(answers.get(index)), () -> answer("bye"));
+    }
+
+    private void ask(String question, List<String> labels, @Nullable Runnable left, IntConsumer then, Runnable unanswered) {
+        prompt = question;
+        asked = labels;
+        picked = then;
+        silence = unanswered;
+        plate = left;
+        choosing = true;
+        menuAge = 0;
+        show(Shot.FACE);
+    }
+
+    private void choose() {
+        if (menuAge == 0) {
+            screen().openMenu(asked, Math.min(choice, asked.size() - 1));
+            if (plate != null) {
+                plate.run();
+            }
+        }
+        if (menuAge % REFRESH == 0) {
+            actionBar.held(player, prompt.isEmpty() ? TalkText.hint(settings.hint(), pack)
+                    : TalkText.speech(settings.name(), theme.primary(), prompt, prompt.length(), pack));
+        }
+        if (++menuAge > MENU_TIMEOUT) {
+            closeMenu();
+            silence.run();
+        }
+    }
+
+    private String label(String option) {
+        // Whoever has asked it twice does not believe him any more.
+        return fill(settings.options().get(option.equals("harm") && workshop.doubts(player) >= 2 ? "harm-again" : option));
+    }
+
+    private void showPlate(String id, List<String> lines, int seconds) {
+        if (camera.shot() == Shot.FACE && camera.arrived()) {
+            NpcSettings.Toast toast = settings.toasts().get(id);
+            screen().showPlate(fill(toast.title()), NpcSettings.wrap(lines, NpcSettings.Toast.LINE), seconds);
+        }
+    }
+
+    /** The plate that tells what was done. */
+    private void done(String id) {
+        play(settings.installed());
+        showPlate(id, settings.toasts().get(id).lines().stream().map(this::fill).toList(), settings.toastSeconds());
+    }
+
+    private void refuse(String why) {
+        say(why, this::ask);
+    }
+
+    private void closeMenu() {
+        choosing = false;
+        if (screen != null) {
+            screen.closeMenu();
+        }
+    }
+
+    private void answer(String option) {
+        switch (option) {
+            case "who" -> say(option, this::ask);
+            case "harm" -> say(workshop.doubt(player), this::ask);
+            case "cure" -> say("cure-offer", () -> ask(List.of("cure-yes", "refuse"), null));
+            case "cure-yes" -> {
+                BankManager.Payment payment = workshop.afford(player);
+                if (payment == BankManager.Payment.OK) {
+                    work("cure-work", this::cure);
+                } else {
+                    refuse(Workshop.refusal(payment));
+                }
+            }
+            case "upgrade" -> {
+                firmware = workshop.nextFirmware(player);
+                say("upgrade-offer", () -> ask(List.of("upgrade-yes", "refuse"),
+                        () -> showPlate("price", workshop.price(player), MENU_TIMEOUT / 20)));
+            }
+            case "upgrade-yes" -> {
+                if (workshop.canUpgrade(player)) {
+                    work("upgrade-work", this::upgrade);
+                } else {
+                    refuse("upgrade-poor");
+                }
+            }
+            case "refuse" -> refuse("declined");
+            case "install" -> {
+                if (workshop.hasImplant(player)) {
+                    say("already", this::ask);
+                } else {
+                    work("install", () -> say("installed", this::install, this::ask));
+                }
+            }
+            default -> say("bye", this::leave);
+        }
+        choice = 0;
+    }
+
+    private void work(String id, Runnable then) {
+        worked = 0;
+        say(id, then);
+    }
+
+    /** He is paid only now: whoever leaves in the middle keeps the money and the virus. */
+    private void cure() {
+        String result = workshop.cure(player);
+        if (result.equals("cured")) {
+            say(result, () -> done("cured"), this::ask);
+        } else {
+            refuse(result);
+        }
+    }
+
+    private void upgrade() {
+        if (workshop.upgrade(player)) {
+            firmware = workshop.firmware(player);
+            say("upgraded", () -> done("upgraded"), this::ask);
+        } else {
+            refuse("upgrade-poor");
+        }
+    }
+
+    /** The activation itself waits for the end of the conversation; if the player leaves, for the next join. */
+    private void install() {
+        installed |= workshop.install(player);
+        done("installed");
+    }
+
+    /** Whether the implant was put in during this conversation. */
+    boolean installed() {
+        return installed;
+    }
+
+    // ── led by another plugin ────────────────────────────────────
+
+    void guide(TalkSession session) {
+        guide = session;
+    }
+
+    @Nullable TalkSession guide() {
+        return guide;
+    }
+
+    /** @param shot {@code null}: the camera stays; @param gesture {@code null}: he just talks */
+    void tell(Markup words, @Nullable String speaker, @Nullable Shot shot, @Nullable Gesture gesture, Runnable then) {
+        Shot from = shot != null ? shot : camera.shot() == Shot.EYES ? Shot.WIDE : camera.shot();
+        Acting acting = new Acting(settings.cameraMoves() || from == Shot.FACE ? from : Shot.WIDE, gesture == null ? Gesture.TALK : gesture);
+        pieces(words).forEach(piece -> lines.add(new Line(piece, speaker == null ? settings.name() : speaker, acting, null, 0)));
+        afterwards = then;
+        next();
+    }
+
+    /** What does not fit on the bar is said before the answers appear. */
+    void question(String text, List<String> answers, IntConsumer then) {
+        choice = 0;
+        List<String> labels = answers.stream().map(answer -> Text.fit(Markup.parse(OculusNpcApi.escape(answer)).text(), ANSWER_WIDTH)).toList();
+        List<String> pieces = NpcSettings.pieces(text);
+        if (pieces.size() < 2) {
+            ask(text, labels, null, then, () -> leave(CloseReason.TIMEOUT));
+            return;
+        }
+        String last = pieces.getLast();
+        tell(new Markup(String.join(" ", pieces.subList(0, pieces.size() - 1)), List.of()), null, null, null,
+                () -> ask(last, labels, null, then, () -> leave(CloseReason.TIMEOUT)));
+    }
+
+    ActionResult check(String action) {
+        return workshop.check(player, action);
+    }
+
+    void act(String action, Consumer<ActionResult> then) {
+        ActionResult possible = check(action);
+        if (possible != ActionResult.SUCCESS) {
+            soon = () -> then.accept(possible);
+            return;
+        }
+        worked = 0;
+        lines.add(silent(Shot.WIDE, Gesture.WORK, null, 0));
+        afterwards = () -> {
+            ActionResult result = switch (action) {
+                case Catalog.IMPLANT -> {
+                    boolean done = workshop.install(player);
+                    installed |= done;
+                    yield done ? ActionResult.SUCCESS : ActionResult.CANCELLED;
+                }
+                case Catalog.CURE -> switch (workshop.cure(player)) {
+                    case "cured" -> ActionResult.SUCCESS;
+                    case "healthy" -> ActionResult.CANCELLED;
+                    default -> ActionResult.FAILED;
+                };
+                default -> workshop.upgrade(player) ? ActionResult.SUCCESS : ActionResult.FAILED;
+            };
+            if (result != ActionResult.SUCCESS) {
+                then.accept(result);
+                return;
+            }
+            firmware = workshop.firmware(player);
+            String plate = switch (action) {
+                case Catalog.IMPLANT -> "installed";
+                case Catalog.CURE -> "cured";
+                default -> "upgraded";
+            };
+            lines.add(silent(Shot.FACE, Gesture.STAND, () -> done(plate), PLATE_TICKS));
+            afterwards = () -> then.accept(result);
+            next();
+        };
+        next();
+    }
+
+    private Line silent(Shot shot, Gesture gesture, @Nullable Runnable first, int hold) {
+        return new Line(new Markup("", List.of()), settings.name(), new Acting(shot, gesture), first, hold);
+    }
+
+    /** Whether the camera goes back already: nothing is said or asked any more. */
+    boolean leaving() {
+        return leaving;
+    }
+
+    CloseReason reason(boolean connected) {
+        return reason != null ? reason : connected ? CloseReason.INTERRUPTED : CloseReason.QUIT;
+    }
+
+    void leave(CloseReason why) {
+        reason = why;
+        lines.clear();
+        line = null;
+        choosing = false;
+        soon = null;
+        leave();
+    }
+
+    private void leave() {
+        leaving = true;
+        clearScreen();
+        if (pack) {
+            player.hideBossBar(upperBar);
+        }
+        actionBar.held(player, Component.empty());
+        figure.dismiss(player, settings);
+        camera.go(Shot.EYES, BACK);
+    }
+
+    // ── time ─────────────────────────────────────────────────────
+
+    /** @return false when it is over and has to be closed */
+    boolean tick() {
+        age++;
+        camera.tick();
+        if (stood != came && age >= STEP_AT && age <= STEP_AT + STEP_TICKS) {
+            stepBack();
+        }
+        boolean inside = camera.insideHead(twin.getLocation());
+        if (inside == twinShown) { // a head right in front of the camera is no good sight
+            twinShown = !inside;
+            if (twinShown) {
+                player.showEntity(plugin, twin);
+            } else {
+                player.hideEntity(plugin, twin);
+            }
+        }
+        if (screen != null) {
+            screen.tick();
+        }
+        if (guide != null && !leaving) {
+            lead();
+        }
+        if (leaving || choosing ? !camera.arrived() : !camera.ready()) {
+            if (!leaving && age % REFRESH == 0) {
+                quiet();
+            }
+            return true;
+        }
+        if (leaving) {
+            return false;
+        }
+        if (choosing) {
+            choose();
+        } else if (line != null) {
+            speak(line);
+        }
+        return true;
+    }
+
+    private void lead() {
+        if (soon != null) {
+            Runnable now = soon;
+            soon = null;
+            now.run();
+        }
+        if (leaving || line != null || choosing) {
+            idle = 0;
+        } else if (++idle > MENU_TIMEOUT) {
+            leave(CloseReason.TIMEOUT);
+        } else if (idle > 1 && camera.shot() == Shot.EYES) {
+            show(Shot.WIDE); // the plugin has said nothing yet
+        }
+    }
+
+    /** The player is there at once, the double that they see walks. */
+    private void stepBack() {
+        if (age == STEP_AT) {
+            stepping = true;
+            player.teleport(stood);
+            stepping = false;
+        }
+        Location place = came.clone().add(stood.clone().subtract(came).multiply(NpcPose.smooth((age - STEP_AT) / (double) STEP_TICKS)));
+        place.setRotation(twin.getYaw(), 0);
+        twin.teleport(place);
+    }
+
+    /** Whether the teleport that happens now is a part of the conversation. */
+    boolean stepping() {
+        return stepping;
+    }
+
+    /** Gives the player everything back. @param connected false when they have just left the server */
+    void close(boolean connected) {
+        clearScreen();
+        figure.dismiss(player, settings);
+        player.getInventory().setHeldItemSlot(slot);
+        actionBar.release(player);
+        if (connected) {
+            player.hideBossBar(upperBar);
+            camera.remove();
+            if (flew && player.getAllowFlight()) {
+                player.setFlying(true);
+            }
+            player.sendActionBar(Component.empty());
+        } else {
+            camera.discard();
+        }
+        twin.remove();
+        clicks.remove();
+    }
+
+    /** Where the player stood and looked: the mouse turned them all the time. */
+    Location stood() {
+        return stood;
+    }
+
+    // ── input ────────────────────────────────────────────────────
+
+    void click() {
+        boolean held = age - clickedAt < CLICK_GAP;
+        clickedAt = age;
+        if (!held) {
+            confirm();
+        }
+    }
+
+    private void confirm() {
+        if (leaving || (choosing ? !camera.arrived() : !camera.ready())) {
+            return;
+        }
+        if (choosing) {
+            if (menuAge > 0 && screen != null) {
+                play(settings.confirm());
+                int selected = screen.selected();
+                closeMenu();
+                picked.accept(selected);
+            }
+        } else if (line != null && lineAge > 0) {
+            if (pack && !complete(line)) {
+                complete(line.words());
+                write(line);
+            } else if (!busy(line)) {
+                next();
+            }
+        }
+    }
+
+    /** The wheel or a number key. */
+    void slot(int wanted) {
+        if (!choosing || menuAge == 0 || screen == null || wanted == NEUTRAL_SLOT) {
+            return;
+        }
+        if (wanted < NEUTRAL_SLOT - 1) {
+            if (wanted < asked.size()) {
+                select(wanted);
+            }
+        } else {
+            select(screen.selected() + (wanted > NEUTRAL_SLOT ? 1 : -1));
+        }
+    }
+
+    void input(Input input) {
+        if (choosing && menuAge > 0 && screen != null) {
+            if (input.isForward() && !forward) {
+                select(screen.selected() - 1);
+            }
+            if (input.isBackward() && !backward) {
+                select(screen.selected() + 1);
+            }
+        }
+        boolean jumped = input.isJump() && !jump;
+        boolean ducked = input.isSneak() && !sneak;
+        forward = input.isForward();
+        backward = input.isBackward();
+        jump = input.isJump();
+        sneak = input.isSneak();
+        if (jumped) {
+            confirm();
+        } else if (ducked && !leaving) {
+            leave(CloseReason.LEFT);
+        }
+    }
+
+    private void select(int option) {
+        if (screen != null) {
+            screen.select(option);
+            play(settings.select());
+        }
+    }
+
+    private void play(@Nullable SoundSpec sound) {
+        if (sound != null) {
+            sound.play(player);
+        }
+    }
+}

@@ -1,0 +1,33 @@
+{
+  "providers": [
+    { "type": "space", "advances": { " ": 4, "\uF800": 1, "\uF810": -1, "\uF801": 2, "\uF811": -2, "\uF802": 4, "\uF812": -4, "\uF803": 8, "\uF813": -8, "\uF804": 16, "\uF814": -16, "\uF805": 32, "\uF815": -32, "\uF806": 64, "\uF816": -64, "\uF807": 128, "\uF817": -128, "\uF808": 256, "\uF818": -256 } },
+    { "type": "bitmap", "file": "oculus:hud/plate.png", "height": 20, "ascent": -44, "chars": ["\uE000"] },
+    { "type": "bitmap", "file": "oculus:hud/plate_screen.png", "height": 20, "ascent": -44, "chars": ["\uE001"] },
+    { "type": "bitmap", "file": "oculus:hud/thermometer.png", "height": 9, "ascent": -50, "chars": ["\uE002"] },
+    { "type": "bitmap", "file": "oculus:hud/heat_cell.png", "height": 10, "ascent": -49, "chars": ["\uE003"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_0.png", "height": 68, "ascent": 31, "chars": ["\uE100"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_1.png", "height": 68, "ascent": 31, "chars": ["\uE101"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_2.png", "height": 68, "ascent": 31, "chars": ["\uE102"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_3.png", "height": 68, "ascent": 31, "chars": ["\uE103"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_4.png", "height": 68, "ascent": 31, "chars": ["\uE104"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_5.png", "height": 68, "ascent": 31, "chars": ["\uE105"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_6.png", "height": 68, "ascent": 31, "chars": ["\uE106"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_7.png", "height": 68, "ascent": 31, "chars": ["\uE107"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_8.png", "height": 68, "ascent": 31, "chars": ["\uE108"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_9.png", "height": 68, "ascent": 31, "chars": ["\uE109"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_10.png", "height": 68, "ascent": 31, "chars": ["\uE10A"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_11.png", "height": 68, "ascent": 31, "chars": ["\uE10B"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_12.png", "height": 68, "ascent": 31, "chars": ["\uE10C"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_13.png", "height": 68, "ascent": 31, "chars": ["\uE10D"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_14.png", "height": 68, "ascent": 31, "chars": ["\uE10E"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_15.png", "height": 68, "ascent": 31, "chars": ["\uE10F"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_16.png", "height": 68, "ascent": 31, "chars": ["\uE110"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_17.png", "height": 68, "ascent": 31, "chars": ["\uE111"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_18.png", "height": 68, "ascent": 31, "chars": ["\uE112"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_19.png", "height": 68, "ascent": 31, "chars": ["\uE113"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_20.png", "height": 68, "ascent": 31, "chars": ["\uE114"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_21.png", "height": 68, "ascent": 31, "chars": ["\uE115"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_22.png", "height": 68, "ascent": 31, "chars": ["\uE116"] },
+    { "type": "bitmap", "file": "oculus:hud/sweat_23.png", "height": 68, "ascent": 31, "chars": ["\uE117"] }
+  ]
+}

@@ -1,0 +1,6 @@
+# LF everywhere: the hash of the resource pack must not depend on the computer it is built on.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.zip binary

@@ -1,0 +1,67 @@
+package derti.oculus.applications.npc;
+
+import derti.oculus.api.NpcInfo;
+import derti.oculus.api.NpcOption;
+import derti.oculus.api.NpcSession;
+import derti.oculus.api.OculusNpcApi;
+import derti.oculus.applications.npc.NpcPose.Gesture;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+
+/** What {@link NpcManager} can do for other plugins. */
+public final class NpcApi implements OculusNpcApi {
+
+    private final NpcManager npcs;
+
+    public NpcApi(NpcManager npcs) {
+        this.npcs = npcs;
+    }
+
+    @Override
+    public Collection<NpcInfo> npcs() {
+        return npcs.infos();
+    }
+
+    @Override
+    public List<NpcOption> gestures() {
+        return Catalog.GESTURE_OPTIONS;
+    }
+
+    @Override
+    public List<NpcOption> shots() {
+        return Catalog.SHOT_OPTIONS;
+    }
+
+    @Override
+    public List<NpcOption> actions() {
+        return Catalog.ACTION_OPTIONS;
+    }
+
+    @Override
+    public List<NpcOption> tags() {
+        return Catalog.TAG_OPTIONS;
+    }
+
+    @Override
+    public boolean preview(Player player, String npcId, String gestureId) {
+        thread();
+        Gesture gesture = Catalog.GESTURES.get(gestureId);
+        return gesture != null && npcs.preview(player, npcId, gesture);
+    }
+
+    @Override
+    public Optional<NpcSession> open(Plugin owner, Player player, String npcId) {
+        thread();
+        return Optional.ofNullable(npcs.open(owner, player, npcId));
+    }
+
+    private static void thread() {
+        if (!Bukkit.isPrimaryThread()) {
+            throw new IllegalStateException("only from the main thread");
+        }
+    }
+}

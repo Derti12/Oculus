@@ -1,0 +1,2312 @@
+# ╔══════════════════════════════════════════════════════════════╗
+# ║  OCULUS // нейроинтерфейс — основная конфигурация            ║
+# ╚══════════════════════════════════════════════════════════════╝
+# Все тексты — MiniMessage: https://docs.advntr.dev/minimessage/format.html
+# Пустая строка в сообщении ("") отключает это сообщение.
+
+config-version: 5
+
+# ── Ресурспак ────────────────────────────────────────────────────
+# Готовый пак лежит внутри плагина (и отдельно: Oculus-ResourcePack.zip). Раздать его можно
+# двумя способами:
+#   1) host.enabled: true — плагин сам отдаёт пак игрокам (нужен открытый порт);
+#   2) залить zip на хостинг, прописать ссылку в server.properties и включить enabled.
+# Тогда применяются item-model из иконок, фоны окон и эффекты.
+# Без пака item-model НЕ применяется, иначе предметы были бы «фиолетово-чёрными».
+#
+# Загрузка пака проверяется У КАЖДОГО игрока (PlayerResourcePackStatusEvent):
+# игрок, отклонивший пак или не скачавший его, видит ванильные иконки меню,
+# обычный заголовок меню и ванильные эффекты вместо шейдера.
+resource-pack:
+  enabled: false
+  # UUID паков Oculus, которые считаются «паком Oculus». Пусто — подходит любой
+  # успешно загруженный пак (удобно, если пак один). Если сервер раздаёт несколько
+  # паков, укажите id пака Oculus, иначе чужой пак будет принят за него.
+  pack-ids: []
+  # Встроенная раздача пака. public-url — адрес сервера, каким его видят игроки.
+  host:
+    enabled: false
+    bind: "0.0.0.0"
+    port: 8163
+    public-url: "http://127.0.0.1:8163"
+    # true — без пака на сервер не пустит.
+    required: false
+    prompt: "<gray>Интерфейс Oculus: иконки, фоны и эффекты.</gray>"
+
+# ── Хранилище ────────────────────────────────────────────────────
+storage:
+  # Как часто сбрасывать изменённые данные игроков на диск (секунды).
+  # Запись выполняется в отдельном потоке и только если данные менялись.
+  autosave-interval-seconds: 300
+
+# ── Общие настройки GUI ─────────────────────────────────────────
+gui:
+  # Защита от спама кликами по кнопкам меню.
+  click-cooldown-ms: 250
+  date-format: "dd.MM.yyyy HH:mm"
+  # "system" — часовой пояс сервера, либо например "Europe/Moscow".
+  timezone: "system"
+  sounds:
+    open:  { key: "minecraft:block.beacon.power_select", volume: 0.35, pitch: 1.9 }
+    click: { key: "minecraft:ui.button.click",           volume: 0.45, pitch: 1.7 }
+    deny:  { key: "minecraft:block.note_block.bass",     volume: 0.6,  pitch: 0.5 }
+
+  # Декоративные элементы для сеток (pattern) всех меню.
+  decor:
+    B:
+      material: BLACK_STAINED_GLASS_PANE
+      hide-tooltip: true
+      item-model: "oculus:gui/blank"
+      custom-model-data: ["oculus_frame"]
+    "-":
+      material: GRAY_STAINED_GLASS_PANE
+      hide-tooltip: true
+      item-model: "oculus:gui/blank"
+      custom-model-data: ["oculus_scanline"]
+
+  # Общая рамка и навигация окон приложений (6 строк) — единый стиль всех приложений.
+  app-frame:
+    pattern:
+      - "BBBBBBBBB"
+      - "B-------B"
+      - "B.......B"
+      - "B.......B"
+      - "B.......B"
+      - "BBBBBBBBB"
+    navigation:
+      back:
+        slot: 49
+        icon:
+          material: GRAY_DYE
+          item-model: "oculus:gui/back"
+          custom-model-data: ["oculus_back"]
+          name: "<gray>↩ Назад</gray>"
+      previous:
+        slot: 48
+        icon:
+          material: ARROW
+          item-model: "oculus:gui/previous"
+          custom-model-data: ["oculus_previous"]
+          name: "<gray>◂ Предыдущая</gray>"
+          lore:
+            - "<dark_gray>страница <page> из <pages></dark_gray>"
+      next:
+        slot: 50
+        icon:
+          material: SPECTRAL_ARROW
+          item-model: "oculus:gui/next"
+          custom-model-data: ["oculus_next"]
+          name: "<gray>Следующая ▸</gray>"
+          lore:
+            - "<dark_gray>страница <page> из <pages></dark_gray>"
+
+  # Кнопки на правом краю терминала. Работают во всех окнах.
+  side-buttons:
+    home:
+      slot: 26
+      icon:
+        material: COMPASS
+        item-model: "oculus:key/home"
+        name: "<white>Главный экран</white>"
+    theme:
+      slot: 35
+      icon:
+        material: BRUSH
+        item-model: "oculus:key/theme"
+        name: "<white>Сменить тему</white>"
+    lumy:
+      slot: 44
+      icon:
+        material: GLOWSTONE_DUST
+        item-model: "oculus:key/lumi"
+        name: "<white>Позвать Люми</white>"
+
+  main-menu:
+    rows: 6
+    title: "<dark_gray>▍</dark_gray><gray>OCULUS</gray> <dark_gray>⁄⁄ нейроинтерфейс</dark_gray>"
+    # Заголовок для игроков с ресурспаком. Фон окна по теме игрока добавляется сам.
+    title-resource-pack: "<white>OCULUS</white> <dark_gray>⁄⁄ нейроинтерфейс</dark_gray>"
+
+    # Загрузка интерфейса при /oculus: рамка раскрывается, плитки появляются по одной.
+    boot:
+      enabled: true
+      interval-ticks: 1
+      tile-sound: { key: "minecraft:block.note_block.hat", volume: 0.4, pitch: 1.2 }
+
+    # Декоративная сетка: по символу на слот (9 символов в строке).
+    # "." — пустой слот. Остальные символы описываются в gui.decor.
+    # Слоты статуса, кнопки выхода и приложений рисуются поверх сетки.
+    pattern:
+      - "BBBBBBBBB"
+      - "B-------B"
+      - "B.......B"
+      - "B.......B"
+      - "B-------B"
+      - "BBBBBBBBB"
+
+    status:
+      slot: 4
+      icon:
+        material: ENDER_EYE
+        glint: true
+        item-model: "oculus:gui/status"
+        custom-model-data: ["oculus_status"]
+        name: "<white>◉ OCULUS</white> <dark_gray>⁄⁄</dark_gray> <gray>сеанс активен</gray>"
+        lore:
+          - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+          - "<gray>Носитель </gray><dark_gray>›</dark_gray> <white><player></white>"
+          - "<gray>Серийный № </gray><dark_gray>›</dark_gray> <white><serial></white>"
+          - "<gray>Синхронизация </gray><dark_gray>›</dark_gray> <white><installed_at></white>"
+          - "<gray>Модули в сети </gray><dark_gray>›</dark_gray> <white><online></white><dark_gray>/</dark_gray><gray><total></gray>"
+          - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+
+    close:
+      slot: 49
+      icon:
+        material: GRAY_DYE
+        item-model: "oculus:gui/power"
+        custom-model-data: ["oculus_power"]
+        name: "<gray>⏻ Отключить интерфейс</gray>"
+        lore:
+          - "<dark_gray>Закрыть сеанс Oculus.</dark_gray>"
+
+    # Строка состояния, добавляемая в конец описания каждого приложения.
+    app-status:
+      online:   "<dark_gray>[</dark_gray><white>● В СЕТИ</white><dark_gray>]</dark_gray> <gray>ЛКМ — запустить</gray>"
+      offline:  "<dark_gray>[</dark_gray><gray>○ НЕ УСТАНОВЛЕН</gray><dark_gray>]</dark_gray> <dark_gray>модуль отсутствует в сборке</dark_gray>"
+      disabled: "<dark_gray>[</dark_gray><dark_gray>× ОТКЛЮЧЁН</dark_gray><dark_gray>]</dark_gray> <dark_gray>отключён администратором</dark_gray>"
+    # Строка на плитке, когда в приложении есть новое (записи, почта контрактов).
+    badge: "<#FFD35A>● новое: <count></#FFD35A>"
+
+# ── Приложения главного меню ─────────────────────────────────────
+# Порядок, слоты и вид плиток. Ключ — идентификатор приложения в коде.
+# С ресурспаком линии на экране ведут к слотам 20, 22, 24 и 38, 40, 42.
+# Люми здесь нет: её кнопка — на правом краю терминала (gui.side-buttons.lumy).
+# Новое приложение = новый класс OculusApp + новая секция здесь;
+# главное меню переписывать не нужно.
+apps:
+  bank:
+    enabled: true
+    slot: 20
+    icon:
+      material: GOLD_NUGGET
+      item-model: "oculus:app/vault"
+      custom-model-data: ["oculus_app_bank"]
+      name: "<white>⟦ VAULT ⟧</white> <dark_gray>⁄⁄</dark_gray> <gray>банк</gray>"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<gray>Счёт в алмазной руде: вклады,</gray>"
+        - "<gray>переводы, казна сервера.</gray>"
+        - ""
+  notes:
+    enabled: true
+    slot: 22
+    icon:
+      material: PAPER
+      item-model: "oculus:app/echo"
+      custom-model-data: ["oculus_app_notes"]
+      name: "<white>⟦ ECHO ⟧</white> <dark_gray>⁄⁄</dark_gray> <gray>лента записей</gray>"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<gray>События, хроники мира</gray>"
+        - "<gray>и важные объявления.</gray>"
+        - ""
+  radar:
+    enabled: true
+    slot: 40
+    icon:
+      material: RECOVERY_COMPASS
+      item-model: "oculus:app/pulse"
+      custom-model-data: ["oculus_app_radar"]
+      name: "<white>⟦ PULSE ⟧</white> <dark_gray>⁄⁄</dark_gray> <gray>радар</gray>"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<gray>Полоса с метками игроков:</gray>"
+        - "<gray>кого видеть и кому быть видным.</gray>"
+        - ""
+  map:
+    enabled: true
+    slot: 24
+    icon:
+      material: COMPASS
+      item-model: "oculus:app/vector"
+      custom-model-data: ["oculus_app_map"]
+      name: "<white>⟦ VECTOR ⟧</white> <dark_gray>⁄⁄</dark_gray> <gray>навигатор</gray>"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<gray>Проложенные маршруты</gray>"
+        - "<gray>и сопровождение по точкам.</gray>"
+        - ""
+  contracts:
+    enabled: true
+    slot: 38
+    icon:
+      material: FILLED_MAP
+      item-model: "oculus:app/nexus"
+      custom-model-data: ["oculus_app_contracts"]
+      name: "<white>⟦ NEXUS ⟧</white> <dark_gray>⁄⁄</dark_gray> <gray>контракты</gray>"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<gray>Заказы игроков:</gray>"
+        - "<gray>принеси, сдай, получи награду.</gray>"
+        - ""
+  core:
+    enabled: true
+    slot: 42
+    icon:
+      material: NETHERITE_SCRAP
+      item-model: "oculus:app/core"
+      custom-model-data: ["oculus_app_core"]
+      name: "<white>⟦ CORE ⟧</white> <dark_gray>⁄⁄</dark_gray> <gray>ядро импланта</gray>"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<gray>Диагностика, прошивка,</gray>"
+        - "<gray>темы и настройки.</gray>"
+        - ""
+
+# ── VAULT // Банк ───────────────────────────────────────────────
+# Собственный банк Oculus. Валюта — АР: 1 АР = 1 алмазная руда. Счета, штрафы, счета на оплату
+# и история лежат в plugins/Oculus/bank.db (SQLite) и записываются сразу, при каждой операции.
+#   /bank                                  — счёт
+#   /bank fine <ник> <сумма> [причина]     — штраф, право bank.fine
+#   /bank pardon <ник>                     — снять штрафы, право bank.fine
+#   /kazna                                 — казна, право bankkazna.use; выдача — bank.admin
+# Пока штраф не оплачен, работают только пополнение и оплата штрафа.
+bank:
+  # true — /bank работает только с имплантом, как остальные приложения.
+  require-implant: false
+  # Суммы на кнопках, до семи. Восьмая кнопка — ввести свою.
+  amounts: [1, 2, 4, 8, 16, 32, 64]
+  # Наибольшая сумма, которую можно ввести вручную, и наибольший штраф.
+  max-amount: 100000
+  max-fine: 10000
+  # Сколько неоплаченных счетов может выставить один игрок.
+  max-invoices: 5
+  # Сколько секунд ждать ответа в чате (ник, сумма).
+  answer-seconds: 30
+
+  # Перенос счетов из старого банка. Выполняется один раз; старый файл не меняется.
+  # Старый плагин нужно убрать из plugins, а его папку с базой оставить.
+  # Если таблицы не удалось распознать, банк останется закрытым, а в консоли появится описание
+  # базы: тогда задайте запросы вручную и выполните /oculus reload.
+  import:
+    # Путь от папки plugins. Пустая строка — не переносить.
+    file: "LMPX-BankPlugin/bank.db"
+    # Столбцы по порядку: владелец (UUID или ник), ник (можно без него), баланс.
+    accounts-query: ""
+    # Неоплаченные штрафы: владелец, сумма, причина, кто выписал (два последних не обязательны).
+    # none — штрафов не было.
+    fines-query: ""
+    # Одно число. none — казны не было.
+    treasury-query: ""
+
+  sounds:
+    done: { key: "minecraft:block.amethyst_block.chime", volume: 0.8, pitch: 1.4 }
+    fine: { key: "minecraft:block.note_block.didgeridoo", volume: 0.8, pitch: 0.7 }
+
+  gui:
+    # Заголовок окна без ресурспака. С паком название пишется на панели.
+    title: "<dark_gray>▍</dark_gray><gray>VAULT</gray> <dark_gray>⁄⁄ <caption></dark_gray>"
+    # Названия экранов: до 12 букв, только кириллица и пробел — таков шрифт панели.
+    captions:
+      bank: "Банк"
+      withdraw: "Вывод"
+      transfer: "Перевод"
+      donate: "В казну"
+      invoice: "Новый счёт"
+      issue: "Выдача"
+      grant: "Выплата"
+      history: "Выписка"
+      treasury-history: "Учёт казны"
+      invoices: "Счета"
+      donors: "Меценаты"
+      treasury: "Казна"
+      fines: "Штрафы"
+    # Цвета банка вместо цветов темы игрока.
+    colors:
+      account:  { primary: "#F2C691", secondary: "#CFA078", muted: "#9A6B4C" }
+      treasury: { primary: "#CDEBB0", secondary: "#9CC79A", muted: "#5F8F72" }
+    # Кнопка выхода, когда /bank открыт без импланта.
+    close: "<gray>Закрыть</gray>"
+    # Добавляется к кнопкам, пока не оплачен штраф.
+    locked: "<#FF5468>× сначала оплатите штраф</#FF5468>"
+    # Что делает нажатие на сумму. other — вторая сторона операции в выписке.
+    actions:
+      withdraw: "<gray>ЛКМ — забрать рудой</gray>"
+      donate: "<gray>ЛКМ — пожертвовать в казну</gray>"
+      transfer: "<gray>ЛКМ — и напишите ник в чат</gray>"
+      # Сумма выбирается для игрока, чьё досье открыто.
+      transfer-to: "<gray>ЛКМ — перевести игроку</gray> <white><player></white>"
+      invoice: "<gray>ЛКМ — и напишите ник в чат</gray>"
+      issue: "<gray>ЛКМ — забрать из казны рудой</gray>"
+      grant: "<gray>ЛКМ — и напишите ник в чат</gray>"
+      other: "<gray><other></gray>"
+    # Названия операций в выписке.
+    history:
+      deposit: "Пополнение"
+      withdraw: "Вывод рудой"
+      transfer-out: "Перевод игроку"
+      transfer-in: "Перевод от игрока"
+      donate: "Взнос в казну"
+      donation: "Взнос"
+      fine: "Оплата штрафа"
+      fine-income: "Штраф"
+      invoice-out: "Оплата счёта"
+      invoice-in: "Счёт оплачен"
+      issue: "Выдача рудой"
+      grant-out: "Выплата игроку"
+      grant-in: "Выплата из казны"
+      mechanic: "Лечение импланта"
+      mechanic-income: "Лечение у механика"
+      import: "Перенос из старого банка"
+    icons:
+      # Баланс предметом — только без ресурспака; с ним число написано на панели.
+      balance:
+        material: DEEPSLATE_DIAMOND_ORE
+        name: "<white>На счёте <amount></white>"
+        lore: ["<gray>1 АР = 1 алмазная руда</gray>"]
+      treasury-balance:
+        material: DEEPSLATE_DIAMOND_ORE
+        name: "<white>В казне <amount></white>"
+        lore: ["<gray>Взносы и штрафы игроков</gray>"]
+      deposit:
+        material: HOPPER
+        item-model: "oculus:bank/deposit"
+        name: "<white>Положить</white>"
+        lore:
+          - "<gray>ЛКМ — вся алмазная руда из руки</gray>"
+          - "<gray>Shift + клик — вся из инвентаря</gray>"
+          - "<dark_gray>обычная или глубинносланцевая</dark_gray>"
+      withdraw:
+        material: DISPENSER
+        item-model: "oculus:bank/withdraw"
+        name: "<white>Вывести</white>"
+        lore: ["<gray>Забрать глубинносланцевой рудой</gray>"]
+      transfer:
+        material: ENDER_PEARL
+        item-model: "oculus:bank/transfer"
+        name: "<white>Перевести</white>"
+        lore: ["<gray>На счёт другого игрока,</gray>", "<gray>даже если он не в сети</gray>"]
+      donate:
+        material: SUNFLOWER
+        item-model: "oculus:bank/donate"
+        name: "<white>Пожертвовать в казну</white>"
+        lore: ["<gray>Общие деньги сервера</gray>"]
+      history:
+        material: WRITTEN_BOOK
+        item-model: "oculus:bank/history"
+        name: "<white>Выписка</white>"
+        lore: ["<gray>Все операции по счёту</gray>"]
+      invoices:
+        material: PAPER
+        item-model: "oculus:bank/invoice"
+        name: "<white>Счета на оплату</white> <dark_gray>⁄⁄</dark_gray> <gray><count></gray>"
+        lore: ["<gray>Попросить игрока заплатить</gray>", "<gray>или оплатить то, что просят у вас</gray>"]
+      donors:
+        material: GOLDEN_HELMET
+        item-model: "oculus:bank/donors"
+        name: "<white>Меценаты</white>"
+        lore: ["<gray>Кто больше всех дал в казну</gray>"]
+      treasury:
+        material: ENDER_CHEST
+        item-model: "oculus:bank/treasury"
+        name: "<white>Казна</white>"
+        lore: ["<dark_gray>/kazna</dark_gray>"]
+      fine:
+        material: REDSTONE_BLOCK
+        item-model: "oculus:bank/fine"
+        name: "<#FF5468>Штраф <amount></#FF5468>"
+        lore: ["<gray>Пока он не оплачен, доступно</gray>", "<gray>только пополнение счёта.</gray>", "<white>ЛКМ — оплатить со счёта</white>"]
+      amount:
+        material: DEEPSLATE_DIAMOND_ORE
+        item-model: "oculus:bank/ore"
+        name: "<white><amount></white>"
+      other-amount:
+        material: WRITABLE_BOOK
+        item-model: "oculus:bank/custom"
+        name: "<white>Другая сумма</white>"
+        lore: ["<gray>ЛКМ — написать её в чат</gray>"]
+      treasury-history:
+        material: WRITTEN_BOOK
+        item-model: "oculus:bank/history"
+        name: "<white>Учёт казны</white>"
+        lore: ["<gray>Поступления и выдачи</gray>"]
+      issue:
+        material: DISPENSER
+        item-model: "oculus:bank/withdraw"
+        name: "<white>Выдать АР рудой</white>"
+        lore: ["<gray>Руда из казны вам в инвентарь</gray>"]
+      grant:
+        material: ENDER_PEARL
+        item-model: "oculus:bank/transfer"
+        name: "<white>Выплатить игроку</white>"
+        lore: ["<gray>Из казны на счёт игрока</gray>"]
+      # На главном экране банка, видна с правом bank.fine.
+      fine-player:
+        material: REDSTONE_TORCH
+        item-model: "oculus:bank/gavel"
+        name: "<white>Выписать штраф</white>"
+        lore: ["<gray>Ник, сумма и причина — в чате</gray>"]
+      fines:
+        material: BOOK
+        item-model: "oculus:bank/invoice"
+        name: "<white>Неоплаченные штрафы</white>"
+        lore: ["<gray>Список и снятие штрафов</gray>"]
+      new-invoice:
+        material: WRITABLE_BOOK
+        item-model: "oculus:contract/create"
+        name: "<white>Выставить счёт</white>"
+        lore: ["<gray>Игрок увидит кнопку «оплатить»</gray>"]
+      up:
+        material: ARROW
+        item-model: "oculus:bank/up"
+        name: "<white>Новее</white> <dark_gray><page>/<pages></dark_gray>"
+      down:
+        material: SPECTRAL_ARROW
+        item-model: "oculus:bank/down"
+        name: "<white>Раньше</white> <dark_gray><page>/<pages></dark_gray>"
+      empty:
+        material: GRAY_DYE
+        item-model: "oculus:bank/empty"
+        name: "<gray>Пока пусто</gray>"
+      entry-in:
+        material: LIME_DYE
+        item-model: "oculus:bank/in"
+        name: "<#4BE38A><amount></#4BE38A> <gray><kind></gray>"
+        lore: ["<dark_gray><date></dark_gray>"]
+      entry-out:
+        material: RED_DYE
+        item-model: "oculus:bank/out"
+        name: "<#FF5468><amount></#FF5468> <gray><kind></gray>"
+        lore: ["<dark_gray><date></dark_gray>"]
+      invoice-in:
+        material: PAPER
+        item-model: "oculus:bank/invoice"
+        name: "<white><player> просит <amount></white>"
+        lore: ["<dark_gray><date></dark_gray>", "<gray>ЛКМ — оплатить</gray>", "<gray>Shift + клик — отклонить</gray>"]
+      invoice-out:
+        material: MAP
+        item-model: "oculus:contract/mail"
+        name: "<gray>Вы просите <amount> у <player></gray>"
+        lore: ["<dark_gray><date></dark_gray>", "<gray>Shift + клик — отозвать</gray>"]
+      donor:
+        material: PLAYER_HEAD
+        name: "<white><place>. <player></white>"
+        lore: ["<gray>Дал в казну <amount></gray>"]
+      fine-entry:
+        material: REDSTONE_BLOCK
+        item-model: "oculus:bank/fine"
+        name: "<white><player></white> <dark_gray>⁄⁄</dark_gray> <#FF5468><amount></#FF5468>"
+        lore: ["<gray><reason></gray>", "<dark_gray><issuer>, <date></dark_gray>", "<gray>Shift + клик — снять штраф</gray>"]
+
+# ── LUMI // Ассистент ───────────────────────────────────────────
+lumy:
+  # chat — в чат, action-bar — над хотбаром.
+  display: chat
+  format: "<dark_gray>[</dark_gray><#FFD35A>Люми</#FFD35A><dark_gray>]</dark_gray> <gray><text></gray>"
+  # Минимальная пауза между реакциями для одного игрока.
+  cooldown-ms: 1500
+  # При каждом нажатии выбирается одна реакция с учётом weight, затем случайная
+  # фраза и/или случайный звук из неё. Новые реакции добавляются здесь же:
+  # любой ключ, weight, phrases и/или sounds.
+  reactions:
+    motivation:
+      weight: 4
+      phrases:
+        - "Ты справишься. Я в тебя верю!"
+        - "Не забывай отдыхать, пользователь."
+        - "Сегодня прекрасный день для новых открытий!"
+        - "Каждый блок — это шаг вперёд. Продолжай!"
+        - "Ты молодец. Я записала это в журнал."
+      sounds:
+        - { key: "minecraft:block.amethyst_block.chime", volume: 0.8, pitch: 1.8 }
+    laugh:
+      weight: 3
+      # Смех ведьмы с повышенной высотой звучит как хихиканье.
+      sounds:
+        - { key: "minecraft:entity.witch.celebrate", volume: 0.8, pitch: 1.7 }
+        - { key: "minecraft:entity.allay.ambient_with_item", volume: 0.9, pitch: 1.2 }
+    joke:
+      weight: 3
+      phrases:
+        - "Хи-хи... Я опять что-то перепутала!"
+        - "Система работает стабильно. Наверное."
+        - "Я не баг, я незадокументированная функция."
+        - "Пингую тебя просто так. Пинг!"
+        - "Обновление прошивки... шучу. Или нет?"
+      sounds:
+        - { key: "minecraft:entity.allay.item_given", volume: 0.6, pitch: 1.5 }
+
+  # Люми сама отзывается на события. chance — шанс 0..1, cooldown-seconds — пауза
+  # для одного игрока. Плейсхолдер <player>; у return есть <days>, у find — <block>.
+  # Игрок может отключить комментарии в CORE. chance: 0 выключает событие.
+  # Через сколько дней отсутствия вместо join срабатывает return.
+  absence-days: 3
+  find-blocks: [DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE, EMERALD_ORE, DEEPSLATE_EMERALD_ORE, ANCIENT_DEBRIS]
+  events:
+    join:
+      chance: 0.6
+      cooldown-seconds: 1800
+      phrases:
+        - "О, <player>! Я как раз грела процессор."
+        - "С возвращением. Я ничего не трогала. Почти."
+        - "Сеанс восстановлен. И настроение тоже!"
+      sounds:
+        - { key: "minecraft:block.amethyst_block.chime", volume: 0.6, pitch: 1.8 }
+    return:
+      cooldown-seconds: 60
+      phrases:
+        - "Тебя не было <days> дн.! Я пересчитала все блоки в округе. Дважды."
+        - "<player>?! Я уже начала разговаривать с компасом..."
+        - "Дней без тебя: <days>. Больше так не делай, ладно?"
+      sounds:
+        - { key: "minecraft:entity.allay.item_given", volume: 0.8, pitch: 1.4 }
+    death:
+      chance: 0.8
+      cooldown-seconds: 20
+      phrases:
+        - "Перезагрузка... Фух, ты снова здесь."
+        - "Давай сделаем вид, что этого не было."
+        - "Я сохранила твою гордость. Кажется. Нет, не сохранила."
+        - "Больно? Мне тоже. У меня кэш слетел."
+      sounds:
+        - { key: "minecraft:entity.allay.hurt", volume: 0.6, pitch: 1.3 }
+    night:
+      chance: 0.35
+      cooldown-seconds: 1200
+      phrases:
+        - "Темнеет. Факелы с собой?"
+        - "Ночь. Самое время не ходить в лес."
+        - "Я слышу шорохи. Это же ты, да?"
+    storm:
+      chance: 0.6
+      cooldown-seconds: 900
+      phrases:
+        - "Гроза! Держись подальше от высоких деревьев. И от меня, я искрю."
+        - "Электричество в воздухе... щекотно!"
+    find:
+      chance: 0.7
+      cooldown-seconds: 120
+      phrases:
+        - "<block>! Я первая заметила, честно."
+        - "Блестит! Мне нравится. <block>, да?"
+        - "Записываю в журнал: <player> — гений."
+      sounds:
+        - { key: "minecraft:block.amethyst_block.chime", volume: 0.8, pitch: 2.0 }
+    glitch:
+      chance: 0.35
+      cooldown-seconds: 90
+      phrases:
+        - "Ай! Кто выключил св<obf>ет</obf>?!"
+        - "Я в пор<obf>яд</obf>ке. Я в порядке. Я в<obf>###</obf>"
+        - "Не паникуй! Паниковать — моя раб<obf>ота</obf>!"
+    upgrade:
+      cooldown-seconds: 0
+      phrases:
+        - "Ого, сколько места! Можно, я тут повешу шторки?"
+        - "Новая прошивка! Чувствую себя на три версии моложе."
+    infected:
+      cooldown-seconds: 0
+      phrases:
+        - "Ой. Во мне что-то ползает. <player>, зови механика!"
+        - "Апчхи! Кажется, я подхватила вирус."
+        - "У меня лампочка мигает... это не я!"
+      sounds:
+        - { key: "minecraft:entity.allay.hurt", volume: 0.7, pitch: 0.9 }
+    virus:
+      chance: 0.4
+      cooldown-seconds: 60
+      phrases:
+        - "Мне нехоро<obf>шо</obf>..."
+        - "Я вижу два тебя. И оба <obf>###</obf>."
+        - "Очки запот<obf>ели</obf>. Или это вирус?"
+        - "Механик... нам нужен мех<obf>аник</obf>..."
+    cured:
+      cooldown-seconds: 0
+      phrases:
+        - "Фух! Снова ярко свечу. Спасибо механику!"
+        - "Протёрла очки, проверила цоколь. Всё отлично!"
+      sounds:
+        - { key: "minecraft:entity.allay.item_given", volume: 0.8, pitch: 1.6 }
+    contract:
+      chance: 0.7
+      cooldown-seconds: 60
+      phrases:
+        - "Сделка закрыта! Моя доля — одно «спасибо»."
+        - "Курьер года — <player>!"
+
+# ── ECHO // Заметки ─────────────────────────────────────────────
+notes:
+  # Дата публикации — момент, с которого запись видна игрокам. Записи с будущей
+  # датой скрыты (их видят только администраторы, с пометкой). false — показывать все.
+  hide-scheduled: true
+  limits:
+    title-length: 64
+    lines: 100
+    line-length: 256
+  # Строк текста на одной странице просмотра.
+  lines-per-page: 12
+  # Непрочитанные записи: счётчик на плитке ECHO, пометка в ленте, сообщение при входе.
+  unread:
+    # Сообщать игрокам в сети о новых записях.
+    announce: true
+    marker: "<#FFD35A>● новое</#FFD35A>"
+    read-all:
+      slot: 8
+      icon:
+        material: LIME_DYE
+        item-model: "oculus:note/read_all"
+        name: "<gray>Отметить всё прочитанным</gray>"
+  # Строк текста в превью в списке.
+  preview-lines: 2
+  # Длинные строки без MiniMessage-тегов переносятся по словам на эту ширину.
+  wrap-width: 48
+  # Форматы ввода даты для /oculus notes date (а также "now"/"сейчас").
+  date-input-formats:
+    - "dd.MM.yyyy HH:mm"
+    - "dd.MM.yyyy"
+
+  categories:
+    EVENTS:
+      name: "<white>МЕРОПРИЯТИЯ</white>"
+      tab-slot: 3
+      icon:
+        material: FIREWORK_ROCKET
+        item-model: "oculus:note/events"
+        custom-model-data: ["oculus_note_events"]
+        lore: ["<dark_gray>события сервера и расписание</dark_gray>"]
+    LORE:
+      name: "<white>ХРОНИКИ</white>"
+      tab-slot: 4
+      icon:
+        material: BOOK
+        item-model: "oculus:note/lore"
+        custom-model-data: ["oculus_note_lore"]
+        lore: ["<dark_gray>записи о мире</dark_gray>"]
+    ANNOUNCEMENTS:
+      name: "<white>ОБЪЯВЛЕНИЯ</white>"
+      tab-slot: 5
+      icon:
+        material: BELL
+        item-model: "oculus:note/announcements"
+        custom-model-data: ["oculus_note_announcements"]
+        lore: ["<dark_gray>важные сообщения</dark_gray>"]
+    ARCHIVE:
+      name: "<gray>АРХИВ</gray>"
+      tab-slot: 6
+      icon:
+        material: BOOKSHELF
+        item-model: "oculus:note/archive"
+        custom-model-data: ["oculus_note_archive"]
+        lore: ["<dark_gray>прошедшие события</dark_gray>"]
+
+  gui:
+    list-title: "<dark_gray>▍</dark_gray><gray>ECHO</gray> <dark_gray>⁄⁄ лента записей</dark_gray>"
+    view-title: "<dark_gray>▍</dark_gray><gray>ECHO</gray> <dark_gray>⁄⁄ <title></dark_gray>"
+    all-tab:
+      slot: 2
+      # Категории, которые НЕ показываются во вкладке «Все».
+      exclude: [ARCHIVE]
+      icon:
+        material: ENDER_EYE
+        item-model: "oculus:note/all"
+        custom-model-data: ["oculus_note_all"]
+        name: "<white>ВСЕ ЗАПИСИ</white>"
+        lore: ["<dark_gray>кроме архива</dark_gray>"]
+    tab-selected: "<white>▸ открыто</white>"
+    tab-unselected: "<gray>ЛКМ — показать</gray>"
+    entry-slots: ["19-25", "28-34", "37-43"]
+    entry:
+      name: "<white><title></white>"
+      # Строка "<preview>" целиком заменяется первыми строками записи.
+      # Плейсхолдеры: <title> <category_name> <date> <author> <id>
+      lore:
+        - "<dark_gray><category_name> <dark_gray>⁄⁄</dark_gray> <date></dark_gray>"
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<preview>"
+        - ""
+        - "<gray>ЛКМ — открыть запись</gray>"
+      scheduled-marker: "<dark_gray>[ЗАПЛАНИРОВАНО — видят только администраторы]</dark_gray>"
+    empty:
+      slot: 31
+      icon:
+        material: GRAY_DYE
+        item-model: "oculus:gui/empty"
+        name: "<gray>Записей нет</gray>"
+        lore: ["<dark_gray>лента пуста ⁄⁄ загляните позже</dark_gray>"]
+    view:
+      header:
+        slot: 4
+        name: "<white><title></white>"
+        lore:
+          - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+          - "<gray>Раздел </gray><dark_gray>›</dark_gray> <category_name>"
+          - "<gray>Опубликовано </gray><dark_gray>›</dark_gray> <white><date></white>"
+          - "<gray>Автор </gray><dark_gray>›</dark_gray> <white><author></white>"
+          - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+      content:
+        slot: 22
+        icon:
+          material: PAPER
+          item-model: "oculus:note/page"
+          custom-model-data: ["oculus_note_page"]
+          name: "<white>Страница <page></white><dark_gray>/<pages></dark_gray> <dark_gray>⁄⁄ наведите, чтобы читать</dark_gray>"
+      chat:
+        slot: 40
+        icon:
+          material: OAK_SIGN
+          item-model: "oculus:note/chat"
+          custom-model-data: ["oculus_note_chat"]
+          name: "<gray>⇲ Вывести в чат</gray>"
+          lore: ["<dark_gray>вся запись целиком, без наведения</dark_gray>"]
+
+# ── VECTOR // Карта и маршруты ──────────────────────────────────
+routes:
+  # Частота обновления (тики) единой задачи: проверка точек + отрисовка.
+  # Задача работает только пока кто-то идёт по маршруту или смотрит предпросмотр.
+  update-interval-ticks: 10
+  # Ближе этого расстояния (блоки) непройденная точка становится ЖЁЛТОЙ.
+  near-distance: 8.0
+  # Точка считается пройденной, когда игрок оказался ближе этого расстояния.
+  # Проверяется весь путь между обновлениями, поэтому на элитрах точку не «перелететь».
+  reach-distance: 2.0
+  # true — при выходе прогресс сохраняется и восстанавливается при входе.
+  # false — выход с сервера отменяет маршрут.
+  resume-on-join: true
+  min-points: 2
+  max-points: 200
+  # Предохранитель: максимум частиц на игрока за одно обновление.
+  max-particles-per-update: 600
+
+  marker:
+    # Высота метки над точкой (точка = положение ног администратора при addpoint).
+    height: 1.2
+    size: 1.3
+    # Радиус «ромба» из частиц; 0 — одна частица.
+    radius: 0.25
+    # Метки видны издалека (флаг force частиц), но не дальше этого расстояния.
+    render-distance: 96
+    colors:
+      far: "#E5484D"      # КРАСНЫЙ — точка ещё далеко
+      near: "#F5C542"     # ЖЁЛТЫЙ — игрок рядом (near-distance)
+      passed: "#46C46E"   # ЗЕЛЁНЫЙ — точка пройдена
+      preview: "#FFFFFF"  # предпросмотр у администратора
+  line:
+    color: "#FFFFFF"
+    size: 0.7
+    # Расстояние между частицами линии (блоки).
+    spacing: 0.5
+    # Линия рисуется только в этом радиусе вокруг игрока.
+    render-distance: 40
+
+  # Прогресс — в боссбаре (полоса заполняется по мере прохождения точек).
+  hud:
+    enabled: true
+    # Игроки с ресурспаком вместо полосы видят две таблички терминала: метры до точки и
+    # счётчик точек. Для этого пак прячет фон СИНИХ боссбаров (остальные цвета не тронуты).
+    plates: true
+    color: white
+    overlay: notched_10
+    title: "<white>VECTOR</white> <dark_gray>⁄⁄</dark_gray> <gray><name></gray> <dark_gray>⁄⁄</dark_gray> <white>точка <point>/<total></white> <dark_gray>⁄⁄</dark_gray> <gray><distance> м</gray>"
+    other-world-title: "<white>VECTOR</white> <dark_gray>⁄⁄</dark_gray> <gray><name></gray> <dark_gray>⁄⁄</dark_gray> <gray>маршрут в мире</gray> <white><world></white>"
+
+  complete-title:
+    enabled: true
+    title: "<white>✔</white>"
+    subtitle: "<gray>маршрут</gray> <white><name></white> <gray>пройден</gray>"
+    # Строка на табличке «Маршрут пройден» у игроков с ресурспаком.
+    subtitle-resource-pack: "<gray><name></gray>"
+    fade-in-ticks: 10
+    stay-ticks: 50
+    fade-out-ticks: 20
+
+  sounds:
+    start:    { key: "minecraft:block.beacon.power_select",  volume: 0.5, pitch: 1.6 }
+    point:    { key: "minecraft:entity.experience_orb.pickup", volume: 0.6, pitch: 1.4 }
+    complete: { key: "minecraft:block.amethyst_block.chime",  volume: 1.0, pitch: 1.2 }
+    cancel:   { key: "minecraft:block.note_block.bass",       volume: 0.6, pitch: 0.7 }
+
+  gui:
+    title: "<dark_gray>▍</dark_gray><gray>VECTOR</gray> <dark_gray>⁄⁄ маршруты</dark_gray>"
+    entry-slots: ["19-25", "28-34", "37-43"]
+    # Плейсхолдеры: <name> <points> <length> <world> <author>
+    entry:
+      material: MAP
+      item-model: "oculus:route/entry"
+      custom-model-data: ["oculus_route"]
+      name: "<white><name></white>"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<gray>Точек </gray><dark_gray>›</dark_gray> <white><points></white>"
+        - "<gray>Длина </gray><dark_gray>›</dark_gray> <white>~<length> м</white>"
+        - "<gray>Мир </gray><dark_gray>›</dark_gray> <white><world></white>"
+        - ""
+    status:
+      available: "<dark_gray>[</dark_gray><gray>○ доступен</gray><dark_gray>]</dark_gray>"
+      active: "<dark_gray>[</dark_gray><white>● в пути</white><dark_gray>]</dark_gray>"
+      completed: "<dark_gray>[</dark_gray><white>✔ пройден</white><dark_gray>]</dark_gray>"
+    action:
+      start: "<gray>ЛКМ — начать маршрут</gray>"
+      active: "<dark_gray>отменить — кнопкой вверху</dark_gray>"
+    active:
+      slot: 4
+      icon:
+        material: RECOVERY_COMPASS
+        glint: true
+        item-model: "oculus:route/active"
+        custom-model-data: ["oculus_route_active"]
+        name: "<white>● В пути:</white> <gray><name></gray>"
+        lore:
+          - "<gray>Пройдено </gray><dark_gray>›</dark_gray> <white><passed>/<total></white>"
+          - ""
+          - "<gray>ЛКМ — отменить маршрут</gray>"
+    empty:
+      slot: 31
+      icon:
+        material: GRAY_DYE
+        item-model: "oculus:gui/empty"
+        name: "<gray>Маршрутов пока нет</gray>"
+        lore: ["<dark_gray>навигатор ожидает данных</dark_gray>"]
+
+# ── PULSE // Радар ──────────────────────────────────────────────
+# Управляет встроенным радаром Minecraft — полосой-локатором (Locator Bar), которая
+# в мультиплеере показывает направление на других игроков вместо полоски опыта.
+# По умолчанию она работает как в обычной игре; каждый игрок настраивает её для себя:
+#   • во вкладке PULSE (с имплантом) или командой /radar (без импланта, право oculus.radar);
+#   • /radar on, /radar off, /radar add <ник>, /radar remove <ник>.
+# Выбор хранится в players.yml.
+#
+# Плагин не меняет правило мира locator_bar. Если оно выключено
+# (/gamerule locator_bar false), полосы нет ни у кого, и меню об этом сообщает.
+locator-bar:
+  # Как часто (в тиках) обновлять метки, которые рисует плагин: «только свои» и точку маршрута.
+  update-interval-ticks: 5
+
+  # «Невидимка»: игрок пропадает с радаров ВСЕХ, включая друзей. Право: oculus.radar.invisible
+  # (по умолчанию есть у всех; заберите его и выдавайте отдельно, если хотите продавать).
+  invisible:
+    # Сколько действует. 0 — без ограничения, пока игрок сам не выключит.
+    duration-seconds: 300
+    # Перезарядка после окончания. Перезаход на сервер её не сбрасывает.
+    cooldown-seconds: 900
+
+  # Следующая точка маршрута VECTOR на полосе (особый значок). Видна только идущему по маршруту.
+  route-point:
+    enabled: true
+    color: "#46C46E"
+
+  # Режим «только свои».
+  friends:
+    # Считать своими игроков из той же команды (/team).
+    include-team: true
+    # Сколько игроков можно добавить в личный список.
+    max: 50
+
+  # Цвета метки на выбор.
+  colors:
+    red:     { name: "Красный",     color: "#E5484D", material: RED_DYE }
+    orange:  { name: "Оранжевый",   color: "#F2872F", material: ORANGE_DYE }
+    yellow:  { name: "Жёлтый",      color: "#F5C542", material: YELLOW_DYE }
+    lime:    { name: "Салатовый",   color: "#9BE564", material: LIME_DYE }
+    green:   { name: "Зелёный",     color: "#2E9E4F", material: GREEN_DYE }
+    cyan:    { name: "Бирюзовый",   color: "#2BB8B0", material: CYAN_DYE }
+    aqua:    { name: "Голубой",     color: "#6CCBFF", material: LIGHT_BLUE_DYE }
+    blue:    { name: "Синий",       color: "#3E63DD", material: BLUE_DYE }
+    purple:  { name: "Фиолетовый",  color: "#8E4EC6", material: PURPLE_DYE }
+    magenta: { name: "Пурпурный",   color: "#D648B4", material: MAGENTA_DYE }
+    pink:    { name: "Розовый",     color: "#F7A8C8", material: PINK_DYE }
+    white:   { name: "Белый",       color: "#FFFFFF", material: WHITE_DYE }
+  gui:
+    title: "<dark_gray>▍</dark_gray><gray>PULSE</gray> <dark_gray>⁄⁄ радар</dark_gray>"
+    status:
+      slot: 4
+      icon:
+        material: RECOVERY_COMPASS
+        item-model: "oculus:radar/status"
+        custom-model-data: ["oculus_radar_status"]
+        name: "<white>PULSE</white> <dark_gray>⁄⁄</dark_gray> <gray>радар игроков</gray>"
+        lore:
+          - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+          - "<gray>Полоса над хотбаром с метками</gray>"
+          - "<gray>других игроков.</gray>"
+          - ""
+          - "<dark_gray>Также доступно командой /radar.</dark_gray>"
+    toggle:
+      slot: 22
+      shown:
+        material: ENDER_EYE
+        glint: true
+        item-model: "oculus:radar/on"
+        custom-model-data: ["oculus_radar_on"]
+        name: "<white>● Радар включён</white>"
+        lore: ["<gray>ЛКМ — выключить</gray>"]
+      hidden:
+        material: ENDER_PEARL
+        item-model: "oculus:radar/off"
+        custom-model-data: ["oculus_radar_off"]
+        name: "<gray>○ Радар выключен</gray>"
+        lore: ["<gray>ЛКМ — включить</gray>"]
+    # Добавляется к описанию кнопки, если правило мира locator_bar выключено.
+    world-disabled: "<dark_gray>× в этом мире радар отключён администратором</dark_gray>"
+    mode:
+      slot: 28
+      everyone:
+        material: SPYGLASS
+        item-model: "oculus:radar/everyone"
+        name: "<white>Видны все игроки</white>"
+        lore: ["<gray>ЛКМ — показывать только своих</gray>"]
+      friends:
+        material: NAME_TAG
+        glint: true
+        item-model: "oculus:radar/friends"
+        name: "<white>Видны только свои</white>"
+        lore:
+          - "<dark_gray>ваш список и ваша команда</dark_gray>"
+          - "<gray>ЛКМ — показывать всех</gray>"
+    friends:
+      slot: 30
+      icon:
+        material: PLAYER_HEAD
+        item-model: "oculus:radar/list"
+        name: "<white>Свои</white> <dark_gray>⁄⁄</dark_gray> <gray><count></gray>"
+        lore: ["<gray>ЛКМ — открыть список</gray>"]
+    color:
+      slot: 32
+      icon:
+        material: BRUSH
+        item-model: "oculus:radar/color"
+        name: "<white>Цвет моей метки</white>"
+        lore:
+          - "<gray>Сейчас </gray><dark_gray>›</dark_gray> <color>"
+          - "<gray>ЛКМ — выбрать</gray>"
+    invisible:
+      slot: 34
+      # Плейсхолдеры: <left> — осталось, <duration> — длительность, <cooldown> — перезарядка.
+      inactive:
+        material: GLASS_BOTTLE
+        item-model: "oculus:radar/visible"
+        name: "<gray>○ Невидимка</gray>"
+        lore:
+          - "<gray>Вы пропадёте со всех радаров.</gray>"
+          - "<dark_gray>действует <duration> ⁄⁄ перезарядка <cooldown></dark_gray>"
+          - "<gray>ЛКМ — включить</gray>"
+      active:
+        material: POTION
+        glint: true
+        item-model: "oculus:radar/hidden"
+        name: "<white>● Невидимка</white> <dark_gray>⁄⁄</dark_gray> <gray>осталось <left></gray>"
+        lore:
+          - "<gray>Вас нет ни на одном радаре.</gray>"
+          - "<gray>ЛКМ — выключить</gray>"
+      cooldown:
+        material: CLOCK
+        item-model: "oculus:radar/recharge"
+        name: "<gray>Невидимка перезаряжается</gray>"
+        lore: ["<gray>Осталось </gray><dark_gray>›</dark_gray> <white><left></white>"]
+      unlimited: "∞"
+    color-menu:
+      title: "<dark_gray>▍</dark_gray><gray>PULSE</gray> <dark_gray>⁄⁄ цвет метки</dark_gray>"
+      entry-slots: ["20-24", "28-34"]
+      # material берётся из списка colors.
+      entry:
+        material: PAPER
+        name: "<color>"
+        lore: ["<dark_gray>так вас увидят на радаре другие</dark_gray>"]
+      auto:
+        slot: 40
+        icon:
+          material: BUCKET
+          item-model: "oculus:radar/color"
+          name: "<color>"
+          lore: ["<dark_gray>цвет команды или случайный, как в обычной игре</dark_gray>"]
+      auto-name: "<gray>Автоматический</gray>"
+      selected: "<white>▸ выбрано</white>"
+    friends-menu:
+      title: "<dark_gray>▍</dark_gray><gray>PULSE</gray> <dark_gray>⁄⁄ свои</dark_gray>"
+      entry-slots: ["19-25", "28-34", "37-43"]
+      friend:
+        material: PLAYER_HEAD
+        glint: true
+        name: "<white>● <name></white>"
+        lore: ["<dark_gray>в вашем списке</dark_gray>", "<gray>ЛКМ — убрать</gray>"]
+      candidate:
+        material: PLAYER_HEAD
+        name: "<gray>○ <name></gray>"
+        lore: ["<gray>ЛКМ — добавить к своим</gray>"]
+      empty:
+        slot: 31
+        icon:
+          material: GRAY_DYE
+          item-model: "oculus:gui/empty"
+          name: "<gray>Других игроков нет в сети</gray>"
+          lore: ["<dark_gray>можно добавить по нику: /radar add</dark_gray>"]
+# ── CORE // Диагностика, прошивка, сбои ─────────────────────────
+core:
+  # Уровни прошивки: v1, v2, v3... Новый имплант начинает с v1.
+  # Прошивка меняет только внешний вид: темы, корпус терминала, рамку досье, частоту помех.
+  # Администратор меняет уровень командой /oculus implant firmware <ник> <уровень>.
+  firmware:
+    # Могут ли игроки сами улучшать прошивку за cost.
+    self-upgrade: true
+    levels:
+      v1:
+        name: "<white>БАЗА</white>"
+        features:
+          - "<gray>• все приложения и 7 тем</gray>"
+        # Множитель шанса сбоев: меньше — реже. На вирус не влияет.
+        glitch-multiplier: 1.0
+      v2:
+        name: "<#7C8BFF>СЕНСОР</#7C8BFF>"
+        features:
+          - "<gray>• тема «Индиго» в синем корпусе</gray>"
+          - "<gray>• помех меньше</gray>"
+          - "<gray>• боковые рейки на рамке досье</gray>"
+        glitch-multiplier: 0.7
+        cost:
+          xp-levels: 15
+          items: { DIAMOND: 8, AMETHYST_SHARD: 32 }
+      v3:
+        name: "<#FF8A5C>ЗАКАТ</#FF8A5C>"
+        features:
+          - "<gray>• тема «Закат» в медном корпусе</gray>"
+          - "<gray>• помех ещё меньше</gray>"
+          - "<gray>• угловые скобы на рамке досье</gray>"
+        glitch-multiplier: 0.4
+        cost:
+          xp-levels: 30
+          items: { DIAMOND: 24, ECHO_SHARD: 4, BLAZE_ROD: 16 }
+      v4:
+        name: "<#FF4FD8>СИНГУЛЯРНОСТЬ</#FF4FD8>"
+        features:
+          - "<gray>• тема «Сингулярность» в лиловом корпусе</gray>"
+          - "<gray>• помех почти нет</gray>"
+          - "<gray>• камни и лучи на рамке досье</gray>"
+        glitch-multiplier: 0.15
+        cost:
+          xp-levels: 45
+          items: { NETHER_STAR: 1, NETHERITE_INGOT: 2, ECHO_SHARD: 12 }
+
+  # Сбои импланта: только картинка и звук. Игрок может отключить их для себя.
+  glitches:
+    enabled: true
+    check-interval-ticks: 40
+    # Минимальная пауза между сбоями у одного игрока.
+    cooldown-seconds: 25
+    # Здоровье, при котором интерфейс начинает сбоить (2 = одно сердце).
+    low-health: 6.0
+    # Шанс сбоя за одну проверку, 0..1.
+    chance:
+      low-health: 0.5
+      storm: 0.12
+      nether: 0.06
+    duration-ticks: 8
+    # Эффект из ресурспака Oculus; игроки без пака его не получают.
+    post-effect: "oculus:glitch"
+    phrases:
+      - "<#FF5468><obf>##</obf> СБОЙ СИНХРОНИЗАЦИИ <obf>##</obf></#FF5468>"
+      - "<#FF5468>0x<obf>FFFF</obf> ⁄⁄ СИГНАЛ ПОТЕРЯН</#FF5468>"
+      - "<#FF4FD8>O<obf>C</obf>U<obf>L</obf>US ⁄⁄ ПОМЕХИ</#FF4FD8>"
+      - "<#FF5468>ПЕРЕГРЕВ НЕЙРОШИНЫ <obf>|||||</obf></#FF5468>"
+    sounds:
+      - { key: "minecraft:block.note_block.bit", volume: 0.5, pitch: 0.5 }
+      - { key: "minecraft:block.beacon.deactivate", volume: 0.4, pitch: 2.0 }
+
+  sounds:
+    upgrade: { key: "minecraft:block.beacon.activate", volume: 0.8, pitch: 1.6 }
+
+  # Экран диагностики: в каждой строке «i», иконка, шкала и «+».
+  gui:
+    title: "<dark_gray>▍</dark_gray><gray>CORE</gray> <dark_gray>⁄⁄ диагностика</dark_gray>"
+    # Подпись шкалы. Плейсхолдеры: <row> <value>
+    bar: "<row> <dark_gray>›</dark_gray> <white><value></white>"
+    info:
+      material: PAPER
+      item-model: "oculus:core/info"
+      name: "<row>"
+    plus:
+      material: LIME_DYE
+      item-model: "oculus:core/plus"
+    rows:
+      health:
+        icon:
+          material: GOLDEN_APPLE
+          item-model: "oculus:core/health"
+          name: "<white>Жизненный сигнал</white>"
+        info: ["<gray>Состояние носителя. Когда сигнал слаб,</gray>", "<gray>интерфейс начинает сбоить.</gray>"]
+        plus:
+          name: "<white>Показать рядом стоящим</white>"
+          lore: ["<gray>ЛКМ — отправить показания в чат</gray>"]
+      food:
+        icon:
+          material: COOKED_BEEF
+          item-model: "oculus:core/food"
+          name: "<white>Питание</white>"
+        info: ["<gray>Имплант работает от вашей энергии.</gray>", "<gray>Испорченная еда опасна: в ней бывает вирус.</gray>"]
+        plus:
+          name: "<white>Показать рядом стоящим</white>"
+          lore: ["<gray>ЛКМ — отправить показания в чат</gray>"]
+      heat:
+        icon:
+          material: BLAZE_POWDER
+          item-model: "oculus:core/heat"
+          name: "<white>Температура</white>"
+        info: ["<gray>Растёт, пока вы горите, и медленно падает.</gray>", "<gray>Полная шкала — перегрев и вирус.</gray>"]
+        plus:
+          name: "<white>Показать рядом стоящим</white>"
+          lore: ["<gray>ЛКМ — отправить показания в чат</gray>"]
+      integrity:
+        icon:
+          material: SHIELD
+          item-model: "oculus:core/integrity"
+          name: "<white>Целостность системы</white>"
+        info: ["<gray>Меньше 100% — в импланте вирус.</gray>"]
+        plus:
+          name: "<white>Вызвать механика</white>"
+          lore: ["<gray>ЛКМ — отправить механикам, где вы</gray>"]
+      firmware:
+        icon:
+          material: NETHERITE_SCRAP
+          item-model: "oculus:core/firmware"
+          name: "<white>Прошивка</white>"
+        info: ["<gray>Установлена </gray><dark_gray>›</dark_gray> <firmware>"]
+        plus:
+          name: "<white>Улучшить до <level></white> <dark_gray>⁄⁄</dark_gray> <name>"
+          lore: []
+    upgrade:
+      max: "<white>✔ Последняя прошивка</white>"
+      # Плейсхолдеры: <mark> <item> <have> <need>
+      cost-xp: "<mark> <gray>Уровни опыта</gray> <white><have>/<need></white>"
+      cost-item: "<mark> <gray><item></gray> <white><have>/<need></white>"
+      action: "<gray>Shift + клик — установить</gray>"
+      disabled: "<dark_gray>прошивку ставит администратор</dark_gray>"
+    # Клавиши под экраном.
+    keys:
+      themes:
+        slot: 46
+        icon:
+          material: BRUSH
+          item-model: "oculus:core/theme"
+          name: "<white>Тема интерфейса</white>"
+          lore: ["<gray>Сейчас </gray><dark_gray>›</dark_gray> <white><theme></white>", "<gray>ЛКМ — выбрать</gray>"]
+      boot:
+        slot: 47
+        icon:
+          material: CLOCK
+          item-model: "oculus:core/boot"
+          name: "<white>Анимация загрузки</white>"
+      dossier:
+        slot: 48
+        icon:
+          material: NAME_TAG
+          item-model: "oculus:core/dossier"
+          name: "<white>Моё досье</white>"
+          lore: ["<gray>визитка и то, что видят другие</gray>"]
+      journal:
+        slot: 50
+        icon:
+          material: WRITTEN_BOOK
+          item-model: "oculus:core/journal"
+          name: "<white>Журнал считываний</white>"
+          lore: ["<gray>кто читал ваш имплант</gray>"]
+      lumy:
+        slot: 51
+        icon:
+          material: GLOWSTONE_DUST
+          item-model: "oculus:core/lumi"
+          name: "<white>Комментарии Люми</white>"
+      glitches:
+        slot: 52
+        icon:
+          material: REDSTONE
+          item-model: "oculus:core/glitch"
+          name: "<white>Сбои импланта</white>"
+          lore: ["<dark_gray>мерцание и помехи: выключите, если мешают</dark_gray>", "<dark_gray>сбои от вируса останутся, но без мерцания</dark_gray>"]
+    status:
+      enabled: "<white>● включено</white>"
+      disabled: "<gray>○ выключено</gray>"
+      locked: "<dark_gray>× нужна прошивка <level></dark_gray>"
+
+# ── Вирус импланта ──────────────────────────────────────────────
+# Команды: /oculus virus infect|cure|check <ник>
+#          /oculus mechanic add|remove <ник>, механику — /oculus mechanic tool
+# Механик — тот, кого назначили командой, или у кого есть право oculus.mechanic.
+# Вирус портит только интерфейс: помехи, ложные ошибки, приложения не с первого раза.
+virus:
+  # false — вирус не действует и не ловится сам.
+  enabled: true
+  infection:
+    # Еда и шанс заразиться, 0..1.
+    food:
+      ROTTEN_FLESH: 0.15
+      POISONOUS_POTATO: 0.35
+      SPIDER_EYE: 0.35
+      PUFFERFISH: 0.5
+      CHICKEN: 0.05
+    # Сколько секунд в огне или лаве до перегрева и заражения.
+    fire-seconds: 60
+    # Сколько из этих секунд «остывает» за секунду вне огня.
+    cool-per-second: 0.5
+    # Защита от еды и огня после лечения.
+    immunity-minutes: 10
+  symptoms:
+    # Пауза между сбоями: max сразу после заражения, min у запущенного вируса.
+    min-interval-seconds: 15
+    max-interval-seconds: 60
+    # За сколько минут вирус становится запущенным.
+    worsen-minutes: 30
+    # Шанс, что приложение не откроется с первого раза. CORE открывается всегда.
+    app-error-chance: 0.3
+    # Подпись на табличке «Ошибка системы», до 18 символов.
+    errors:
+      - "<#FF5468>0x<obf>FFFF</obf> НЕТ СИГНАЛА</#FF5468>"
+      - "<#FF5468>память повреждена</#FF5468>"
+      - "<#FF5468>сектор 7 не найден</#FF5468>"
+      - "<#FF5468>кто это сделал?</#FF5468>"
+      - "<#FF5468>вызовите механика</#FF5468>"
+    sounds:
+      - { key: "minecraft:block.note_block.didgeridoo", volume: 0.6, pitch: 0.6 }
+      - { key: "minecraft:entity.elder_guardian.curse", volume: 0.25, pitch: 2.0 }
+  # Как часто игрок может звать механика.
+  call-cooldown-seconds: 60
+  # Инструмент механика. Внешний вид из пака задаёт строка custom-model-data.
+  tool:
+    material: DEBUG_STICK
+    custom-model-data: ["oculus_tool"]
+    name: "<#35D6F0>Нейропаяльник</#35D6F0>"
+    lore:
+      - "<gray>ПКМ по заражённому игроку — начать ремонт</gray>"
+      - "<dark_gray>работает только в руках механика</dark_gray>"
+  # Ремонт: запомнить сигнатуру вируса и нажать её символы по порядку.
+  repair:
+    range: 5.0
+    # От 1 до 5 символов.
+    signature-length: 5
+    # На какой ошибке ремонт срывается.
+    mistakes: 3
+    # Сколько секунд сигнатура видна.
+    show-seconds: 4
+    time-limit-seconds: 45
+    # Пауза механика после неудачи.
+    cooldown-seconds: 15
+    sounds:
+      right: { key: "minecraft:block.note_block.pling", volume: 0.7, pitch: 1.6 }
+      wrong: { key: "minecraft:block.note_block.bass", volume: 0.8, pitch: 0.5 }
+      done:  { key: "minecraft:block.beacon.activate", volume: 0.9, pitch: 1.8 }
+    gui:
+      title: "<dark_gray>▍</dark_gray><gray>РЕМОНТ</gray> <dark_gray>⁄⁄</dark_gray> <white><player></white>"
+      node:
+        material: PAPER
+        name: "<white>Символ сигнатуры</white>"
+      hidden:
+        material: GRAY_DYE
+        item-model: "oculus:repair/hidden"
+        name: "<gray>Символ <number> — вспоминайте</gray>"
+      solved:
+        material: LIME_DYE
+        item-model: "oculus:note/read_all"
+        name: "<white>✔ Символ <number></white>"
+      scan:
+        slot: 46
+        icon:
+          material: SPYGLASS
+          item-model: "oculus:repair/scan"
+          name: "<white>Повторный скан</white>"
+          lore: ["<gray>Снова показать сигнатуру.</gray>", "<dark_gray>считается за ошибку</dark_gray>"]
+      status:
+        slot: 52
+        icon:
+          material: CLOCK
+          item-model: "oculus:core/virus"
+          name: "<white>Осталось <left> с</white>"
+          lore: ["<gray>Ошибки </gray><dark_gray>›</dark_gray> <white><mistakes>/<max></white>", "<dark_gray>нажмите символы в том порядке,</dark_gray>", "<dark_gray>в каком они были показаны</dark_gray>"]
+
+# ── Досье-голограмма ─────────────────────────────────────────────
+# Присев (Shift), игрок нажимает ПКМ по владельцу импланта — из того вылетает голограмма с досье.
+# Её видит и слышит только тот, кто нажал: владельцу импланта ничего не приходит и не мешает.
+# Висит, пока игроки рядом: закрывается, если они разошлись, или повторным Shift + ПКМ. Имплант невидимых игроков
+# и наблюдателей не считывается. Рамка панели зависит от прошивки: чем выше уровень, тем она богаче.
+# Свою визитку, скрытые строки и журнал игрок настраивает в CORE (клавиши «Моё досье» и «Журнал»).
+dossier:
+  enabled: true
+  # true — считывать чужие импланты может только игрок со своим работающим имплантом.
+  require-implant: true
+  # На сколько блоков должны разойтись игроки, чтобы досье закрылось. По времени оно не закрывается.
+  close-distance: 7.0
+  # Размер: 1.0 — обычный, от 0.5 до 2.0.
+  size: 1.0
+  sounds:
+    open:  { key: "minecraft:block.beacon.power_select",    volume: 0.35, pitch: 1.9 }
+    row:   { key: "minecraft:block.note_block.hat",         volume: 0.25, pitch: 1.4 }
+    close: { key: "minecraft:block.amethyst_block.resonate", volume: 0.4, pitch: 1.8 }
+  # Заголовок для игроков без ресурспака; в ресурспаке он нарисован на панели.
+  title: "◉ OCULUS ⁄⁄ ДОСЬЕ"
+  # Строки под именем, не больше 6. label — русские буквы, до 8 знаков; value — примерно до 12 знаков.
+  # Метки: <player>, <state> — состояние импланта, <serial> — серийный номер, <age> — сколько прошло
+  # с вживления, <date> — дата вживления, <level> и <firmware> — прошивка, <place> и <total> — номер
+  # импланта по старшинству и сколько их всего, <role> — механик или обычный носитель.
+  rows:
+    - { label: "СТАТУС",   value: "<state>" }
+    - { label: "НОМЕР",    value: "<white><serial></white>" }
+    - { label: "ВОЗРАСТ",  value: "<white><age></white>" }
+    - { label: "ПРОШИВКА", value: "<gray>v<level></gray> <firmware>" }
+    - { label: "РЕЕСТР",   value: "<white>№<place></white> <gray>из <total></gray>" }
+    - { label: "РОЛЬ",     value: "<role>" }
+  states:
+    active: "<white>активен</white>"
+    starting: "<gray>запускается</gray>"
+    infected: "<#FF5468>заражён</#FF5468>"
+  roles:
+    mechanic: "<white>механик</white>"
+    user: "<gray>носитель</gray>"
+  # Слова для <age>.
+  age: { days: "дн", hours: "ч", minutes: "мин", now: "только что", unknown: "нет данных" }
+  # Визитка — своя короткая фраза игрока над досье. Её пишут в чат после нажатия кнопки в CORE.
+  # Неподходящую убирает администратор: /oculus dossier clear <ник>.
+  motto:
+    enabled: true
+    # Сколько знаков разрешено, не больше 48.
+    max-length: 32
+    # Фразы с этими словами не принимаются (регистр не важен).
+    blocked-words: []
+  # Игрок сам выбирает, какие строки видят другие. Скрытое не выдаёт ничего: ни цвет, ни рамка, ни Люми.
+  privacy:
+    enabled: true
+    hidden: "<dark_gray>скрыто</dark_gray>"
+    # Строки, которые скрыть нельзя, — по имени метки: state, serial, age, date, firmware, level,
+    # place, total, role. Например [state], чтобы вирус был виден всегда.
+    always-shown: []
+  # Кнопка «Перевод АР» под досье: сразу открывает выбор суммы для этого игрока. Видна тем, кому
+  # доступен /bank; правила банка (штрафы, баланс) те же.
+  transfer:
+    enabled: true
+    # Надпись для игроков без ресурспака; в ресурспаке она нарисована.
+    label: "⇄ ПЕРЕВОД АР"
+  # Кнопка «Инвентарь» под досье: рядом открывается вторая голограмма с вещами игрока, она меняется
+  # вместе с ними. Кнопка есть только у гвардейцев (право guard.use). Взять ничего нельзя.
+  inventory:
+    enabled: true
+    # Надписи для игроков без ресурспака; в ресурспаке кнопка и заголовок нарисованы. Метка: <player>.
+    label: "▦ ИНВЕНТАРЬ"
+    title: "<white>ИНВЕНТАРЬ</white> <dark_gray>⁄⁄</dark_gray> <gray><player></gray>"
+    # Внизу, пока гвардеец не смотрит на предмет; если смотрит — там название предмета.
+    hint: "<gray><player></gray>"
+  # Журнал: кто и когда считывал имплант игрока. Уведомлений нет, список открывается в CORE.
+  # Невидимые игроки и наблюдатели в журнал не попадают.
+  journal:
+    enabled: true
+    # Сколько последних читателей помнить.
+    size: 42
+  # Реплика Люми под досье: без оформления, до 48 знаков (две строки по 24). Метка: <player>.
+  # Не видна тем, кто отключил комментарии Люми в CORE.
+  lumi:
+    enabled: true
+    phrases:
+      # Подходит всегда.
+      common:
+        - "Имплант как имплант. Но улыбка хорошая!"
+        - "Сигнал чистый, помех нет."
+        - "Я бы с этим игроком дружила."
+        - "Запомнила. На всякий случай."
+      infected:
+        - "Ой, вирус! Нужен механик."
+        - "Не чихайте на меня, пожалуйста."
+      starting:
+        - "Ещё просыпается. Тише!"
+      mechanic:
+        - "Механик! Держите его поближе."
+        - "Эти руки чинят импланты."
+      # Один из трёх самых старых имплантов.
+      pioneer:
+        - "Один из первых! Легенда."
+      # Больше 30 дней с вживления.
+      veteran:
+        - "Имплант с историей. Уважаю."
+      # Меньше суток.
+      fresh:
+        - "Совсем новенький, ещё блестит!"
+      # Что-то в досье скрыто.
+      secret:
+        - "Кто-то любит тайны…"
+        - "Часть данных скрыта. Интрига!"
+      # Игрок смотрит своё досье.
+      self:
+        - "Вот так вас видят другие."
+        - "А вам идёт!"
+  # Экраны «Моё досье» и «Журнал».
+  gui:
+    title: "<dark_gray>▍</dark_gray><gray>CORE</gray> <dark_gray>⁄⁄ моё досье</dark_gray>"
+    # По слоту на строку досье.
+    row-slots: [20, 22, 24, 38, 40, 42]
+    shown:
+      material: ENDER_EYE
+      item-model: "oculus:radar/on"
+      name: "<white><label></white> <dark_gray>⁄⁄</dark_gray> <gray>видна всем</gray>"
+      lore: ["<gray>ЛКМ — скрыть от других</gray>"]
+    hidden:
+      material: ENDER_PEARL
+      item-model: "oculus:radar/off"
+      name: "<white><label></white> <dark_gray>⁄⁄</dark_gray> <gray>скрыта</gray>"
+      lore: ["<gray>ЛКМ — показывать другим</gray>"]
+    locked:
+      material: ENDER_EYE
+      item-model: "oculus:radar/on"
+      name: "<white><label></white> <dark_gray>⁄⁄</dark_gray> <gray>видна всем</gray>"
+      lore: ["<dark_gray>эту строку скрыть нельзя</dark_gray>"]
+    motto:
+      slot: 3
+      icon:
+        material: NAME_TAG
+        item-model: "oculus:core/motto"
+        name: "<white>Визитка</white>"
+        lore: ["<gray><motto></gray>", "<gray>ЛКМ — написать новую</gray>", "<gray>Shift + клик — убрать</gray>"]
+    motto-none: "<dark_gray>пока пусто</dark_gray>"
+    preview:
+      slot: 5
+      icon:
+        material: SPYGLASS
+        item-model: "oculus:core/preview"
+        name: "<white>Посмотреть своё досье</white>"
+        lore: ["<gray>ЛКМ — увидеть его, как другие</gray>"]
+    journal:
+      title: "<dark_gray>▍</dark_gray><gray>CORE</gray> <dark_gray>⁄⁄ журнал</dark_gray>"
+      entry-slots: ["19-25", "28-34", "37-43"]
+      reader:
+        material: PLAYER_HEAD
+        name: "<white><player></white>"
+        lore: ["<gray><date></gray>", "<dark_gray><ago> назад</dark_gray>", "<gray>Считываний </gray><dark_gray>›</dark_gray> <white><count></white>"]
+      empty:
+        slot: 31
+        icon:
+          material: GRAY_DYE
+          item-model: "oculus:gui/empty"
+          name: "<gray>Ваш имплант ещё никто не считывал</gray>"
+
+# ── Голограмма о своём импланте ──────────────────────────────────
+# Панель с открывающимся глазом: когда имплант заработал, когда механик удалил вирус, при входе
+# в Незер (nether) и когда имплант перегрелся (overheat).
+# Её видит только владелец импланта.
+implant-notices:
+  enabled: true
+  seconds: 5
+  # title — только русские буквы и пробелы; lines — не больше двух строк. Метка: <player>.
+  activated:
+    title: "ИМПЛАНТ АКТИВЕН"
+    lines: ["<white>Нейроинтерфейс готов</white>", "<gray>откройте его командой /oculus</gray>"]
+  cured:
+    title: "СИСТЕМА ЧИСТА"
+    lines: ["<white>Вирус удалён</white>", "<gray>имплант снова в порядке</gray>"]
+  nether:
+    title: "ВЫСОКАЯ ТЕМПЕРАТУРА"
+    lines: ["<white>Имплант начнёт нагреваться</white>", "<gray>спасёт зелье огнестойкости</gray>"]
+  overheat:
+    title: "ПЕРЕГРЕВ"
+    lines: ["<#FF5468>Имплант обжигает изнутри</#FF5468>", "<gray>срочно покиньте Незер</gray>"]
+
+# ── Жара в Незере ───────────────────────────────────────────────
+# Команды: /netherheat help | status | on | off (включать и выключать — право oculus.netherheat.admin).
+# Чем дольше игрок в Незере, тем сильнее перегрев. С имплантом он видит голограмму и шкалу справа от
+# хотбара, без импланта — свои мысли и стекающий пот. Зелье огнестойкости и выход из Незера остужают.
+# Наблюдатели не нагреваются; в творческом режиме шкала растёт, но урона нет.
+nether-heat:
+  # Сколько секунд в Незере перегрева нет совсем.
+  grace-seconds: 60
+  # Потом перегрев сразу first-percent и растёт на step-percent каждые step-seconds.
+  first-percent: 20
+  step-percent: 10
+  step-seconds: 20
+  # Сколько секунд пребывания в жаре забывается за секунду вне её: 2 — остывание вдвое быстрее нагрева.
+  cool-per-second: 2.0
+  burn:
+    # С какого перегрева игрок загорается.
+    from-percent: 50
+    # С какого перегрева огонь уже не гаснет, пока игрок не остынет (101 — гаснет всегда).
+    constant-from-percent: 100
+    # Раз в сколько секунд и на сколько секунд он загорается.
+    every-seconds: 10
+    fire-seconds: 3
+    # Урон сверх обычного урона от огня (1.0 — половина сердца): damage в начале, max-damage при 100%.
+    damage: 1.0
+    max-damage: 3.0
+  # Шкала нагрева импланта.
+  gauge:
+    enabled: true
+    # Расстояние от середины экрана в пикселях интерфейса; хотбар кончается на 91.
+    # Если вторая рука справа (игрок-левша) и не пуста, шкала сама отодвигается ещё на 30.
+    offset: 98
+    # Для игроков без ресурспака, над хотбаром. Метки: <bar>, <heat>.
+    plain: "<gray>НАГРЕВ</gray> <bar> <white><heat>%</white>"
+  # Пот на экране (нужен ресурспак) и капли со лба, которые видят все рядом.
+  sweat:
+    enabled: true
+    # Пауза между каплями, когда жар только начался. К 100% пауза исчезает.
+    pause-seconds: 8
+  # Мысли игрока без импланта над хотбаром: warm — до загорания, burning — после, cooled — остыл.
+  thoughts:
+    every-seconds: 12
+    warm:
+      - "<gray><italic>Фух, ну и жара здесь…</italic></gray>"
+      - "<gray><italic>Пот заливает глаза…</italic></gray>"
+      - "<gray><italic>Воздух обжигает горло…</italic></gray>"
+      - "<gray><italic>Сейчас бы глоток холодной воды…</italic></gray>"
+    burning:
+      - "<#FF8A5C><italic>Я сейчас сгорю! Надо выбираться!</italic></#FF8A5C>"
+      - "<#FF8A5C><italic>Кожа горит… Где портал?!</italic></#FF8A5C>"
+      - "<#FF8A5C><italic>Больше не могу… Нужно зелье огнестойкости!</italic></#FF8A5C>"
+    cooled:
+      - "<gray><italic>Наконец-то прохлада…</italic></gray>"
+  sounds:
+    warning: { key: "minecraft:block.fire.extinguish",     volume: 0.4, pitch: 0.7 }
+    # Только с имплантом: очередные 10% и порог загорания.
+    step:    { key: "minecraft:block.note_block.hat",      volume: 0.4, pitch: 0.8 }
+    alarm:   { key: "minecraft:block.note_block.bit",      volume: 0.8, pitch: 0.7 }
+
+# ── Гвардейцы ───────────────────────────────────────────────────
+# Гвардеец — игрок с правом guard.use. В его основной руке поводок становится наручниками, а огненный
+# стержень — дубинкой: и по действию, и по виду (нужен ресурспак). У остальных и вне руки это обычные
+# предметы. Ещё у гвардейца есть кнопка «Инвентарь» в чужом досье (dossier.inventory).
+guards:
+  enabled: true
+  # ПКМ поводком по игроку — надеть или снять. С Shift открывается досье, а не наручники.
+  # Задержанный не может ничего, кроме как идти за охранником. Наручники спадают, если охранник вышел
+  # или погиб; выход самого задержанного их не снимает.
+  handcuffs:
+    enabled: true
+    # Дальше скольких блоков от охранника задержанного тянет обратно.
+    distance: 3.0
+    sounds:
+      put-on:   { key: "minecraft:block.chain.place", volume: 1.0, pitch: 1.2 }
+      take-off: { key: "minecraft:block.chain.break", volume: 1.0, pitch: 1.2 }
+  # Удар огненным стержнем: урона нет, цель не может двигаться.
+  baton:
+    enabled: true
+    stun-seconds: 5
+    cooldown-seconds: 2
+    sound: { key: "minecraft:entity.player.attack.strong", volume: 1.0, pitch: 0.7 }
+
+# ── Механик, который ставит импланты ────────────────────────────
+# Поставить: встаньте на нужное место, повернитесь и введите /oculus npc add. Убрать ближайшего:
+# /oculus npc remove. Список: /oculus npc list.
+# ПКМ по механику начинает разговор: камера отъезжает, ПКМ (или пробел) пролистывает реплики. Ответ
+# выбирают колесом мыши, клавишами W и S или 1–5, подтверждают ПКМ. Shift — сразу уйти.
+# Без ресурспака вместо механика виден обычный манекен без анимаций, а чёрных полос нет.
+npc:
+  enabled: true
+  name: "Механик"
+  # С какого расстояния он виден и с какого следит за игроком взглядом (блоки).
+  range: 48
+  look-range: 7
+  # Если с ним долго не говорят, он потягивается, чешет затылок, оглядывается, задумывается или потирает руки.
+  idle:
+    enabled: true
+    after-seconds: 15
+    pause-seconds: 12
+  # Кивает тому, кто подошёл, машет вслед после разговора, вздрагивает от удара или взрыва рядом.
+  reactions: true
+  # Ночью дремлет стоя, если с ним долго не говорят. Только в обычном мире.
+  sleep: true
+  # Лечит имплант от вируса. price — цена в АР: снимается со счёта в банке и идёт в казну.
+  # Деньги берёт в конце работы: кто ушёл раньше, ничего не платит. 0 — бесплатно.
+  cure:
+    enabled: true
+    price: 8
+  # Ставит прошивку за ту же цену, что и в CORE (core.firmware.levels.*.cost).
+  # При core.firmware.self-upgrade: false не предлагает.
+  upgrade:
+    enabled: true
+    levels-name: "Уровни"
+    # Как называть предметы на плашке с ценой.
+    item-names:
+      DIAMOND: "Алмазы"
+      AMETHYST_SHARD: "Осколки аметиста"
+      ECHO_SHARD: "Осколки эха"
+      BLAZE_ROD: "Стержни ифрита"
+      NETHER_STAR: "Звезда Незера"
+      NETHERITE_INGOT: "Незерит, слитки"
+  letters-per-second: 32
+  # Камера меняет ракурс: общий план, механик, крупный план, из-за плеча игрока. false — только общий план.
+  camera-moves: true
+  # Ответы игрока. Лишние для игрока ответы не показываются.
+  options:
+    who: "Кто ты?"
+    harm: "Импланты вредны?"
+    # Вместо harm для тех, кто уже спрашивал дважды.
+    harm-again: "Что ты скрываешь?"
+    install: "Поставь мне имплант"
+    cure: "Вылечи мой имплант"
+    upgrade: "Обнови прошивку"
+    cure-yes: "Лечи. Плачу <price>"
+    upgrade-yes: "Ставь, всё с собой"
+    refuse: "Не сейчас"
+    bye: "Пока"
+  # Реплики — простой текст без цветов. Длинные сами делятся на части.
+  # В шрифте разговора есть русские и английские буквы, цифры и обычные знаки препинания.
+  # Метки: <player> — ник, <visits> — номер визита, <cures> — сколько раз он лечил этого игрока,
+  # <days> — дней с прошлого визита, <integrity> — целостность импланта, <price> — цена лечения,
+  # <firmware> — прошивка, о которой речь.
+  # Жест на нужном слове: [shrug], [whisper], [laugh], [think] и другие; [pause:20] — пауза в тиках, [slow], [fast]
+  # и [normal] — скорость до конца реплики. Весь список — в docs/NPC_API.md. Сама скобка — [[.
+  speech:
+    # Первая встреча, импланта нет.
+    greeting:
+      - "Приветствую! Подходи ближе, не стесняйся."
+      - "Вижу, импланта у тебя ещё нет. Это мы быстро исправим."
+      - "Oculus — это карта, банк и записи прямо перед глазами."
+      - "Поставлю за минуту. Но сначала спрашивай, если что-то смущает."
+    # Снова здесь, но всё ещё без импланта.
+    greeting-undecided:
+      - "<player>! Помню тебя. Ну как, решение созрело?"
+      - "Имплант ждёт, инструмент наготове."
+    # Первая встреча, имплант уже есть.
+    greeting-known:
+      - "О, знакомый взгляд! Вижу, имплант прижился отлично."
+      - "Что-нибудь подсказать?"
+    # Прошло меньше десяти минут. Говорит одну строку из списка.
+    greeting-back:
+      - "Что-нибудь ещё?"
+      - "Снова ты! Слушаю."
+    # Обычный визит. Тоже одна строка из списка.
+    greeting-again:
+      - "О, <player>! Это уже визит номер <visits>. Я считаю."
+      - "<player>! Как имплант, не жмёт?"
+      - "А вот и <player>. Чем помочь?"
+      - "Заходи, <player>. Я как раз освободился."
+    # Не было неделю и дольше.
+    greeting-long:
+      - "<player>, ну наконец-то! Дней без тебя: <days>."
+      - "Дай посмотрю. Имплант цел, глаза на месте. Порядок."
+    # Иногда — тем, кого он уже лечил.
+    greeting-patient:
+      - "<player>! Как голова? Починок на твоём счету: <cures>."
+      - "Ешь свежее и не лезь в огонь. Вирусы это не любят."
+    # Имплант заражён.
+    greeting-infected:
+      - "<player>, стой. У тебя имплант искрит. Это вирус."
+      - "Целостность <integrity>%. Лучше не тянуть."
+    # Если его разбудить, говорит это первым. Одна строка из списка.
+    wake:
+      - "А? Что? Я не спал!"
+      - "Кто здесь?! А, клиент. Я просто думал."
+    who:
+      - "Я помощник из компании «Спарк Индастрис»."
+      - "Звучит громко, а на деле я просто механик."
+    # Чем чаще игрок спрашивает про вред, тем больше он говорит. Можно добавить harm-6 и дальше.
+    harm:
+      - "Вредны? Да кто тебе такое сказал? Чистые выдумки!"
+      - "Никакого вреда, одни плюсы: больше видишь, больше знаешь."
+      - "Ещё никто не жаловался. Честное слово механика."
+    harm-2:
+      - "Опять ты об этом? Я же говорю: вреда нет."
+      - "Почти никто не жаловался. То есть… совсем никто!"
+    harm-3:
+      - "Тише ты! Тут даже у стен есть уши. И импланты."
+      - "Была первая партия. Маленькая. Её отозвали, и всё."
+      - "Почему отозвали? Я… не помню. Давай о другом."
+    harm-4:
+      - "Ладно. Только между нами, <player>."
+      - "Те, из первой партии, слышали голос. Все один и тот же."
+      - "В «Спарк Индастрис» сказали: помехи. И закрыли этаж."
+      - "А я тот этаж чинил. Там не было ничего, что могло говорить."
+    harm-5:
+      - "Я ничего не говорил, а ты ничего не слышал. Ясно?"
+      - "Импланты полностью безопасны. Так написано в инструкции."
+    install:
+      - "Отличный выбор! Стой смирно и смотри прямо."
+      - "Сейчас немного пощиплет… Почти готово…"
+    installed:
+      - "Готово! Дай ему немного времени, скоро заработает."
+    already:
+      - "Так он у тебя уже стоит! Второй в голову не поместится."
+    cure-offer:
+      - "Вычищу полностью. Возьму <price> со счёта."
+      - "Кто-то из местных механиков, может, возьмёт меньше."
+      - "Зато я всегда на месте. Ну что, лечим?"
+    cure-work:
+      - "Не шевелись. Он этого не любит."
+      - "Прячется… Ещё чуть-чуть… Попался!"
+    cured:
+      - "Чисто! Вируса больше нет."
+    healthy:
+      - "Погоди… Да тут уже всё чисто. Денег не возьму."
+    poor:
+      - "На счёте не хватает. Нужно <price>, приходи позже."
+    fined:
+      - "За тобой штраф в банке. Сначала оплати его, потом ко мне."
+    no-bank:
+      - "Банк сейчас не отвечает. Загляни попозже."
+    upgrade-offer:
+      - "Есть прошивка посвежее: <firmware>."
+      - "Материалы твои, работа моя. Список сейчас покажу."
+    upgrade-work:
+      - "Сейчас всё переподключу. Может слегка покалывать."
+      - "Не моргай… Хотя ладно, моргай."
+    upgraded:
+      - "Готово! Теперь у тебя <firmware>."
+    upgrade-poor:
+      - "Не всё собрано. Приходи, когда будет полный набор."
+    declined:
+      - "Дело твоё. Предложение в силе."
+    bye:
+      - "Бывай! Если что, я всегда на месте."
+  # Подсказка внизу, пока игрок выбирает ответ.
+  hint: "Колесо — выбрать, ПКМ — ответить"
+  # Плашки слева. Простой текст, не больше пяти строк по 23 знака. Строки цены собираются сами.
+  toast-seconds: 9
+  toasts:
+    installed:
+      title: "ИМПЛАНТ"
+      lines:
+        - "Имплант поставлен. Скоро он заработает: не пугайтесь, если на миг всё поплывёт."
+    cured:
+      title: "ВИРУС УДАЛЁН"
+      lines:
+        - "Имплант снова цел. Со счёта списано <price>."
+    price:
+      title: "<firmware>"
+    upgraded:
+      title: "ПРОШИВКА"
+      lines:
+        - "Установлена <firmware>. Новое смотрите в CORE."
+  sounds:
+    # Щелчки, пока появляются буквы.
+    voice:     { key: "minecraft:block.note_block.hat",       volume: 0.25, pitch: 0.7 }
+    select:    { key: "minecraft:block.note_block.hat",       volume: 0.4,  pitch: 1.6 }
+    confirm:   { key: "minecraft:ui.button.click",            volume: 0.35, pitch: 1.2 }
+    work:      { key: "minecraft:block.smithing_table.use",   volume: 0.5,  pitch: 1.5 }
+    installed: { key: "minecraft:block.beacon.activate",      volume: 0.6,  pitch: 1.6 }
+
+# ── Резервные копии ─────────────────────────────────────────────
+# Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы
+# и этот файл) складывается в plugins/Oculus/backups/oculus-<дата>.zip. Хранятся последние keep копий.
+# Сделать копию сейчас: /oculus backup.
+# Восстановление: остановите сервер, удалите bank.db-wal и bank.db-shm (если есть) и распакуйте
+# zip в plugins/Oculus с заменой файлов.
+backups:
+  enabled: true
+  every-hours: 24
+  keep: 7
+
+# ── Темы интерфейса ─────────────────────────────────────────────
+# primary, secondary и muted заменяют белый, серый и тёмно-серый во всех меню.
+# frame и scanline — стёкла рамки и шкал, когда ресурспака нет.
+# background — номер экрана терминала в ресурспаке (0–9). firmware — с какой прошивки доступна.
+themes:
+  default: terminal
+  list:
+    terminal:    { name: "Терминал",      icon: YELLOW_DYE,     primary: "#D8CC90", secondary: "#A79E6E", muted: "#7A7250", frame: BLACK_STAINED_GLASS_PANE, scanline: YELLOW_STAINED_GLASS_PANE,     background: 7, firmware: 1 }
+    mono:        { name: "Моно",          icon: WHITE_DYE,      primary: "#FFFFFF", secondary: "#AAAAAA", muted: "#555555", frame: BLACK_STAINED_GLASS_PANE, scanline: GRAY_STAINED_GLASS_PANE,       background: 0, firmware: 1 }
+    neon:        { name: "Неон",          icon: LIGHT_BLUE_DYE, primary: "#35D6F0", secondary: "#9CC7D1", muted: "#4A6B75", frame: BLACK_STAINED_GLASS_PANE, scanline: CYAN_STAINED_GLASS_PANE,       background: 1, firmware: 1 }
+    ruby:        { name: "Рубин",         icon: RED_DYE,        primary: "#FF5468", secondary: "#D1A3A9", muted: "#75505A", frame: BLACK_STAINED_GLASS_PANE, scanline: RED_STAINED_GLASS_PANE,        background: 2, firmware: 1 }
+    matrix:      { name: "Матрица",       icon: LIME_DYE,       primary: "#4BE38A", secondary: "#A0CFB2", muted: "#4C7059", frame: BLACK_STAINED_GLASS_PANE, scanline: GREEN_STAINED_GLASS_PANE,      background: 3, firmware: 1 }
+    amethyst:    { name: "Аметист",       icon: PURPLE_DYE,     primary: "#B48CFF", secondary: "#BBAED4", muted: "#625678", frame: BLACK_STAINED_GLASS_PANE, scanline: PURPLE_STAINED_GLASS_PANE,     background: 4, firmware: 1 }
+    amber:       { name: "Янтарь",        icon: ORANGE_DYE,     primary: "#FFB347", secondary: "#D4BD9E", muted: "#756248", frame: BLACK_STAINED_GLASS_PANE, scanline: ORANGE_STAINED_GLASS_PANE,     background: 5, firmware: 1 }
+    indigo:      { name: "Индиго",        icon: BLUE_DYE,       primary: "#7C8BFF", secondary: "#A9B0DA", muted: "#525A85", frame: BLUE_STAINED_GLASS_PANE,  scanline: LIGHT_BLUE_STAINED_GLASS_PANE, background: 8, firmware: 2 }
+    sunset:      { name: "Закат",         icon: COPPER_INGOT,   primary: "#FF8A5C", secondary: "#D6AE9C", muted: "#7D5A4B", frame: BROWN_STAINED_GLASS_PANE, scanline: ORANGE_STAINED_GLASS_PANE,     background: 9, firmware: 3 }
+    singularity: { name: "Сингулярность", icon: NETHER_STAR,    primary: "#FF4FD8", secondary: "#D1A3C8", muted: "#75506D", frame: PURPLE_STAINED_GLASS_PANE, scanline: MAGENTA_STAINED_GLASS_PANE,   background: 6, firmware: 4 }
+  gui:
+    title: "<dark_gray>▍</dark_gray><gray>CORE</gray> <dark_gray>⁄⁄ темы</dark_gray>"
+    entry-slots: ["19-25", "28-34"]
+    lore: ["<gray>ЛКМ — применить</gray>"]
+    selected: "<white>▸ выбрана</white>"
+
+# ── NEXUS // Контракты ──────────────────────────────────────────
+# Игрок держит награду в руке и вводит /oculus contract create <предмет> <количество>.
+# Награда сразу уходит на хранение в Oculus. Место сдачи — там, где стоял заказчик.
+contracts:
+  # Сколько своих контрактов может висеть одновременно и сколько чужих можно взять.
+  max-own: 3
+  max-taken: 2
+  max-amount: 1728
+  # Как близко к месту сдачи нужно подойти (блоки).
+  deliver-radius: 6.0
+  # Через сколько дней невзятый контракт закрывается, а награда возвращается.
+  expire-days: 7
+  # Сколько часов есть у исполнителя; потом контракт снова открыт для всех.
+  deadline-hours: 24
+  # Доска: голограмма с открытыми контрактами над блоком. Администратор смотрит на блок и вводит
+  # /oculus board add (убрать — /oculus board remove, список — /oculus board list; право oculus.board.admin).
+  # Контракты сменяются по кругу. ПКМ по блоку открывает NEXUS тем, у кого есть имплант.
+  board:
+    enabled: true
+    rotate-seconds: 6
+    # С какого расстояния видна (блоки).
+    range: 24
+    # Размер: 1.0 — около двух блоков в ширину, от 0.5 до 4.0.
+    size: 1.0
+    # Просвет между блоком и доской (блоки).
+    gap: 0.3
+    # Тема из themes.list, чьими цветами она светится.
+    theme: neon
+    # Плейсхолдеры: <item> <amount> <reward> <reward_amount> <owner> <index> <count>
+    need: "<white><item></white> <gray>× <amount></gray>"
+    reward: "<white><reward></white> <gray>× <reward_amount></gray>"
+    footer: "<gray><owner></gray> <dark_gray>⁄⁄</dark_gray> <white><index> из <count></white>"
+    empty: "<gray>Открытых контрактов нет</gray>"
+    # Для игроков без ресурспака.
+    title: "<white>◉ NEXUS ⁄⁄ КОНТРАКТЫ</white>"
+    plain-reward: "<gray>Награда:</gray> <white><reward> × <reward_amount></white>"
+  gui:
+    title: "<dark_gray>▍</dark_gray><gray>NEXUS</gray> <dark_gray>⁄⁄ контракты</dark_gray>"
+    entry-slots: ["19-25", "28-34", "37-43"]
+    # Плейсхолдеры: <id> <item> <amount> <reward> <reward_amount> <owner> <taker>
+    entry:
+      name: "<white><item></white> <gray>× <amount></gray>"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+        - "<gray>Награда </gray><dark_gray>›</dark_gray> <white><reward> × <reward_amount></white>"
+        - "<gray>Заказчик </gray><dark_gray>›</dark_gray> <white><owner></white>"
+        - ""
+    # Перенос строки — \n
+    action:
+      accept: "<gray>ЛКМ — взять контракт</gray>"
+      taken: "<white>● вы выполняете</white>\n<gray>ЛКМ — показать дорогу</gray>\n<gray>ПКМ — сдать</gray>\n<gray>Shift + клик — отказаться</gray>"
+      own-open: "<gray>○ ждёт исполнителя</gray>\n<gray>Shift + клик — отменить и вернуть награду</gray>"
+      own-taken: "<white>● выполняет <taker></white>"
+    tab-open:
+      slot: 3
+      icon:
+        material: FILLED_MAP
+        item-model: "oculus:contract/open"
+        name: "<white>Доступные</white>"
+    tab-mine:
+      slot: 5
+      icon:
+        material: WRITABLE_BOOK
+        item-model: "oculus:contract/mine"
+        name: "<white>Мои заказы</white>"
+    mail:
+      slot: 46
+      icon:
+        material: CHEST
+        item-model: "oculus:contract/mail"
+        name: "<white>Почта</white> <dark_gray>⁄⁄</dark_gray> <gray><count></gray>"
+        lore: ["<dark_gray>товары и возвращённые награды</dark_gray>", "<gray>ЛКМ — забрать</gray>"]
+    create:
+      slot: 52
+      icon:
+        material: EMERALD
+        item-model: "oculus:contract/create"
+        name: "<white>Создать контракт</white>"
+        lore: ["<gray>ЛКМ — как это сделать</gray>"]
+    empty:
+      slot: 31
+      icon:
+        material: GRAY_DYE
+        item-model: "oculus:gui/empty"
+        name: "<gray>Контрактов нет</gray>"
+
+# ── Имплант ─────────────────────────────────────────────────────
+# Имплант — это статус игрока (players.yml), а не предмет. Он лишь открывает
+# доступ к команде /oculus. Команда становится доступна после завершения
+# последовательности активации ниже. Если игрок вышел посреди неё (или имплант
+# выдан офлайн-игроку), активация проигрывается заново при следующем входе.
+implant:
+  activation:
+    # Общая длительность: по её окончании снимается post effect и приходит уведомление.
+    duration-ticks: 100
+    # Задержка перед активацией после входа на сервер (клиент должен прогрузиться).
+    join-delay-ticks: 40
+
+    # Шейдер из ресурспака Oculus. Отправляется клиенту ТОЛЬКО при
+    # resource-pack.enabled: true И если клиент этого игрока подтвердил
+    # загрузку пака — без пака клиент не знает этот id.
+    # Снимается ровно этот id; чужие post effects игрока не трогаются.
+    # Как сделать шейдер — docs/RESOURCE_PACK.md.
+    post-effect:
+      enabled: true
+      id: "oculus:implant_blur"
+
+    # Ванильные эффекты как замена шейдеру (работают без ресурспака).
+    # auto   — только игрокам без загруженного пака Oculus
+    # always — всегда, вместе с шейдером
+    # never  — никогда
+    # Длительность эффектов = duration-ticks; они истекают сами и не снимаются
+    # принудительно, чтобы не задеть такие же эффекты из других источников.
+    fallback-effects:
+      mode: auto
+      effects:
+        - { type: "minecraft:darkness", amplifier: 0 }
+        - { type: "minecraft:nausea", amplifier: 0 }
+
+    title:
+      enabled: true
+      title: "<white>◉</white>"
+      subtitle: "<dark_gray>⁄⁄</dark_gray> <gray>синхронизация нейроинтерфейса</gray> <dark_gray>⁄⁄</dark_gray>"
+      fade-in-ticks: 10
+      stay-ticks: 60
+      fade-out-ticks: 20
+
+    # Короткий электронный сигнал: repeat раз с интервалом interval-ticks,
+    # начиная с delay-ticks от старта.
+    beep:
+      delay-ticks: 60
+      repeat: 2
+      interval-ticks: 3
+
+    sounds:
+      start:    { key: "minecraft:block.beacon.activate",     volume: 0.6, pitch: 1.4 }
+      beep:     { key: "minecraft:block.note_block.bit",      volume: 0.9, pitch: 2.0 }
+      complete: { key: "minecraft:block.amethyst_block.chime", volume: 1.0, pitch: 1.6 }
+
+# ── Сообщения ───────────────────────────────────────────────────
+messages:
+  prefix: "<dark_gray>[</dark_gray><white>◉</white> <gray>OCULUS</gray><dark_gray>]</dark_gray> "
+  players-only: "<prefix><gray>Интерфейс доступен только игроку.</gray>"
+  no-permission: "<prefix><gray>Доступ отклонён</gray> <dark_gray>⁄⁄ недостаточно прав.</dark_gray>"
+  no-implant: "<prefix><gray>Нейроинтерфейс не обнаружен.</gray> <dark_gray>⁄⁄ требуется имплант.</dark_gray>"
+  access-lost: "<prefix><gray>Связь с имплантом потеряна. Сеанс закрыт.</gray>"
+  app-not-installed: "<prefix><gray>Модуль</gray> <white><app></white> <gray>ещё не установлен в этой сборке.</gray>"
+  app-disabled: "<prefix><gray>Модуль</gray> <white><app></white> <gray>отключён администратором.</gray>"
+  reload-done: "<prefix><gray>Конфигурация перезагружена за</gray> <white><time> мс</white><gray>.</gray> <dark_gray>Предупреждений: <warnings></dark_gray>"
+  implant-activating: "<prefix><gray>Идёт синхронизация импланта.</gray> <dark_gray>⁄⁄ подождите несколько секунд.</dark_gray>"
+  implant-activated: "<prefix><white>Имплант активирован.</white> <gray>Нейроинтерфейс доступен:</gray> <white><click:run_command:'/oculus'><hover:show_text:'<gray>Открыть Oculus'>/oculus</hover></click></white>"
+  implant-revoked: "<prefix><gray>Имплант деактивирован. Доступ к Oculus закрыт.</gray>"
+  player-not-found: "<prefix><gray>Игрок</gray> <white><target></white> <gray>не найден. Укажите ник игрока, заходившего на сервер, или UUID.</gray>"
+  implant-given: "<prefix><gray>Имплант вживлён:</gray> <white><player></white> <dark_gray>(<serial>)</dark_gray><gray>. Идёт активация.</gray>"
+  implant-given-offline: "<prefix><gray>Имплант вживлён:</gray> <white><player></white> <dark_gray>(<serial>)</dark_gray><gray>. Игрок не в сети — активация пройдёт при входе.</gray>"
+  implant-already-installed: "<prefix><gray>У</gray> <white><player></white> <gray>уже есть имплант.</gray>"
+  implant-removed: "<prefix><gray>Имплант удалён:</gray> <white><player></white><gray>.</gray>"
+  implant-not-installed: "<prefix><gray>У</gray> <white><player></white> <gray>нет импланта.</gray>"
+  implant-check-installed: "<prefix><white><player></white> <dark_gray>⁄⁄</dark_gray> <white>имплант установлен</white><newline><dark_gray>  ›</dark_gray> <gray>UUID:</gray> <white><uuid></white><newline><dark_gray>  ›</dark_gray> <gray>Серийный №:</gray> <white><serial></white><newline><dark_gray>  ›</dark_gray> <gray>Вживлён:</gray> <white><installed_at></white><newline><dark_gray>  ›</dark_gray> <gray>Состояние:</gray> <white><state></white>"
+  implant-check-missing: "<prefix><white><player></white> <dark_gray>⁄⁄</dark_gray> <gray>импланта нет</gray> <dark_gray>(<uuid>)</dark_gray>"
+  implant-state-active: "активен"
+  implant-state-pending: "ожидает активации"
+  # Непрочитанные записи
+  notes-unread: "<prefix><gray>Непрочитанных записей:</gray> <white><count></white> <white><click:run_command:'/oculus notes'>[открыть]</click></white>"
+  notes-new: "<prefix><gray>Новая запись:</gray> <white>«<title>»</white> <white><click:run_command:'/oculus notes'>[открыть]</click></white>"
+  # Прошивка
+  firmware-upgraded: "<prefix><white>Прошивка <level> установлена</white> <dark_gray>⁄⁄</dark_gray> <name>"
+  firmware-max: "<prefix><gray>У вас уже последняя прошивка.</gray>"
+  firmware-disabled: "<prefix><gray>Прошивку обновляет администратор.</gray>"
+  firmware-no-xp: "<prefix><gray>Не хватает уровней опыта.</gray>"
+  firmware-no-items: "<prefix><gray>Не хватает предметов. Подходят только обычные, не переименованные.</gray>"
+  firmware-set: "<prefix><gray>Прошивка игрока</gray> <white><player></white><gray>:</gray> <white><level></white>"
+  firmware-out-of-range: "<prefix><gray>Уровень прошивки — от 1 до <max>.</gray>"
+  # Диагностика
+  core-shared: "<prefix><white><player></white> <dark_gray>⁄⁄</dark_gray> <row><dark_gray>:</dark_gray> <white><value></white>"
+  # Вирус
+  virus-error-title: "<#FF5468>ОШИБКА СИСТЕМЫ</#FF5468>"
+  virus-diagnosis: "<#FF5468>● обнаружен вирус, нужен механик</#FF5468>"
+  virus-infected: "<prefix><#FF5468>В имплант попал вирус!</#FF5468> <gray>Интерфейс будет сбоить. Вылечить может только механик: вызовите его в CORE.</gray>"
+  virus-from-food: "<prefix><gray>Похоже, дело в испорченной еде.</gray>"
+  virus-from-fire: "<prefix><gray>Имплант перегрелся в огне, и защита не выдержала.</gray>"
+  virus-cured: "<prefix><white>Вирус удалён.</white> <gray>Имплант снова в порядке.</gray>"
+  virus-none: "<prefix><gray>Вирусов нет, механик не нужен.</gray>"
+  virus-app-error: "<prefix><#FF5468>Ошибка <code>:</#FF5468> <gray>приложение не ответило. Попробуйте ещё раз.</gray>"
+  virus-admin-done: "<prefix><white><player></white> <gray>заражён.</gray>"
+  virus-admin-infected: "<prefix><white><player></white><gray>: вирус, целостность <integrity>%.</gray>"
+  virus-admin-healthy: "<prefix><white><player></white><gray>: вируса нет.</gray>"
+  virus-admin-cured: "<prefix><white><player></white> <gray>вылечен.</gray>"
+  # Механик
+  mechanic-added: "<prefix><white><player></white> <gray>теперь механик.</gray>"
+  mechanic-already: "<prefix><white><player></white> <gray>уже механик.</gray>"
+  mechanic-removed: "<prefix><white><player></white> <gray>больше не механик.</gray>"
+  mechanic-missing: "<prefix><white><player></white> <gray>не назначен механиком.</gray>"
+  mechanic-welcome: "<prefix><white>Вы теперь механик.</white> <gray>Нажмите инструментом ПКМ по заражённому игроку. Новый инструмент:</gray> <white><click:run_command:'/oculus mechanic tool'>[получить]</click></white>"
+  mechanic-dismissed: "<prefix><gray>Вы больше не механик.</gray>"
+  mechanic-tool: "<prefix><gray>Инструмент у вас в инвентаре.</gray>"
+  mechanic-tool-have: "<prefix><gray>Инструмент у вас уже есть: проверьте инвентарь и эндер-сундук.</gray>"
+  mechanic-tool-full: "<prefix><gray>Инвентарь полон. Освободите слот, и инструмент появится сам.</gray>"
+  mechanic-tool-taken: "<prefix><gray>Инструмент механика изъят: он только для механиков.</gray>"
+  mechanic-not: "<prefix><gray>Этим инструментом умеет работать только механик.</gray>"
+  mechanic-call: "<prefix><white><player></white> <gray>вызывает механика:</gray> <white><world> <x> <y> <z></white>"
+  mechanic-called: "<prefix><gray>Вызов отправлен, механиков в сети:</gray> <white><count></white>"
+  mechanic-none-online: "<prefix><gray>Сейчас нет ни одного механика в сети.</gray>"
+  mechanic-call-cooldown: "<prefix><gray>Повторить вызов можно через <left> с.</gray>"
+  repair-healthy: "<prefix><white><player></white><gray>: имплант в порядке.</gray>"
+  repair-busy: "<prefix><gray>Игроку <player> уже помогают.</gray>"
+  repair-cooldown: "<prefix><gray>Инструмент остывает: <left> с.</gray>"
+  repair-started: "<prefix><white><mechanic></white> <gray>чинит ваш имплант. Стойте рядом.</gray>"
+  repair-progress: "<white>РЕМОНТ</white> <dark_gray>⁄⁄</dark_gray> <gray><step>/<total></gray>"
+  repair-interrupted: "<prefix><gray>Ремонт прерван.</gray>"
+  repair-failed: "<prefix><gray>Не вышло: вирус сменил сигнатуру. Попробуйте ещё раз чуть позже.</gray>"
+  repair-done: "<prefix><white>Готово!</white> <gray>Вирус у <player> удалён.</gray>"
+  # Контракты
+  contract-how-to: "<prefix><white>Возьмите награду в руку, встаньте там, куда нести товар, и введите:</white><newline><gray><click:suggest_command:'/oculus contract create '>/oculus contract create \\<предмет> \\<количество></click></gray><newline><dark_gray>Награда — вся стопка в руке. Место, где вы стоите, увидит исполнитель.</dark_gray>"
+  contract-no-reward: "<prefix><gray>Возьмите награду в основную руку: она станет оплатой.</gray>"
+  contract-amount: "<prefix><gray>Не больше <max> штук в одном контракте.</gray>"
+  contract-own-limit: "<prefix><gray>У вас уже <max> контрактов. Отмените один или дождитесь выполнения.</gray>"
+  contract-taken-limit: "<prefix><gray>Одновременно можно выполнять не больше <max>.</gray>"
+  contract-unavailable: "<prefix><gray>Этот контракт уже недоступен.</gray>"
+  contract-created: "<prefix><white>Контракт #<id></white> <gray>создан: <item> × <amount> за <reward> × <reward_amount>. Награда на хранении.</gray>"
+  contract-new: "<prefix><gray>Новый контракт от</gray> <white><owner></white><gray>: <item> × <amount> за <reward> × <reward_amount></gray> <white><click:run_command:'/oculus contract'>[открыть]</click></white>"
+  contract-accepted: "<prefix><white>Контракт #<id> ваш.</white> <gray>Принесите <item> × <amount> за <hours> ч. VECTOR ведёт к месту сдачи.</gray>"
+  contract-taken: "<prefix><white><taker></white> <gray>выполняет ваш контракт #<id>.</gray>"
+  contract-abandoned: "<prefix><gray>Вы отказались от контракта #<id>.</gray>"
+  contract-reopened: "<prefix><gray>Ваш контракт #<id> снова ждёт исполнителя.</gray>"
+  contract-late: "<prefix><gray>Время на контракт #<id> вышло.</gray>"
+  contract-busy: "<prefix><gray>Контракт #<id> уже выполняет <taker>, отменить его нельзя.</gray>"
+  contract-cancelled: "<prefix><gray>Контракт #<id> отменён, награда возвращена.</gray>"
+  contract-none-taken: "<prefix><gray>Вы сейчас не выполняете контракты.</gray>"
+  contract-arrived: "<prefix><white>Вы на месте.</white> <white><click:run_command:'/oculus contract deliver'>[сдать заказ]</click></white>"
+  contract-too-far: "<prefix><gray>Место сдачи контракта #<id> дальше. Откройте NEXUS, чтобы увидеть дорогу.</gray>"
+  contract-not-enough: "<prefix><gray>Для контракта #<id> нужно</gray> <white><item> × <amount></white><gray>, у вас <have>. Подходят только обычные предметы.</gray>"
+  contract-done: "<prefix><white>Контракт #<id> выполнен!</white> <gray>Награда: <reward> × <reward_amount></gray>"
+  contract-delivered: "<prefix><white><taker></white> <gray>выполнил контракт #<id>.</gray> <white><click:run_command:'/oculus contract mail'>[забрать товар]</click></white>"
+  contract-expired: "<prefix><gray>Контракт #<id> никто не взял. Награда ждёт в почте.</gray> <white><click:run_command:'/oculus contract mail'>[забрать]</click></white>"
+  contract-mail-waiting: "<prefix><gray>В почте NEXUS вас ждут предметы:</gray> <white><count></white> <white><click:run_command:'/oculus contract mail'>[забрать]</click></white>"
+  contract-mail-empty: "<prefix><gray>Почта пуста.</gray>"
+  contract-mail-collected: "<prefix><gray>Всё из почты у вас.</gray>"
+  contract-mail-full: "<prefix><gray>Инвентарь полон. В почте осталось:</gray> <white><count></white>"
+  # Банк
+  bank-closed: "<prefix><gray>Банк временно закрыт: администратор переносит счета. Ваши АР в сохранности.</gray>"
+  bank-closed-admin: "<prefix><#FF5468>Банк закрыт:</#FF5468> <gray>счета старого банка ещё не перенесены. Причина — в консоли сервера, строки «The bank stays closed».</gray>"
+  bank-error: "<prefix><#FF5468>Операция не выполнена.</#FF5468> <gray>Баланс не изменился. Сообщите администратору.</gray>"
+  bank-deposited: "<prefix><gray>На счёт положено</gray> <white><amount></white><gray>. Баланс:</gray> <white><balance></white>"
+  bank-withdrawn: "<prefix><gray>Выдано рудой</gray> <white><amount></white><gray>. Баланс:</gray> <white><balance></white>"
+  bank-sent: "<prefix><gray>Отправлено</gray> <white><amount></white> <gray>игроку</gray> <white><player></white><gray>. Баланс:</gray> <white><balance></white>"
+  bank-received: "<prefix><white><player></white> <gray>перевёл вам</gray> <white><amount></white>"
+  bank-donated: "<prefix><gray>В казну внесено</gray> <white><amount></white><gray>. Спасибо! Баланс:</gray> <white><balance></white>"
+  bank-no-ore-hand: "<prefix><gray>Возьмите алмазную руду в основную руку. Подходит обычная и глубинносланцевая, не переименованная.</gray>"
+  bank-no-ore: "<prefix><gray>В инвентаре нет алмазной руды.</gray>"
+  bank-no-room: "<prefix><gray>В инвентаре не хватает места: нужно на <amount>, свободно на <room>.</gray>"
+  bank-poor: "<prefix><gray>На счёте не хватает АР. Баланс:</gray> <white><balance></white>"
+  bank-self: "<prefix><gray>Выберите другого игрока.</gray>"
+  bank-unknown-player: "<prefix><gray>Игрок</gray> <white><target></white> <gray>не найден: нужен ник того, кто заходил на сервер.</gray>"
+  # Банк: вопросы в чате
+  bank-ask-hint: "<dark_gray>  Ответ увидите только вы. Есть <seconds> с; «отмена» — передумать.</dark_gray>"
+  bank-ask-timeout: "<prefix><gray>Время на ответ вышло.</gray>"
+  bank-ask-cancelled: "<prefix><gray>Отменено.</gray>"
+  bank-ask-transfer: "<prefix><white>Кому перевести <amount>?</white> <gray>Напишите ник в чат.</gray>"
+  bank-ask-invoice: "<prefix><white>У кого попросить <amount>?</white> <gray>Напишите ник в чат.</gray>"
+  bank-ask-grant: "<prefix><white>Кому выплатить <amount> из казны?</white> <gray>Напишите ник в чат.</gray>"
+  bank-ask-amount: "<prefix><white>Сколько АР?</white> <gray>Напишите число в чат.</gray>"
+  bank-ask-number: "<prefix><gray>Нужно целое число от 1 до <max>.</gray>"
+  bank-ask-fine: "<prefix><white>Кого оштрафовать?</white> <gray>Напишите ник в чат.</gray>"
+  bank-ask-fine-amount: "<prefix><white>Сумма штрафа в АР?</white> <gray>Напишите число в чат.</gray>"
+  bank-ask-reason: "<prefix><white>За что?</white> <gray>Напишите причину или 0, если без причины.</gray>"
+  # Банк: штрафы
+  bank-fined: "<prefix><#FF5468>У вас неоплаченный штраф <amount>.</#FF5468> <gray>До оплаты можно только пополнять счёт.</gray>"
+  bank-fine-no-reason: "без указания причины"
+  bank-fine-console: "администрация"
+  bank-fine-issued: "<prefix><white><player></white> <gray>оштрафован на</gray> <white><amount></white><gray>. Причина: <reason></gray>"
+  bank-fine-received: "<prefix><#FF5468>Вам выписан штраф <amount>.</#FF5468> <gray>Причина: <reason>. Выписал <issuer>.</gray> <white><click:run_command:'/bank'>[открыть банк]</click></white>"
+  bank-fine-reminder: "<prefix><#FF5468>У вас неоплаченный штраф <amount>.</#FF5468> <gray>Переводы и вывод закрыты.</gray> <white><click:run_command:'/bank'>[оплатить]</click></white>"
+  bank-fine-paid: "<prefix><white>Штраф оплачен: <paid>.</white> <gray>Банк снова работает полностью. Баланс: <balance></gray>"
+  bank-fine-part: "<prefix><gray>Оплачено <paid>, осталось <left>. Баланс: <balance></gray>"
+  bank-fine-short: "<prefix><gray>Не хватает АР: штраф <left>, на счёте <balance>. Положите руду и попробуйте снова.</gray>"
+  bank-fine-none: "<prefix><gray>Неоплаченных штрафов нет.</gray>"
+  bank-pardoned: "<prefix><gray>Штраф игрока</gray> <white><player></white> <gray>снят.</gray>"
+  bank-pardon-none: "<prefix><gray>У</gray> <white><player></white> <gray>нет неоплаченных штрафов.</gray>"
+  bank-fine-pardoned: "<prefix><white>С вас сняли штраф.</white>"
+  # Банк: казна
+  bank-treasury-poor: "<prefix><gray>В казне не хватает АР. Сейчас там</gray> <white><balance></white>"
+  bank-issued: "<prefix><gray>Из казны выдано рудой</gray> <white><amount></white><gray>. В казне:</gray> <white><balance></white>"
+  bank-granted: "<prefix><gray>Из казны выплачено</gray> <white><amount></white> <gray>игроку</gray> <white><player></white><gray>. В казне:</gray> <white><balance></white>"
+  bank-grant-received: "<prefix><gray>Вам выплата из казны:</gray> <white><amount></white>"
+  # Банк: счета на оплату
+  bank-invoice-sent: "<prefix><gray>Счёт на</gray> <white><amount></white> <gray>отправлен игроку</gray> <white><player></white><gray>.</gray>"
+  bank-invoice-received: "<prefix><white><player></white> <gray>просит у вас</gray> <white><amount></white> <pay> <decline>"
+  bank-invoice-reminder: "<prefix><gray>Неоплаченных счетов:</gray> <white><count></white> <white><click:run_command:'/bank'>[открыть банк]</click></white>"
+  bank-invoice-paid: "<prefix><gray>Счёт оплачен:</gray> <white><amount></white> <gray>игроку</gray> <white><player></white><gray>. Баланс:</gray> <white><balance></white>"
+  bank-invoice-income: "<prefix><white><player></white> <gray>оплатил ваш счёт:</gray> <white><amount></white>"
+  bank-invoice-declined: "<prefix><gray>Счёт на <amount> отклонён.</gray>"
+  bank-invoice-refused: "<prefix><white><player></white> <gray>отклонил ваш счёт на <amount>.</gray>"
+  bank-invoice-recalled: "<prefix><gray>Счёт на <amount> отозван.</gray>"
+  bank-invoice-gone: "<prefix><gray>Этот счёт уже закрыт.</gray>"
+  bank-invoice-limit: "<prefix><gray>Неоплаченных счетов может быть не больше <max>.</gray>"
+  bank-button-pay: "<dark_gray>[</dark_gray><white>оплатить</white><dark_gray>]</dark_gray>"
+  bank-button-decline: "<dark_gray>[</dark_gray><gray>отклонить</gray><dark_gray>]</dark_gray>"
+
+  # Заметки: общее
+  notes-unavailable: "<prefix><gray>Эта запись больше недоступна.</gray>"
+  notes-not-found: "<prefix><gray>Записи</gray> <white>«<title>»</white> <gray>нет.</gray>"
+  notes-several: "<prefix><gray>С названием</gray> <white>«<title>»</white> <gray>есть несколько записей. Уточните:</gray> <white><notes></white>"
+  notes-invalid-category: "<prefix><gray>Неизвестная категория</gray> <white><input></white><gray>. Доступны:</gray> <white><categories></white>"
+  notes-chat-header: "<dark_gray>━━━━━━━━ </dark_gray><white><title></white><dark_gray> ━━━━━━━━</dark_gray><newline><dark_gray><category_name> <dark_gray>⁄⁄</dark_gray> <date> ⁄⁄ <author></dark_gray>"
+  notes-chat-footer: "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_gray>"
+  # Заметки: список администратора
+  notes-list-header: "<prefix><white>Записи</white> <dark_gray>⁄⁄</dark_gray> <gray>всего: <count></gray>"
+  notes-list-empty: "<dark_gray>  (записей нет)</dark_gray>"
+  notes-list-entry: "<dark_gray> ›</dark_gray> <category> <white><title></white> <dark_gray><date></dark_gray><scheduled> <show> <edit> <delete>"
+  notes-scheduled-tag: " <dark_gray>[запланировано]</dark_gray>"
+  notes-delete-confirm: "<prefix><gray>Удалить запись</gray> <white>«<title>»</white><gray>? Это необратимо.</gray> <confirm>"
+  notes-deleted: "<prefix><gray>Запись</gray> <white>«<title>»</white> <gray>удалена.</gray>"
+  # Заметки: редактор черновика
+  notes-draft-new: "новая запись"
+  notes-draft-existing: "редактирование «<title>»"
+  notes-draft-header: "<prefix><white>Черновик</white> <dark_gray>⁄⁄</dark_gray> <gray><target></gray>"
+  notes-draft-title: "<dark_gray> ›</dark_gray> <gray>Заголовок:</gray> <white><title></white> <edit>"
+  notes-draft-category: "<dark_gray> ›</dark_gray> <gray>Категория:</gray> <choices>"
+  notes-draft-date: "<dark_gray> ›</dark_gray> <gray>Публикация:</gray> <white><date></white> <edit> <now>"
+  notes-draft-content: "<dark_gray> ›</dark_gray> <gray>Текст:</gray> <white><count></white> <gray>стр.</gray> <dark_gray>(MiniMessage разрешён; наведите на строку — исходник)</dark_gray>"
+  notes-draft-empty-content: "<dark_gray>    (пусто — добавьте строку кнопкой ниже)</dark_gray>"
+  notes-draft-line: "<dark_gray>  <number> │</dark_gray> <line> <edit><insert><remove>"
+  notes-draft-blank-line: "<dark_gray>·</dark_gray>"
+  notes-draft-footer: "<dark_gray> ›</dark_gray> <add> <preview> <save> <cancel>"
+  notes-draft-exists: "<prefix><gray>У вас уже открыт черновик.</gray> <white><click:run_command:'/oculus notes draft'>[показать]</click></white> <white><click:run_command:'/oculus notes cancel'>[отменить]</click></white>"
+  notes-no-draft: "<prefix><gray>Нет открытого черновика. Начните с</gray> <white><click:suggest_command:'/oculus notes create '>/oculus notes create \\<заголовок></click></white>"
+  notes-title-too-long: "<prefix><gray>Заголовок длиннее <max> символов.</gray>"
+  notes-line-too-long: "<prefix><gray>Строка длиннее <max> символов — разбейте её на несколько.</gray>"
+  notes-too-many-lines: "<prefix><gray>В записи не может быть больше <max> строк.</gray>"
+  notes-line-out-of-range: "<prefix><gray>Строки</gray> <white><number></white> <gray>нет. Всего строк:</gray> <white><count></white><gray>.</gray>"
+  notes-invalid-date: "<prefix><gray>Не удалось разобрать дату</gray> <white><input></white><gray>. Форматы:</gray> <white><formats></white> <gray>или</gray> <white>now</white>"
+  notes-title-required: "<prefix><gray>Укажите заголовок перед сохранением.</gray>"
+  notes-content-required: "<prefix><gray>Добавьте хотя бы одну непустую строку текста.</gray>"
+  notes-saved: "<prefix><white>Запись «<title>» сохранена.</white>"
+  notes-saved-scheduled: "<prefix><gray>Игроки увидят её с</gray> <white><date></white><gray>.</gray>"
+  notes-cancelled: "<prefix><gray>Черновик отменён.</gray>"
+  # Кнопки
+  notes-button-edit: "<dark_gray>[</dark_gray><white>✎</white><dark_gray>]</dark_gray>"
+  notes-button-insert: "<dark_gray>[</dark_gray><white>↥</white><dark_gray>]</dark_gray>"
+  notes-button-remove: "<dark_gray>[</dark_gray><gray>✖</gray><dark_gray>]</dark_gray>"
+  notes-button-now: "<dark_gray>[</dark_gray><white>сейчас</white><dark_gray>]</dark_gray>"
+  notes-button-add: "<dark_gray>[</dark_gray><white>+ строка</white><dark_gray>]</dark_gray>"
+  notes-button-preview: "<dark_gray>[</dark_gray><white>◉ предпросмотр</white><dark_gray>]</dark_gray>"
+  notes-button-save: "<dark_gray>[</dark_gray><white>✔ сохранить</white><dark_gray>]</dark_gray>"
+  notes-button-cancel: "<dark_gray>[</dark_gray><gray>✖ отменить</gray><dark_gray>]</dark_gray>"
+  notes-button-category: "<dark_gray>[</dark_gray><gray><name></gray><dark_gray>]</dark_gray>"
+  notes-button-category-selected: "<dark_gray>[</dark_gray><white>▸ <name></white><dark_gray>]</dark_gray>"
+  # Подсказки при наведении на кнопки записи.
+  notes-hint-show: "<gray>Показать запись</gray> <white>«<title>»</white>"
+  notes-hint-edit: "<gray>Изменить запись</gray> <white>«<title>»</white>"
+  notes-hint-delete: "<gray>Удалить запись</gray> <white>«<title>»</white>"
+  notes-hint-confirm: "<gray>Запись</gray> <white>«<title>»</white> <gray>будет удалена навсегда</gray>"
+  notes-button-show: "<dark_gray>[</dark_gray><white>◉</white><dark_gray>]</dark_gray>"
+  notes-button-delete: "<dark_gray>[</dark_gray><gray>✖</gray><dark_gray>]</dark_gray>"
+  notes-button-confirm: "<dark_gray>[</dark_gray><white>подтвердить удаление</white><dark_gray>]</dark_gray>"
+  # Маршруты: игрок
+  route-started: "<prefix><gray>Маршрут</gray> <white><name></white> <gray>начат. Точек:</gray> <white><total></white><gray>. Следуйте за красными метками.</gray>"
+  route-point-reached: "<white>✔ Точка пройдена</white> <dark_gray>⁄⁄</dark_gray> <gray><passed>/<total></gray>"
+  route-completed: "<prefix><white>Маршрут «<name>» пройден!</white> <gray>Точек: <total>, время: <minutes> мин.</gray>"
+  route-cancelled: "<prefix><gray>Маршрут</gray> <white><name></white> <gray>отменён.</gray>"
+  route-none-active: "<prefix><gray>Вы сейчас не идёте по маршруту.</gray>"
+  route-withdrawn: "<prefix><gray>Маршрут</gray> <white><name></white> <gray>снят администратором. Навигация остановлена.</gray>"
+  route-access-lost: "<prefix><gray>Связь с имплантом потеряна. Навигация по маршруту</gray> <white><name></white> <gray>остановлена.</gray>"
+  route-resumed: "<prefix><gray>Навигация восстановлена:</gray> <white><name></white> <gray>— точка <point>/<total>.</gray>"
+  route-unavailable: "<prefix><gray>Маршрут</gray> <white><name></white> <gray>больше недоступен.</gray>"
+  # Маршруты: администратор
+  route-created: "<prefix><gray>Маршрут</gray> <white><id></white> <gray>«<name>» создан в мире</gray> <white><world></white><gray>. Идите по миру и ставьте точки:</gray> <add>"
+  route-point-added: "<prefix><gray>Точка</gray> <white>#<number></white> <gray>добавлена в</gray> <white><id></white> <dark_gray>(<x>, <y>, <z>)</dark_gray> <info> <finish>"
+  route-point-removed: "<prefix><gray>Точка</gray> <white>#<number></white> <gray>удалена из</gray> <white><id></white><gray>.</gray>"
+  route-published: "<prefix><white>Маршрут <id> опубликован</white> <gray>и доступен игрокам в навигаторе.</gray>"
+  route-unpublished: "<prefix><gray>Маршрут</gray> <white><id></white> <gray>снят с публикации; идущие по нему игроки остановлены. Теперь точки можно менять.</gray>"
+  route-deleted: "<prefix><gray>Маршрут</gray> <white><id></white> <gray>удалён.</gray>"
+  route-delete-confirm: "<prefix><gray>Удалить маршрут</gray> <white><id> «<name>»</white><gray>? Это необратимо.</gray> <confirm>"
+  route-preview-on: "<prefix><gray>Предпросмотр маршрута</gray> <white><id></white> <gray>включён.</gray>"
+  route-preview-off: "<prefix><gray>Предпросмотр маршрута</gray> <white><id></white> <gray>выключен.</gray>"
+  route-error-invalid-id: "<prefix><gray>ID</gray> <white><id></white> <gray>недопустим: только a-z, 0-9, _ и -, до 32 символов.</gray>"
+  route-error-already-exists: "<prefix><gray>Маршрут</gray> <white><id></white> <gray>уже существует.</gray>"
+  route-error-not-found: "<prefix><gray>Маршрут</gray> <white><id></white> <gray>не найден.</gray>"
+  route-error-published: "<prefix><gray>Маршрут</gray> <white><id></white> <gray>опубликован. Чтобы менять точки, снимите его с публикации:</gray> <unpublish>"
+  route-error-not-published: "<prefix><gray>Маршрут</gray> <white><id></white> <gray>и так не опубликован.</gray>"
+  route-error-wrong-world: "<prefix><gray>Все точки маршрута</gray> <white><id></white> <gray>должны быть в мире</gray> <white><world></white><gray>.</gray>"
+  route-error-too-many-points: "<prefix><gray>В маршруте не может быть больше <max> точек.</gray>"
+  route-error-too-few-points: "<prefix><gray>Для публикации нужно минимум <min> точки.</gray>"
+  route-error-point-out-of-range: "<prefix><gray>Точки</gray> <white>#<number></white> <gray>в маршруте</gray> <white><id></white> <gray>нет.</gray>"
+  route-list-header: "<prefix><white>Маршруты</white> <dark_gray>⁄⁄</dark_gray> <gray>всего: <count></gray>"
+  route-list-empty: "<dark_gray>  (маршрутов нет — /oculus route create \\<id> \\<название>)</dark_gray>"
+  route-list-entry: "<dark_gray> ›</dark_gray> <white><id></white> <gray>«<name>»</gray> <dark_gray><world> ⁄⁄ точек: <points></dark_gray> <status> <info> <preview> <delete>"
+  route-status-published: "<white>[опубликован]</white>"
+  route-status-draft: "<dark_gray>[черновик]</dark_gray>"
+  route-info-header: "<prefix><white><id></white> <gray>«<name>»</gray> <status><newline><dark_gray> › мир: <world> ⁄⁄ точек: <points> ⁄⁄ длина: ~<length> м</dark_gray>"
+  route-info-no-points: "<dark_gray>   (точек нет)</dark_gray> <add>"
+  route-info-point: "<dark_gray>   <number> │</dark_gray> <gray><x>, <y>, <z></gray> <remove>"
+  route-info-footer: "<dark_gray> ›</dark_gray> <action> <preview>"
+  route-button-info: "<dark_gray>[</dark_gray><white>ℹ</white><dark_gray>]</dark_gray>"
+  route-button-preview: "<dark_gray>[</dark_gray><white>◉ показать</white><dark_gray>]</dark_gray>"
+  route-button-delete: "<dark_gray>[</dark_gray><gray>✖</gray><dark_gray>]</dark_gray>"
+  route-button-remove: "<dark_gray>[</dark_gray><gray>✖</gray><dark_gray>]</dark_gray>"
+  route-button-add: "<dark_gray>[</dark_gray><white>+ точка здесь</white><dark_gray>]</dark_gray>"
+  route-button-details: "<dark_gray>[</dark_gray><white>подробнее</white><dark_gray>]</dark_gray>"
+  route-button-finish: "<dark_gray>[</dark_gray><white>✔ опубликовать</white><dark_gray>]</dark_gray>"
+  route-button-unpublish: "<dark_gray>[</dark_gray><gray>снять с публикации</gray><dark_gray>]</dark_gray>"
+  route-button-confirm: "<dark_gray>[</dark_gray><white>подтвердить удаление</white><dark_gray>]</dark_gray>"
+  locator-bar-shown: "<prefix><gray>Радар включён.</gray>"
+  locator-bar-hidden: "<prefix><gray>Радар выключен.</gray> <dark_gray>⁄⁄ только для вас.</dark_gray>"
+  radar-mode-unsupported: "<prefix><gray>Этот режим не поддерживается версией сервера.</gray>"
+  radar-color-set: "<prefix><gray>Цвет вашей метки:</gray> <color>"
+  radar-friend-added: "<prefix><white><player></white> <gray>теперь в списке своих.</gray>"
+  radar-friend-removed: "<prefix><white><player></white> <gray>больше не в списке своих.</gray>"
+  radar-friend-already: "<prefix><white><player></white> <gray>уже в списке своих.</gray>"
+  radar-friend-missing: "<prefix><gray>В списке своих нет игрока</gray> <white><player></white><gray>.</gray>"
+  radar-friend-self: "<prefix><gray>Себя добавлять не нужно.</gray>"
+  radar-friends-full: "<prefix><gray>В списке своих не может быть больше <max> игроков.</gray>"
+  radar-invisible-on: "<prefix><white>Вы пропали со всех радаров.</white>"
+  radar-invisible-off: "<prefix><gray>Вы снова видны на радарах.</gray>"
+  radar-invisible-ended: "<prefix><gray>Невидимость закончилась: вы снова видны на радарах.</gray>"
+  radar-invisible-cooldown: "<prefix><gray>Невидимка перезаряжается. Осталось:</gray> <white><left></white>"
+  # Обе — над панелью быстрого доступа.
+  dossier-needs-implant: "<gray>Считать имплант можно только со своим имплантом.</gray>"
+  dossier-no-signal: "<gray>Сигнал импланта не обнаружен.</gray>"
+  dossier-ask-motto: "<prefix><white>Что написать в вашем досье?</white> <gray>Одна фраза до <max> знаков.</gray>"
+  dossier-motto-long: "<prefix><gray>Нужна фраза до <max> знаков. Попробуйте ещё раз.</gray>"
+  dossier-motto-refused: "<prefix><gray>Такую фразу нельзя. Попробуйте другую.</gray>"
+  dossier-motto-set: "<prefix><white>Визитка сохранена:</white> <gray>«<motto>»</gray>"
+  dossier-motto-cleared: "<prefix><gray>Визитка игрока</gray> <white><player></white> <gray>убрана.</gray>"
+  dossier-motto-none: "<prefix><gray>У</gray> <white><player></white> <gray>нет визитки.</gray>"
+  # Жара в Незере. Первая — над хотбаром при входе, если нет импланта.
+  guard-cuffed: "<prefix><white><guard></white> <gray>надевает на вас наручники.</gray>"
+  guard-cuffed-done: "<prefix><gray>Наручники надеты:</gray> <white><player></white>"
+  guard-released: "<prefix><white><guard></white> <gray>снимает с вас наручники.</gray>"
+  guard-released-done: "<prefix><gray>Наручники сняты:</gray> <white><player></white>"
+  guard-lost: "<prefix><gray>Наручники спали: охранника</gray> <white><guard></white> <gray>больше нет рядом.</gray>"
+  guard-died: "<prefix><white><player></white> <gray>погибает, наручники сняты.</gray>"
+  guard-blocked: "<gray>Вы в наручниках</gray>"
+  guard-stunned: "<#FFB347><guard> бьёт вас дубинкой</#FFB347> <dark_gray>⁄⁄</dark_gray> <gray>не двинуться <seconds> с</gray>"
+  guard-stunned-done: "<white><player></white> <gray>не двинется <seconds> с</gray>"
+  netherheat-warning: "<#FFB347>⚠ Здесь невыносимо жарко. Долго я не выдержу…</#FFB347>"
+  netherheat-help: "<prefix><white>Жара в Незере</white><newline><dark_gray>  ›</dark_gray> <white><click:run_command:'/netherheat help'>/netherheat help</click></white> <gray>— показать подсказки</gray><newline><dark_gray>  ›</dark_gray> <white><click:run_command:'/netherheat status'>/netherheat status</click></white> <gray>— показать состояние жары</gray>"
+  netherheat-help-admin: "<dark_gray>  ›</dark_gray> <white><click:suggest_command:'/netherheat on'>/netherheat on</click></white> <gray>— включить жару</gray><newline><dark_gray>  ›</dark_gray> <white><click:suggest_command:'/netherheat off'>/netherheat off</click></white> <gray>— отключить жару и очистить накопленный перегрев</gray>"
+  netherheat-on: "<prefix><white>Жара в Незере включена.</white>"
+  netherheat-off: "<prefix><white>Жара в Незере отключена.</white> <gray>Накопленный перегрев сброшен у всех.</gray>"
+  netherheat-already-on: "<prefix><gray>Жара в Незере и так включена.</gray>"
+  netherheat-already-off: "<prefix><gray>Жара в Незере и так отключена.</gray>"
+  netherheat-status-on: "<prefix><gray>Жара в Незере:</gray> <white>включена</white>"
+  netherheat-status-off: "<prefix><gray>Жара в Незере:</gray> <white>отключена</white>"
+  netherheat-status-heating: "<dark_gray>  ›</dark_gray> <gray>Ваш перегрев:</gray> <white><heat>%</white><gray>, станет жарче через <left> с</gray>"
+  netherheat-status-max: "<dark_gray>  ›</dark_gray> <gray>Ваш перегрев:</gray> <#FF5468><heat>%, это предел</#FF5468>"
+  netherheat-status-protected: "<dark_gray>  ›</dark_gray> <gray>Ваш перегрев:</gray> <white><heat>%</white><gray>, действует огнестойкость</gray>"
+  netherheat-status-cooling: "<dark_gray>  ›</dark_gray> <gray>Ваш перегрев:</gray> <white><heat>%</white><gray>, вы остываете</gray>"
+  netherheat-status-cold: "<dark_gray>  ›</dark_gray> <gray>Вы не перегреты.</gray>"
+  # Доска контрактов
+  board-look: "<prefix><gray>Посмотрите на блок, над которым нужна доска.</gray>"
+  board-added: "<prefix><white>Доска повешена</white> <dark_gray>⁄⁄</dark_gray> <gray><world> <x> <y> <z></gray>"
+  board-already: "<prefix><gray>Над этим блоком уже есть доска.</gray>"
+  board-removed: "<prefix><gray>Доска убрана</gray> <dark_gray>⁄⁄</dark_gray> <gray><world> <x> <y> <z></gray>"
+  board-none: "<prefix><gray>Рядом нет доски контрактов.</gray>"
+  board-list: "<prefix><white>Доски контрактов:</white>"
+  board-list-entry: "<dark_gray>  ›</dark_gray> <white><world></white> <gray><x> <y> <z></gray>"
+  board-list-empty: "<prefix><gray>Досок пока нет. Посмотрите на блок и введите /oculus board add.</gray>"
+  # Механик, который ставит импланты
+  npc-added: "<prefix><white>Механик на месте</white> <dark_gray>⁄⁄</dark_gray> <gray><world> <x> <y> <z></gray>"
+  npc-already: "<prefix><gray>Механик уже стоит именно здесь.</gray>"
+  npc-removed: "<prefix><gray>Механик убран</gray> <dark_gray>⁄⁄</dark_gray> <gray><world> <x> <y> <z></gray>"
+  npc-none: "<prefix><gray>В 8 блоках от вас нет механика.</gray>"
+  npc-list: "<prefix><white>Механики:</white>"
+  npc-list-entry: "<dark_gray>  ›</dark_gray> <white><id></white> <gray><world> <x> <y> <z></gray>"
+  npc-list-empty: "<prefix><gray>Механиков пока нет. Встаньте на нужное место и введите /oculus npc add.</gray>"
+  npc-stand: "<gray>Сначала встаньте на землю</gray>"
+  # Резервные копии
+  backup-started: "<prefix><gray>Делаю копию данных…</gray>"
+  backup-busy: "<prefix><gray>Копия уже делается.</gray>"
+  backup-done: "<prefix><white>Копия готова:</white> <gray>backups/<file> (<size> КБ)</gray>"
+  backup-failed: "<prefix><#FF5468>Копию сделать не удалось.</#FF5468> <gray>Причина в логе сервера.</gray>"
+  # Проверка /oculus doctor
+  doctor-header: "<prefix><white>Проверка Oculus <version></white>"
+  doctor-ok: "<#4BE38A> ✔</#4BE38A> <gray><text></gray>"
+  doctor-warn: "<#FFB347> !</#FFB347> <white><text></white>"
+  doctor-fail: "<#FF5468> ✖</#FF5468> <white><text></white>"
+  doctor-pack-missing: "В jar нет ресурспака: файл плагина собран неправильно."
+  doctor-pack-off: "Ресурспак выключен: нужен resource-pack.enabled: true или host.enabled: true."
+  doctor-pack-host: "Ресурспак раздаёт сам плагин. SHA-1: <hash>"
+  doctor-pack-host-failed: "Раздача ресурспака не запустилась: проверьте порт <port> и public-url."
+  doctor-pack-nobody: "В server.properties нет ресурспака. Если его раздаёт другой плагин — всё в порядке; SHA-1 нужного пака: <hash>"
+  doctor-pack-no-hash: "В server.properties нет resource-pack-sha1: игроки могут остаться со старым паком. Впишите <hash>"
+  doctor-pack-same: "Ресурспак в server.properties от этой версии плагина. SHA-1: <hash>"
+  doctor-pack-other: "В server.properties пак с другим SHA-1. Там: <sent>. У этой версии плагина: <hash>"
+  doctor-pack-players: "Ресурспак загружен у <loaded> из <online> игроков в сети."
+  doctor-config-ok: "config.yml читается, версия <version>."
+  doctor-config-older: "config.yml от версии <version> (сейчас <current>): работает, недостающее берётся из плагина."
+  doctor-config-warnings: "Предупреждений в config.yml: <warnings>. Подробности — в логе после /oculus reload."
+  doctor-config-broken: "config.yml не читается, действуют обычные настройки. <error>"
+  doctor-bank-ok: "Банк открыт: счетов <accounts>, всего <total> АР, из них в казне <treasury>."
+  doctor-bank-closed: "Банк закрыт. Причина — в логе при запуске сервера."
+  doctor-bank-damaged: "База банка повреждена: <error>. Остановите сервер и верните bank.db из копии."
+  doctor-files-ok: "Файлы данных читаются: <count>."
+  doctor-files-unreadable: "<file> не читается. <error>"
+  doctor-files-broken: "Есть копия нечитаемого файла: <file>. Данные из неё в игру не попали."
+  doctor-files-waiting: "Ещё не записаны на диск файлы: <count>."
+  doctor-backup-latest: "Последняя копия: <file>, <hours> ч назад."
+  doctor-backup-none: "Копий ещё нет: первая появится через минуту после запуска или по /oculus backup."
+  doctor-backup-off: "Резервные копии выключены (backups.enabled)."
+  reload-players-skipped: "<prefix><gray>players.yml не перечитан: есть несохранённые изменения. Они будут записаны при автосохранении.</gray>"

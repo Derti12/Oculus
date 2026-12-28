@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/bank/up",
+    "layer1": "oculus:item/bank/up_detail"
+  }
+}

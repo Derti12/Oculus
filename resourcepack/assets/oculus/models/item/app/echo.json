@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/app/echo",
+    "layer1": "oculus:item/app/echo_detail"
+  }
+}

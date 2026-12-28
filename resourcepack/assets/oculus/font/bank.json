@@ -1,0 +1,26 @@
+{
+  "providers": [
+    { "type": "space", "advances": { " ": 6, "\uF800": 1, "\uF810": -1, "\uF801": 2, "\uF811": -2, "\uF802": 4, "\uF812": -4, "\uF803": 8, "\uF813": -8, "\uF804": 16, "\uF814": -16, "\uF805": 32, "\uF815": -32, "\uF806": 64, "\uF816": -64, "\uF807": 128, "\uF817": -128, "\uF808": 256, "\uF818": -256 } },
+    { "type": "bitmap", "file": "oculus:bank/account.png", "height": 133, "ascent": 21, "chars": ["\uE000"] },
+    { "type": "bitmap", "file": "oculus:bank/list.png", "height": 133, "ascent": 21, "chars": ["\uE001"] },
+    { "type": "bitmap", "file": "oculus:bank/treasury.png", "height": 133, "ascent": 21, "chars": ["\uE002"] },
+    { "type": "bitmap", "file": "oculus:bank/treasury_list.png", "height": 133, "ascent": 21, "chars": ["\uE003"] },
+    { "type": "bitmap", "file": "oculus:bank/fine.png", "height": 18, "ascent": -94, "chars": ["\uE008"] },
+    { "type": "bitmap", "file": "oculus:bank/officer.png", "height": 18, "ascent": -94, "chars": ["\uE009"] },
+    { "type": "bitmap", "file": "oculus:bank/socket_copper.png", "height": 18, "ascent": -40, "chars": ["\uE010"] },
+    { "type": "bitmap", "file": "oculus:bank/socket_wired_copper.png", "height": 36, "ascent": -58, "chars": ["\uE011"] },
+    { "type": "bitmap", "file": "oculus:bank/wire0_copper.png", "height": 15, "ascent": -25, "chars": ["\uE014"] },
+    { "type": "bitmap", "file": "oculus:bank/wire1_copper.png", "height": 15, "ascent": -25, "chars": ["\uE015"] },
+    { "type": "bitmap", "file": "oculus:bank/wire2_copper.png", "height": 15, "ascent": -25, "chars": ["\uE016"] },
+    { "type": "bitmap", "file": "oculus:bank/wire3_copper.png", "height": 15, "ascent": -25, "chars": ["\uE017"] },
+    { "type": "bitmap", "file": "oculus:bank/socket_malachite.png", "height": 18, "ascent": -40, "chars": ["\uE012"] },
+    { "type": "bitmap", "file": "oculus:bank/socket_wired_malachite.png", "height": 36, "ascent": -58, "chars": ["\uE013"] },
+    { "type": "bitmap", "file": "oculus:bank/wire0_malachite.png", "height": 15, "ascent": -25, "chars": ["\uE018"] },
+    { "type": "bitmap", "file": "oculus:bank/wire1_malachite.png", "height": 15, "ascent": -25, "chars": ["\uE019"] },
+    { "type": "bitmap", "file": "oculus:bank/wire2_malachite.png", "height": 15, "ascent": -25, "chars": ["\uE01A"] },
+    { "type": "bitmap", "file": "oculus:bank/wire3_malachite.png", "height": 15, "ascent": -25, "chars": ["\uE01B"] },
+    { "type": "bitmap", "file": "oculus:bank/caption.png", "height": 19, "ascent": 18, "chars": ["\u0410\u0411\u0412\u0413\u0414\u0415\u0401\u0416\u0417\u0418\u0419\u041A\u041B\u041C\u041D\u041E\u041F\u0420\u0421\u0422\u0423\u0424\u0425\u0426\u0427\u0428\u0429\u042A\u042B\u042C\u042D\u042E\u042F"] },
+    { "type": "bitmap", "file": "oculus:bank/digits.png", "height": 15, "ascent": -4, "chars": ["\uE100\uE101\uE102\uE103\uE104\uE105\uE106\uE107\uE108\uE109"] },
+    { "type": "bitmap", "file": "oculus:bank/currency.png", "height": 15, "ascent": -4, "chars": ["\uE10A"] }
+  ]
+}

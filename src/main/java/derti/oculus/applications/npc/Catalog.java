@@ -1,0 +1,79 @@
+package derti.oculus.applications.npc;
+
+import derti.oculus.api.NpcOption;
+import derti.oculus.applications.npc.NpcPose.Gesture;
+import derti.oculus.applications.npc.TalkCamera.Shot;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Names under which other plugins and texts know gestures, shots and actions. Ids are stored elsewhere: never change them. */
+final class Catalog {
+
+    static final Map<String, Gesture> GESTURES = new LinkedHashMap<>();
+    static final Map<String, Shot> SHOTS = new LinkedHashMap<>();
+    static final String IMPLANT = "implant";
+    static final String CURE = "cure";
+    static final String UPGRADE = "upgrade";
+
+    static final List<NpcOption> GESTURE_OPTIONS;
+    static final List<NpcOption> SHOT_OPTIONS;
+    static final List<NpcOption> ACTION_OPTIONS = List.of(new NpcOption(IMPLANT, "Поставить имплант"),
+            new NpcOption(CURE, "Вылечить имплант"), new NpcOption(UPGRADE, "Обновить прошивку"));
+    static final List<NpcOption> TAG_OPTIONS;
+
+    static {
+        List<NpcOption> gestures = new ArrayList<>();
+        gesture(gestures, "talk", Gesture.TALK, "Говорит");
+        gesture(gestures, "stand", Gesture.STAND, "Стоит спокойно");
+        gesture(gestures, "open", Gesture.OPEN, "Разводит руки");
+        gesture(gestures, "shrug", Gesture.SHRUG, "Пожимает плечами");
+        gesture(gestures, "point", Gesture.POINT, "Показывает на игрока");
+        gesture(gestures, "chest", Gesture.CHEST, "Рука на груди");
+        gesture(gestures, "refuse", Gesture.REFUSE, "Отказывается");
+        gesture(gestures, "crossed", Gesture.CROSSED, "Скрестил руки");
+        gesture(gestures, "think", Gesture.THINK, "Задумался");
+        gesture(gestures, "hush", Gesture.HUSH, "Палец к губам");
+        gesture(gestures, "whisper", Gesture.CONFIDE, "Шепчет по секрету");
+        gesture(gestures, "peer", Gesture.PEER, "Присматривается");
+        gesture(gestures, "turn", Gesture.TURN, "Отворачивается");
+        gesture(gestures, "laugh", Gesture.LAUGH, "Смеётся");
+        gesture(gestures, "nervous", Gesture.NERVOUS, "Нервничает");
+        gesture(gestures, "wave", Gesture.WAVE, "Машет рукой");
+        gesture(gestures, "nod", Gesture.NOD, "Кивает");
+        gesture(gestures, "start", Gesture.START, "Вздрагивает");
+        gesture(gestures, "stretch", Gesture.STRETCH, "Потягивается");
+        gesture(gestures, "scratch", Gesture.SCRATCH, "Чешет затылок");
+        gesture(gestures, "look_around", Gesture.LOOK_AROUND, "Оглядывается");
+        gesture(gestures, "hands", Gesture.HANDS, "Потирает руки");
+        GESTURE_OPTIONS = List.copyOf(gestures);
+
+        List<NpcOption> shots = new ArrayList<>();
+        shot(shots, "wide", Shot.WIDE, "Общий план");
+        shot(shots, "npc", Shot.NPC, "NPC по пояс");
+        shot(shots, "close", Shot.CLOSE, "NPC крупно");
+        shot(shots, "shoulder", Shot.SHOULDER, "Из-за плеча игрока");
+        shot(shots, "player", Shot.FACE, "Лицо игрока");
+        SHOT_OPTIONS = List.copyOf(shots);
+
+        List<NpcOption> tags = new ArrayList<>(List.of(new NpcOption("pause:20", "Пауза, тики (20 = 1 секунда)"),
+                new NpcOption("slow", "Говорит медленно"), new NpcOption("fast", "Говорит быстро"),
+                new NpcOption("normal", "Обычная скорость")));
+        tags.addAll(gestures);
+        TAG_OPTIONS = List.copyOf(tags);
+    }
+
+    private Catalog() {
+    }
+
+    private static void gesture(List<NpcOption> options, String id, Gesture gesture, String name) {
+        GESTURES.put(id, gesture);
+        options.add(new NpcOption(id, name));
+    }
+
+    private static void shot(List<NpcOption> options, String id, Shot shot, String name) {
+        SHOTS.put(id, shot);
+        options.add(new NpcOption(id, name));
+    }
+}

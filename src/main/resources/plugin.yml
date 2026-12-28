@@ -1,0 +1,74 @@
+name: Oculus
+version: '${version}'
+main: derti.oculus.Oculus
+api-version: '26.3'
+load: POSTWORLD
+description: Oculus - in-game neural interface with extensible applications.
+
+# Commands are registered through Paper's Brigadier lifecycle API (see OculusCommand),
+# so there is intentionally no "commands:" section here.
+
+permissions:
+  oculus.use:
+    description: Access to the Oculus interface (an implant is still required).
+    default: true
+  oculus.radar:
+    description: The /radar command (no implant required).
+    default: true
+  oculus.radar.invisible:
+    description: Temporarily hide from other players' locator bars.
+    default: true
+  oculus.bank:
+    description: The /bank command (no implant required unless bank.require-implant is on).
+    default: true
+  bank.fine:
+    description: Fine players and take fines back.
+    default: op
+  bankkazna.use:
+    description: Open the treasury with /kazna.
+    default: op
+  bank.admin:
+    description: Take money out of the treasury.
+    default: op
+  oculus.admin:
+    description: All administrative Oculus features.
+    default: op
+    children:
+      oculus.use: true
+      oculus.notes.admin: true
+      oculus.routes.admin: true
+      oculus.implant.admin: true
+      oculus.virus.admin: true
+      oculus.board.admin: true
+      oculus.npc.admin: true
+      oculus.netherheat.admin: true
+  oculus.notes.admin:
+    description: Create, edit and delete notes.
+    default: op
+  oculus.routes.admin:
+    description: Create and manage map routes.
+    default: op
+  oculus.implant.admin:
+    description: Give, remove and check implants.
+    default: op
+  oculus.virus.admin:
+    description: Infect and cure players, appoint mechanics.
+    default: op
+  oculus.board.admin:
+    description: Hang up and remove contract boards.
+    default: op
+  oculus.npc.admin:
+    description: Place and remove the mechanics who give implants.
+    default: op
+  oculus.netherheat:
+    description: The /netherheat help and status commands.
+    default: true
+  oculus.netherheat.admin:
+    description: Switch the heat of the Nether on and off.
+    default: op
+  guard.use:
+    description: Is a guard - handcuffs (lead), baton (blaze rod) and the inventory button in a dossier.
+    default: op
+  oculus.mechanic:
+    description: Is a mechanic and can repair infected implants.
+    default: false

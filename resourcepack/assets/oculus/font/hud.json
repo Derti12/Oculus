@@ -1,0 +1,13 @@
+{
+  "providers": [
+    { "type": "space", "advances": { " ": 4, "\uF800": 1, "\uF810": -1, "\uF801": 2, "\uF811": -2, "\uF802": 4, "\uF812": -4, "\uF803": 8, "\uF813": -8, "\uF804": 16, "\uF814": -16, "\uF805": 32, "\uF815": -32, "\uF806": 64, "\uF816": -64, "\uF807": 128, "\uF817": -128, "\uF808": 256, "\uF818": -256 } },
+    { "type": "bitmap", "file": "oculus:hud/digits.png", "height": 7, "ascent": 2, "chars": ["\u0030\u0031\u0032\u0033\u0034\u0035\u0036\u0037\u0038\u0039\u002F\u043C\u002D\u003F"] },
+    { "type": "bitmap", "file": "oculus:hud/icons.png", "height": 9, "ascent": 3, "chars": ["\uE010\uE011\uE012\uE013"] },
+    { "type": "bitmap", "file": "oculus:hud/lumi.png", "height": 9, "ascent": 8, "chars": ["\uE020\uE021\uE022\uE023"] },
+    { "type": "bitmap", "file": "oculus:hud/plate.png", "height": 20, "ascent": 9, "chars": ["\uE000"] },
+    { "type": "bitmap", "file": "oculus:hud/plate_screen.png", "height": 20, "ascent": 9, "chars": ["\uE001"] },
+    { "type": "bitmap", "file": "oculus:hud/title.png", "height": 23, "ascent": 11, "chars": ["\uE002"] },
+    { "type": "bitmap", "file": "oculus:hud/title_done.png", "height": 23, "ascent": 11, "chars": ["\uE003"] },
+    { "type": "bitmap", "file": "oculus:hud/title_error.png", "height": 23, "ascent": 11, "chars": ["\uE004"] }
+  ]
+}

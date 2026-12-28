@@ -1,0 +1,38 @@
+# --- Gradle ---
+.gradle/
+.kotlin/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# --- Тестовый сервер: миры, логи, настройки ---
+run/
+logs/
+*.log
+hs_err_pid*
+
+# --- Второй плагин: у него свой репозиторий, см. README ---
+/StormCorePlugin/
+
+# --- Старые копии проекта ---
+/backup/
+
+# --- IntelliJ IDEA (общие кнопки запуска лежат в .run и хранятся) ---
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# --- Java ---
+*.class
+
+# --- Секреты ---
+.env
+*.env
+secrets.properties
+
+# --- ОС ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*~

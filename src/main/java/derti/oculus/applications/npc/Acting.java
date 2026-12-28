@@ -1,0 +1,74 @@
+package derti.oculus.applications.npc;
+
+import static derti.oculus.applications.npc.NpcPose.Gesture.*;
+import static derti.oculus.applications.npc.TalkCamera.Shot.CLOSE;
+import static derti.oculus.applications.npc.TalkCamera.Shot.FACE;
+import static derti.oculus.applications.npc.TalkCamera.Shot.NPC;
+import static derti.oculus.applications.npc.TalkCamera.Shot.SHOULDER;
+import static derti.oculus.applications.npc.TalkCamera.Shot.WIDE;
+
+import derti.oculus.applications.npc.NpcPose.Gesture;
+import derti.oculus.applications.npc.TalkCamera.Shot;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * How every line is played: from where it is seen and what his hands do. The
+ * words are in the config; whoever adds lines there gets the last way of playing of the same id.
+ */
+record Acting(Shot shot, Gesture gesture) {
+
+    private static final Map<String, List<Acting>> LINES = new HashMap<>();
+    private static final Acting USUAL = new Acting(WIDE, TALK);
+    private static final Acting DOUBT = new Acting(CLOSE, NERVOUS);
+
+    static {
+        play("greeting", of(WIDE, OPEN), of(NPC, PEER), of(NPC, CHEST), of(SHOULDER, TALK));
+        play("greeting-undecided", of(WIDE, OPEN), of(NPC, CHEST));
+        play("greeting-known", of(WIDE, PEER), of(NPC, TALK));
+        play("greeting-back", of(WIDE, SHRUG), of(WIDE, OPEN));
+        play("greeting-again", of(WIDE, OPEN), of(WIDE, PEER), of(WIDE, OPEN), of(WIDE, TALK));
+        play("greeting-long", of(WIDE, OPEN), of(CLOSE, PEER));
+        play("greeting-patient", of(WIDE, TALK), of(NPC, POINT));
+        play("greeting-infected", of(WIDE, POINT), of(CLOSE, PEER));
+        play("wake", of(WIDE, START));
+        play("who", of(NPC, CHEST), of(WIDE, SHRUG));
+        play("harm", of(NPC, LAUGH), of(SHOULDER, TALK), of(NPC, CHEST));
+        play("harm-2", of(WIDE, CROSSED), of(CLOSE, NERVOUS));
+        play("harm-3", of(CLOSE, HUSH), of(NPC, TURN), of(CLOSE, NERVOUS));
+        play("harm-4", of(SHOULDER, CROSSED), of(CLOSE, CONFIDE), of(NPC, TURN), of(CLOSE, CONFIDE));
+        play("harm-5", of(NPC, CROSSED), of(CLOSE, CROSSED));
+        play("install", of(WIDE, WORK), of(NPC, WORK));
+        play("installed", of(FACE, TALK));
+        play("already", of(NPC, LAUGH));
+        play("cure-offer", of(WIDE, TALK), of(NPC, SHRUG), of(SHOULDER, CHEST));
+        play("cure-work", of(WIDE, WORK), of(NPC, WORK));
+        play("cured", of(FACE, TALK));
+        play("healthy", of(NPC, THINK));
+        play("poor", of(NPC, SHRUG));
+        play("fined", of(NPC, CROSSED));
+        play("no-bank", of(NPC, SHRUG));
+        play("upgrade-offer", of(NPC, POINT), of(WIDE, TALK));
+        play("upgrade-work", of(WIDE, WORK), of(NPC, WORK));
+        play("upgraded", of(FACE, TALK));
+        play("upgrade-poor", of(NPC, REFUSE));
+        play("declined", of(WIDE, SHRUG));
+        play("bye", of(WIDE, WAVE));
+    }
+
+    private static void play(String id, Acting... lines) {
+        LINES.put(id, List.of(lines));
+    }
+
+    private static Acting of(Shot shot, Gesture gesture) {
+        return new Acting(shot, gesture);
+    }
+
+    /** @param moves without it the camera only knows the shot of both and the player's face */
+    static Acting of(String id, int line, boolean moves) {
+        List<Acting> known = LINES.getOrDefault(id, List.of(id.startsWith("harm") ? DOUBT : USUAL));
+        Acting acting = known.get(Math.min(line, known.size() - 1));
+        return moves || acting.shot == FACE ? acting : new Acting(WIDE, acting.gesture);
+    }
+}

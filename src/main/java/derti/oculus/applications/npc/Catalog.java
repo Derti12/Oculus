@@ -53,6 +53,13 @@ final class Catalog {
         gesture(gestures, "ponder", Gesture.PONDER, "Ждёт, притопывает");
         gesture(gestures, "goodbye", Gesture.GOODBYE, "Коротко машет вслед");
         gesture(gestures, "sleep", Gesture.SLEEP, "Дремлет");
+        gesture(gestures, "loom", Gesture.LOOM, "Нависает (торговец)");
+        gesture(gestures, "bow", Gesture.BOW, "Кланяется с издёвкой (торговец)");
+        gesture(gestures, "tilt", Gesture.TILT, "Склоняет голову набок (торговец)");
+        gesture(gestures, "vial", Gesture.VIAL, "Разглядывает склянку (торговец)");
+        gesture(gestures, "knock", Gesture.KNOCK, "Потрясает посохом (торговец)");
+        gesture(gestures, "wrap", Gesture.WRAP, "Кутается в плащ (торговец)");
+        gesture(gestures, "unveil", Gesture.UNVEIL, "Распахивает плащ (торговец)");
         GESTURE_OPTIONS = List.copyOf(gestures);
 
         List<NpcOption> shots = new ArrayList<>();

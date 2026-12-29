@@ -34,7 +34,8 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           int lettersPerSecond, boolean cameraMoves, boolean playerSpeaks, String hint,
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
-                          @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper) {
+                          @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper,
+                          @Nullable SoundSpec grim) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
             "upgrade-yes", "refuse", "bye");
@@ -99,7 +100,8 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 reader.sound(base + ".sounds.work"),
                 reader.sound(base + ".sounds.installed"),
                 reader.sound(base + ".sounds.plate"),
-                reader.sound(base + ".sounds.paper"));
+                reader.sound(base + ".sounds.paper"),
+                reader.sound(base + ".sounds.grim"));
     }
 
     /**

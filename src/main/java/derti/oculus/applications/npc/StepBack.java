@@ -19,10 +19,8 @@ import org.jspecify.annotations.Nullable;
  */
 final class StepBack {
 
-    /** Nearer than this is too near. */
-    static final double NEAR = 1.8;
-
-    private static final double[] DISTANCES = {2.2, 1.8};
+    /** The first place is this much farther than it must be. */
+    private static final double SPARE = 0.4;
     private static final double[] ANGLES = {0, 25, -25, 50, -50, 80, -80};
     /** The highest step up or down. */
     private static final double STEP = 0.6;
@@ -34,18 +32,18 @@ final class StepBack {
     private StepBack() {
     }
 
-    /** @return where to stand, looking at the mechanic; null when the player may stay or has nowhere to go */
-    static @Nullable Location find(Player player, Location npc) {
+    /** @param frame how much room he needs @return where to stand, looking at the mechanic; null when the player may stay or has nowhere to go */
+    static @Nullable Location find(Player player, Location npc, TalkCamera.Frame frame) {
         Location feet = player.getLocation();
         Vector away = feet.toVector().subtract(npc.toVector()).setY(0);
-        if (away.length() >= NEAR) {
+        if (away.length() >= frame.near()) {
             return null;
         }
         if (away.length() < 0.1) {
             away = feet.getDirection().setY(0).multiply(-1);
         }
         away = away.lengthSquared() < 0.0001 ? new Vector(0, 0, 1) : away.normalize();
-        for (double distance : DISTANCES) {
+        for (double distance : new double[] {frame.near() + SPARE, frame.near()}) {
             for (double angle : ANGLES) {
                 Vector way = away.clone().rotateAroundY(Math.toRadians(angle)).multiply(distance);
                 Location spot = ground(player, new Location(feet.getWorld(), npc.getX() + way.getX(), feet.getY(), npc.getZ() + way.getZ()));

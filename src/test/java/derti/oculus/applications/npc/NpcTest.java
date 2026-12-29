@@ -290,15 +290,18 @@ class NpcTest {
             assertEquals(0, width, text.toString());
         }
         assertTrue(glyphs.keySet().containsAll(List.of(0xE011 + TalkText.PLATE_ROWS - 1, 0xE020 + TalkText.PLATE_ROWS,
-                0xE111 + TalkText.PLATE_ROWS - 1, 0xE120 + TalkText.PLATE_ROWS, 0xE108 + TalkText.TAGS.size() - 1, 0xE040 + Catalog.SIGNS.size() - 1)));
+                0xE111 + TalkText.PLATE_ROWS - 1, 0xE120 + TalkText.PLATE_ROWS, 0xE108 + TalkText.TAGS.size() - 1,
+                0xE211 + TalkText.PLATE_ROWS - 1, 0xE220 + TalkText.PLATE_ROWS, 0xE208 + TalkText.TAGS.size() - 1, 0xE040 + Catalog.SIGNS.size() - 1)));
     }
 
     @Test
     void platesOfAnswersAreAsWideAsTheCodeThinks() throws Exception {
         for (int i = 0; i < HoloPanel.OPTION_WIDTHS.size(); i++) {
             for (String kind : List.of("", "_hot")) {
-                var paper = ImageIO.read(ASSETS.resolve("textures/holo/option_paper_" + i + kind + ".png").toFile());
-                assertEquals(HoloPanel.OPTION_WIDTHS.get(i), paper.getWidth());
+                for (String style : List.of("paper_", "grim_")) {
+                    var strip = ImageIO.read(ASSETS.resolve("textures/holo/option_" + style + i + kind + ".png").toFile());
+                    assertEquals(HoloPanel.OPTION_WIDTHS.get(i), strip.getWidth());
+                }
                 var image = ImageIO.read(ASSETS.resolve("textures/holo/option_" + i + kind + ".png").toFile());
                 assertEquals(HoloPanel.OPTION_WIDTHS.get(i), image.getWidth());
                 assertEquals(HoloPanel.OPTION_HEIGHT, image.getHeight());

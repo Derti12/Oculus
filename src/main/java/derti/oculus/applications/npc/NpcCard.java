@@ -310,17 +310,17 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         return new NpcCard(false, name, null, ZOOM_USUAL, Route.NONE, Map.of(), TalkStyle.OCULUS);
     }
 
-    /** The creature for the event with what it has to say; it has no goods yet. The camera stays farther away: it is big. */
+    /** The creature for the event with what it has to say; it has no goods yet. */
     public static NpcCard merchant() {
-        return new NpcCard(false, "Торговец", new Look(Skins.MERCHANT, null, null, false), 80, Route.NONE, Map.of(START, new Topic(
-                List.of(Line.of(Step.pause(2)).withEmotion("peer")), List.of(
-                new Answer("Кто ты?", List.of(said("Ваше любопытство дорого будет стоить для вас...", "point"),
-                        said("Но я торговец.", "chest")), AGAIN, ""),
-                new Answer("Что ты продаёшь?", List.of(said("Товар мой редкий.", "open"),
-                        said("Я пока лишён его, но скоро смогу вам предоставить образцы...", "turn")), AGAIN, ""),
-                new Answer("Ты опасен?", List.of(said("Пока что нет...", "laugh"),
-                        said("Не вижу повода... [pause:16]совершать глупости.", "peer")), AGAIN, ""),
-                new Answer("Уйти", List.of(), END, "")))), TalkStyle.OCULUS);
+        return new NpcCard(false, "Торговец", new Look(Skins.MERCHANT, null, null, false), ZOOM_USUAL, Route.NONE, Map.of(START, new Topic(
+                List.of(Line.of(Step.pause(2)).withEmotion("tilt")), List.of(
+                new Answer("Кто ты?", List.of(said("Ах, любопытство... [pause:14]Осторожнее: оно обойдётся вам дороже моего товара.", "loom"),
+                        said("Не бледнейте, вам это не к лицу. [pause:10]Я всего лишь торговец.", "bow")), AGAIN, ""),
+                new Answer("Что ты продаёшь?", List.of(said("Товар мой редкий. [pause:10]Не чета тому хламу, что звенит у вас в карманах.", "unveil"),
+                        said("Увы, пока я его лишён. Но скоро вы увидите образцы... [pause:14]если умеете ждать.", "vial")), AGAIN, ""),
+                new Answer("Ты опасен?", List.of(said("Пока что нет... [pause:16]Цените это «пока».", "laugh"),
+                        said("Не вижу повода... [pause:16]совершать глупости. И вам не советую.", "tilt")), AGAIN, ""),
+                new Answer("Уйти", List.of(), END, "")))), TalkStyle.GRIM);
     }
 
     private static Line said(String text, String emotion) {

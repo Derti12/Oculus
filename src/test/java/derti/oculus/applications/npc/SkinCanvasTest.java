@@ -106,11 +106,50 @@ class SkinCanvasTest {
             }
             NpcPose kneels = pose.kneeling(1, false);
             float pixel = Build.MERCHANT.scale / 16;
-            Vector3f sole = kneels.place(Part.LEFT_SHIN, 0).turn().transform(new Vector3f(0, -6 * pixel, 0)).add(kneels.place(Part.LEFT_SHIN, 0).at());
+            Vector3f sole = kneels.place(Part.LEFT_SHIN, 0).turn().transform(new Vector3f(0, -10 * pixel, 0)).add(kneels.place(Part.LEFT_SHIN, 0).at());
             assertEquals(0, sole.y, 0.02, gesture + ": the foot in front of him");
             assertEquals(1.1 * pixel, kneels.place(Part.RIGHT_SHIN, 0).at().y, 0.02, gesture + ": the knee");
             assertTrue(kneels.place(Part.HEAD, 0).at().y < pose.place(Part.HEAD, 0).at().y - 0.3, gesture + ": lower than he stands");
             assertTrue(kneels.place(Part.HEAD, 0).at().z > 0.1, gesture + ": bent to the player");
+        }
+    }
+
+    /** 12.6 pixels are the tips of his horns above the neck, see tools/Merchant.java. */
+    @Test
+    void merchantIsFourBlocksHigh() {
+        float pixel = Build.MERCHANT.scale / 16;
+        NpcPose stands = NpcPose.of(Gesture.STAND, 0, 0, 0, 0);
+        NpcPose pose = new NpcPose(Build.MERCHANT);
+        for (int i = 0; i < 60; i++) {
+            pose.approach(stands);
+        }
+        assertEquals(4, pose.place(Part.HEAD, 0).at().y + 12.6 * pixel, 0.03);
+        assertTrue(pose.kneeling(1, true).place(Part.HEAD, 0).at().y > 1.9, "still above the player");
+    }
+
+    /** His arms are longer, but no joint may come apart. */
+    @Test
+    void merchantsHandsStayOnHisArms() {
+        for (Gesture gesture : Gesture.values()) {
+            NpcPose pose = new NpcPose(Build.MERCHANT);
+            for (int age = 0; age < 120; age++) {
+                pose.approach(NpcPose.of(gesture, age, age, 0, 0));
+                for (boolean right : new boolean[] {true, false}) {
+                    NpcPose.Placed upper = pose.place(right ? Part.RIGHT_ARM : Part.LEFT_ARM, 0);
+                    NpcPose.Placed fore = pose.place(right ? Part.RIGHT_FOREARM : Part.LEFT_FOREARM, 0);
+                    assertTrue(fore.at().isFinite() && fore.turn().isFinite(), gesture + " " + age);
+                    Vector3f elbow = upper.turn().transform(new Vector3f(0, -9 * Build.MERCHANT.scale / 16, 0)).add(upper.at());
+                    assertEquals(0, elbow.distance(fore.at()), 0.001, gesture + " " + age);
+                }
+            }
+        }
+    }
+
+    @Test
+    void humansDoSomethingLikeTheGesturesOfTheMerchant() {
+        for (Gesture gesture : Gesture.values()) {
+            assertEquals(gesture, gesture.by(Build.MERCHANT));
+            assertEquals(null, gesture.by(Build.HUMAN).human, gesture.name());
         }
     }
 
@@ -122,8 +161,11 @@ class SkinCanvasTest {
         assertEquals(List.of("Кто ты?", "Что ты продаёшь?", "Ты опасен?", "Уйти"), start.answers().stream().map(NpcCard.Answer::text).toList());
         start.answers().forEach(answer -> answer.reply().forEach(line -> {
             assertTrue(Catalog.GESTURES.containsKey(line.emotion()), line.emotion());
-            assertFalse(Markup.parse(line.text()).text().contains("["), line.text());
+            String said = Markup.parse(line.text()).text();
+            assertFalse(said.contains("["), line.text());
+            assertTrue(derti.oculus.config.Text.wrap(said, card.style().letters).size() <= card.style().rows, said);
         }));
+        assertEquals(TalkStyle.GRIM, card.style());
         java.util.Map<String, Object> file = new java.util.LinkedHashMap<>();
         card.write(file);
         assertEquals(card, NpcCard.read(file));

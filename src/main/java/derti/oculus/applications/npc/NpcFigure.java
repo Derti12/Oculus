@@ -166,9 +166,13 @@ final class NpcFigure {
         return models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : Build.HUMAN;
     }
 
+    Build build() {
+        return build;
+    }
+
     /** Speed in blocks per second as somebody of usual height would have it, for the same steps. */
     private double pace() {
-        return speed * SECOND * NpcPose.SCALE / build.scale;
+        return speed * SECOND / build.legs();
     }
 
     // ── place ────────────────────────────────────────────────────
@@ -237,7 +241,7 @@ final class NpcFigure {
         speed = goes ? speed + (way - speed) * (walking < 0.05 ? 1 : 0.3) : speed;
         walking += ((goes ? 1 : 0) - walking) * 0.3;
         if (goes) {
-            stride = (stride + way * NpcPose.SCALE / build.scale / NpcPose.cycle(pace())) % 1;
+            stride = (stride + way / build.legs() / NpcPose.cycle(pace())) % 1;
         }
         if (goes || y != from.getY()) {
             shown = feet(from.getWorld());
@@ -407,7 +411,8 @@ final class NpcFigure {
         focus = who;
         gesture = Gesture.STAND; // also the same one again
         perform(wanted);
-        preview = wanted.ticks > 0 ? wanted.ticks : PREVIEW;
+        int ticks = wanted.by(build).ticks;
+        preview = ticks > 0 ? ticks : PREVIEW;
         return true;
     }
 
@@ -441,13 +446,14 @@ final class NpcFigure {
 
     /** From the beginning, also when it is the same one. */
     void again(Gesture wanted) {
-        if (gesture == wanted && wanted.ticks > 0) {
+        if (gesture == wanted.by(build) && gesture.ticks > 0) {
             age = 0;
         }
         perform(wanted);
     }
 
-    private void perform(Gesture wanted) {
+    private void perform(Gesture asked) {
+        Gesture wanted = asked.by(build);
         next = wanted;
         if (gesture == wanted || gesture == Gesture.STOW) {
             return;
@@ -499,7 +505,7 @@ final class NpcFigure {
             patience--;
             if (patience <= 0) {
                 Gesture[] bored = build == Build.MERCHANT
-                        ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.LOOK_AROUND, Gesture.LOOK_AROUND, Gesture.HANDS, Gesture.PONDER}
+                        ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.LOOK_AROUND, Gesture.VIAL, Gesture.TILT, Gesture.WRAP, Gesture.KNOCK, Gesture.HANDS}
                         : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
                 ThreadLocalRandom random = ThreadLocalRandom.current();
                 perform(bored[random.nextInt(bored.length)]);
@@ -540,12 +546,12 @@ final class NpcFigure {
                 around.remove(id);
                 if (guests.remove(id) && free && range > 0) {
                     focus = player;
-                    perform(build == Build.MERCHANT ? Gesture.NOD : Gesture.GOODBYE); // it is below him to wave
+                    perform(build == Build.MERCHANT ? Gesture.BOW : Gesture.GOODBYE); // it is below him to wave, but not to mock
                 }
             } else if (distance <= range && around.add(id) && free && time - nodded.getOrDefault(id, -(long) NOD_PAUSE) >= NOD_PAUSE) {
                 nodded.put(id, time);
                 focus = player;
-                perform(Gesture.NOD);
+                perform(build == Build.MERCHANT ? Gesture.TILT : Gesture.NOD);
             }
         }
         around.retainAll(watchers);
@@ -560,7 +566,7 @@ final class NpcFigure {
         float wantedPitch = 0;
         Location feet = parts.get(Part.BODY).getLocation();
         if (at != null && at.getWorld().equals(feet.getWorld())) {
-            Location eyes = feet.clone().add(0, build.eyes - 0.38 * kneeling, 0);
+            Location eyes = feet.clone().add(0, build.eyes + (build.talking - build.eyes) * kneeling, 0);
             Location way = eyes.clone().setDirection(at.getEyeLocation().toVector().subtract(eyes.toVector()));
             if (talking) {
                 wantedBody = way.getYaw();
@@ -597,7 +603,7 @@ final class NpcFigure {
         boolean free = gesture == Gesture.STAND || gesture == Gesture.NOD;
         NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : kneeling > 0.002 ? pose.kneeling(kneeling, free) : pose;
         int glide = walks() && ticks > 0 ? STEP_GLIDE : ticks;
-        parts.forEach((part, display) -> put(display, now.place(part, yaw), build.scale, glide));
+        parts.forEach((part, display) -> put(display, now.place(part, yaw), build.scale(part), glide));
         float out = (float) NpcPose.toolOut(gesture, age) * TOOL;
         if (tool != null && out > 0) {
             boolean hidden = tool.getItemStack().isEmpty();

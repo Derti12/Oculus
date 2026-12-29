@@ -171,7 +171,7 @@ final class Conversation {
         look = TalkLook.of(card.style(), workshop.theme(player));
         plate = new TalkPlate(player, look, pack);
         came = player.getLocation();
-        Location back = StepBack.find(player, npcFeet);
+        Location back = StepBack.find(player, npcFeet, figure.build().frame);
         stood = back == null ? came : back;
         flew = player.isFlying();
         slot = player.getInventory().getHeldItemSlot();
@@ -185,7 +185,7 @@ final class Conversation {
         player.clearActiveItem();
         player.getInventory().setHeldItemSlot(NEUTRAL_SLOT);
         actionBar.hold(player);
-        camera = new TalkCamera(plugin, player, stood, npcFeet, packets);
+        camera = new TalkCamera(plugin, player, stood, npcFeet, figure.build().frame, packets);
         clicks = catchClicks();
         twin = twin(npcFeet);
         woken = figure.asleep();
@@ -219,9 +219,13 @@ final class Conversation {
     }
 
     private void begin() {
-        if (look.paper()) {
-            play(settings.paper());
+        if (look.sheet()) {
+            play(rustle());
         }
+    }
+
+    private @Nullable SoundSpec rustle() {
+        return look.style() == TalkStyle.GRIM ? settings.grim() : settings.paper();
     }
 
     Player player() {
@@ -527,7 +531,7 @@ final class Conversation {
 
     /** One that an admin has written. */
     private void showPlate(NpcCard.Plate written) {
-        play(look.paper() ? settings.paper() : settings.plate());
+        play(look.sheet() ? rustle() : settings.plate());
         plate.show(fill(written.title()), fill(written.text()).lines().toList(), written.sign(), written.seconds());
     }
 

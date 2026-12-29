@@ -233,6 +233,7 @@ final class Npc {
             glyph(font, "sign_" + i, sign, PLATE_TOP + 4, 0xE040 + i);
         }
         paper(font, next);
+        grim(font, next);
         PackGenerator.write("assets/oculus/font/talk.json", font.append("\n  ]\n}\n").toString());
 
         for (int i = 0; i < PANEL_LETTERS.length; i++) {
@@ -271,6 +272,35 @@ final class Npc {
                 glyph(font, "note_row_" + i, note.getSubimage(0, top, Holo.PLATE_WIDTH, Holo.PLATE_ROW), PLATE_TOP + top, 0xE111 + i);
             }
             glyph(font, "note_foot", foot, PLATE_TOP + top, 0xE120 + i);
+        }
+    }
+
+    /** The same things of the dark window: codes are 0x200 higher. Letters are where they are on paper. */
+    private static void grim(StringBuilder font, BufferedImage next) throws IOException {
+        for (int step = 0; step < 3; step++) {
+            BufferedImage window = Grim.window(step);
+            int half = Grim.WIDTH / 2;
+            for (int side = 0; side < 2; side++) {
+                glyph(font, "grim_" + step + (side == 0 ? "_left" : "_right"), window.getSubimage(side * half, 0, half, Grim.HEIGHT),
+                        PAPER_TOP - Grim.ABOVE, 0xE200 + step * 2 + side);
+            }
+        }
+        glyph(font, "next_grim", next, PAPER_TOP + 45, 0xE206);
+        for (int i = 0; i < Paper.TAGS.length; i++) {
+            glyph(font, "grim_tag_" + i, Grim.tag(Paper.TAGS[i]), TAG_TOP, 0xE208 + i);
+        }
+        glyph(font, "grim_growth", Grim.growth(), TAG_TOP - 11, 0xE20C);
+        BufferedImage plate = Grim.plate(PLATE_ROWS);
+        int head = Grim.PLATE_ABOVE + Holo.PLATE_HEAD;
+        glyph(font, "grim_plate_head", plate.getSubimage(0, 0, Holo.PLATE_WIDTH, head), PLATE_TOP - Grim.PLATE_ABOVE, 0xE210);
+        BufferedImage foot = plate.getSubimage(0, plate.getHeight() - Holo.PLATE_FOOT, Holo.PLATE_WIDTH, Holo.PLATE_FOOT);
+        for (int i = 0; i <= PLATE_ROWS; i++) {
+            int top = Holo.PLATE_HEAD + i * Holo.PLATE_ROW;
+            if (i < PLATE_ROWS) {
+                glyph(font, "grim_plate_row_" + i, plate.getSubimage(0, head + i * Holo.PLATE_ROW, Holo.PLATE_WIDTH, Holo.PLATE_ROW),
+                        PLATE_TOP + top, 0xE211 + i);
+            }
+            glyph(font, "grim_plate_foot", foot, PLATE_TOP + top, 0xE220 + i);
         }
     }
 

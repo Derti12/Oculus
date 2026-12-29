@@ -86,9 +86,9 @@ final class TalkScreen {
         int size = HoloPanel.optionSize(ANSWER_X + MARGIN + texts.stream().mapToInt(TalkText::width).max().orElse(0));
         width = HoloPanel.OPTION_WIDTHS.get(size);
         for (int i = 0; i < texts.size(); i++) {
-            plates.add(spawn(pack ? HoloPanel.option(look.glyph(), size, false, look.paper()) : Component.space(), plate(i, FOLDED, 0), DARK));
+            plates.add(spawn(pack ? HoloPanel.option(look.glyph(), size, false, look.style().set) : Component.space(), plate(i, FOLDED, 0), DARK));
         }
-        bright.add(spawn(pack ? HoloPanel.option(look.glyph(), size, true, look.paper()) : Component.space(), plate(selected, FOLDED, 1), solid(look.plain())));
+        bright.add(spawn(pack ? HoloPanel.option(look.glyph(), size, true, look.style().set) : Component.space(), plate(selected, FOLDED, 1), solid(look.plain())));
         for (int i = 0; i < texts.size(); i++) {
             numbers.add(line(NUMBER_X, i, Integer.toString(i + 1)));
             answers.add(line(ANSWER_X, i, texts.get(i)));

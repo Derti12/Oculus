@@ -15,14 +15,16 @@ import net.kyori.adventure.text.format.TextColor;
  * The see-through panels of a conversation that are a part of the interface: the one with the words at the bottom
  * (the text above the hotbar) and the plate on the left (the title of a boss bar). Drawn with the {@code oculus:talk}
  * font; the letters of every line have a font of their own, which is only lower. The sizes come from
- * {@code tools/Npc.java}, {@code tools/Holo.java} and {@code tools/Paper.java}. Everything from paper has a code that
- * is {@link #PAPER} higher.
+ * {@code tools/Npc.java}, {@code tools/Holo.java}, {@code tools/Paper.java} and {@code tools/Grim.java}. The codes of
+ * every other style are {@link #SET} higher.
  */
 final class TalkText {
 
     /** Of the panel while it unfolds; the last one is open. */
     static final int OPEN = 2;
-    private static final int PAPER = 0x100;
+    private static final int SET = 0x100;
+    /** What grows out of the dark window takes this much on both sides of it. */
+    private static final int GROWTH = 32;
     /** Widths of the tags for a name. */
     static final List<Integer> TAGS = List.of(64, 100, 150, 212);
     /** Of a tag that is no paper for letters: the arrow, the clip, and the edge before the name. */
@@ -99,11 +101,11 @@ final class TalkText {
     // ── the panel with the words ─────────────────────────────────
 
     private static int code(TalkLook look, int code) {
-        return look.paper() ? code + PAPER : code;
+        return code + look.style().set * SET;
     }
 
     private static Pen open(TalkLook look, int step) {
-        int half = look.style().half;
+        int half = look.style().half + (look.style() == TalkStyle.GRIM ? GROWTH : 0);
         return new Pen().glyph(-half, code(look, 0xE000) + step * 2, half, look.glyph()).glyph(0, code(look, 0xE001) + step * 2, half, look.glyph());
     }
 
@@ -111,14 +113,15 @@ final class TalkText {
     private static Pen named(TalkLook look, String name) {
         Pen pen = open(look, OPEN);
         String shown = name;
-        if (look.paper()) {
+        if (look.sheet()) {
             shown = cut(name, TAGS.getLast() - TAG_MARGIN);
             int size = 0;
             while (size < TAGS.size() - 1 && TAGS.get(size) - TAG_MARGIN < width(shown)) {
                 size++;
             }
             int left = -look.style().half;
-            pen.glyph(left, 0xE108 + size, TAGS.get(size), look.glyph()).glyph(left + TAGS.get(size) - 16, 0xE10C, 7, look.glyph());
+            pen.glyph(left, code(look, 0xE008) + size, TAGS.get(size), look.glyph())
+                    .glyph(left + TAGS.get(size) - 16, code(look, 0xE00C), 7, look.glyph());
         }
         return pen.text(look.style().nameX, row(look, 0), shown, look.accent());
     }
@@ -165,7 +168,7 @@ final class TalkText {
 
     /** Letters of the name (0) and of a row of the speech. */
     private static Key row(TalkLook look, int row) {
-        return Key.key("oculus", (look.paper() ? "talk/paper_" : "talk/panel_") + Math.min(row, look.style().rows));
+        return Key.key("oculus", (look.sheet() ? "talk/paper_" : "talk/panel_") + Math.min(row, look.style().rows));
     }
 
     // ── the plate on the left ────────────────────────────────────

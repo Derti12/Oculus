@@ -19,6 +19,23 @@ final class TalkCamera {
     /** WIDE: both from the side; FACE: the player; the others show the mechanic, SHOULDER from behind the player. */
     enum Shot { EYES, WIDE, FACE, NPC, CLOSE, SHOULDER }
 
+    /**
+     * How somebody is shown who may be much bigger than the player. Distances in blocks, heights above his feet.
+     *
+     * @param near     the player must not stand nearer
+     * @param head     where his head is while he talks
+     * @param lean     how far his head and chest are before his feet
+     * @param middle   of a picture with both
+     * @param both     the least distance for it
+     * @param look     what is in the middle when he is seen alone, and from how far
+     * @param face     the same for his face
+     * @param rise     how much higher than that the camera stands, per block of distance; below zero one looks up at him
+     */
+    record Frame(double near, double head, double lean, double middle, double both, double look, double distance, double face, double close, double rise) {
+
+        static final Frame HUMAN = new Frame(1.8, EYES, 0, 1.25, 2.5, 1.4, 1.6, 1.6, 0.98, 0.06);
+    }
+
     /** The client learns about the display first and looks through it then. */
     private static final int WARM_UP = 3;
     /** Ticks the client is behind the server. */
@@ -52,7 +69,9 @@ final class TalkCamera {
     private Shot shot = Shot.EYES;
     private int zoom = NpcCard.ZOOM_USUAL;
     private final Location feet;
+    /** What the camera goes nearer to: right below his head. */
     private final Location npcFeet;
+    private final Frame frame;
     private Location from;
     private Location to;
     private int age;
@@ -64,27 +83,29 @@ final class TalkCamera {
 
     /**
      * @param feet where the player stands during the conversation
-     * @param npc  the feet of the mechanic
+     * @param base the feet of the mechanic
      */
-    TalkCamera(JavaPlugin plugin, Player viewer, Location feet, Location npc, CameraPackets packets) {
+    TalkCamera(JavaPlugin plugin, Player viewer, Location feet, Location base, Frame frame, CameraPackets packets) {
         this.viewer = viewer;
         this.feet = feet;
-        npcFeet = npc;
+        this.frame = frame;
         this.packets = packets;
         start = viewer.getEyeLocation();
         eyes = feet.clone().add(0, viewer.getEyeHeight(), 0);
-        Vector way = npc.toVector().subtract(feet.toVector()).setY(0);
+        Vector way = base.toVector().subtract(feet.toVector()).setY(0);
         way = way.lengthSquared() < 0.01 ? eyes.getDirection().setY(0) : way;
         way = way.lengthSquared() < 0.0001 ? new Vector(0, 0, 1) : way.normalize();
+        Location npc = base.clone().subtract(way.clone().multiply(frame.lean));
+        npcFeet = npc;
         Vector side = new Vector(0, 1, 0).crossProduct(way).multiply(-1); // from here the mechanic is on the right
         boolean[] mirrored = {false};
-        wide = wide(feet, npc, way, side, mirrored);
+        wide = wide(feet, npc, frame, side, mirrored);
         double apart = Math.hypot(npc.getX() - feet.getX(), npc.getZ() - feet.getZ());
         Vector open = mirrored[0] ? side.clone().multiply(-1) : side;
         face = face(feet, way, open, apart);
-        this.npc = mechanic(npc, way, open, 30, 1.6, 1.4, wide);
-        close = mechanic(npc, way, open, 20, 0.98, 1.6, wide);
-        shoulder = shoulder(feet, npc, way, open, this.npc);
+        this.npc = mechanic(npc, way, open, 30, frame.distance, frame.look, frame.rise, wide);
+        close = mechanic(npc, way, open, 20, frame.close, frame.face, frame.rise, wide);
+        shoulder = shoulder(feet, npc.clone().add(0, frame.look, 0), way, open, this.npc);
         from = start;
         to = start;
         display = start.getWorld().spawn(start, ItemDisplay.class, created -> {
@@ -98,11 +119,11 @@ final class TalkCamera {
     // ── places ───────────────────────────────────────────────────
 
     /** Both from the side; when there is a wall, from another angle, over a shoulder, and at last closer. */
-    private static Location wide(Location feet, Location npc, Vector way, Vector side, boolean[] mirrored) {
+    private static Location wide(Location feet, Location npc, Frame frame, Vector side, boolean[] mirrored) {
         double apart = Math.hypot(npc.getX() - feet.getX(), npc.getZ() - feet.getZ());
-        double distance = Math.max(2.5, apart * 0.7 + 1.7);
-        Location middle = feet.clone().add(npc).multiply(0.5).add(0, 1.25, 0);
-        List<Location> aims = List.of(feet.clone().add(0, EYES, 0), npc.clone().add(0, EYES, 0));
+        double distance = Math.max(frame.both, apart * 0.7 + 1.7);
+        Location middle = feet.clone().add(npc).multiply(0.5).add(0, frame.middle, 0);
+        List<Location> aims = List.of(feet.clone().add(0, EYES, 0), npc.clone().add(0, frame.head, 0));
         Location best = null;
         double bestRoom = -1;
         for (int sign : new int[] {1, -1}) {
@@ -144,10 +165,11 @@ final class TalkCamera {
     }
 
     /** The mechanic, seen from beside the player. @param look height of the middle of the picture */
-    private static Location mechanic(Location npc, Vector way, Vector side, double angle, double distance, double look, Location otherwise) {
+    private static Location mechanic(Location npc, Vector way, Vector side, double angle, double distance, double look, double rise,
+                                     Location otherwise) {
         Location middle = npc.clone().add(0, look, 0);
         double turn = side.clone().crossProduct(way).getY() > 0 ? angle : -angle;
-        Vector out = way.clone().multiply(-1).rotateAroundY(Math.toRadians(turn)).add(new Vector(0, 0.06, 0)).normalize();
+        Vector out = way.clone().multiply(-1).rotateAroundY(Math.toRadians(turn)).add(new Vector(0, rise, 0)).normalize();
         double room = room(middle, out, distance);
         if (room < 0.8 * distance) {
             return otherwise;
@@ -158,10 +180,9 @@ final class TalkCamera {
     }
 
     /** From behind the player, whose shoulder stays in the picture. */
-    private static Location shoulder(Location feet, Location npc, Vector way, Vector side, Location otherwise) {
+    private static Location shoulder(Location feet, Location aim, Vector way, Vector side, Location otherwise) {
         Location head = feet.clone().add(0, EYES + 0.22, 0);
         Vector out = way.clone().multiply(-1.05).add(side.clone().multiply(0.62));
-        Location aim = npc.clone().add(0, 1.4, 0);
         double wanted = out.length();
         out.normalize();
         Location place = head.clone().add(out.clone().multiply(wanted));
@@ -212,7 +233,8 @@ final class TalkCamera {
         boolean both = place == wide;
         Location aim = both ? feet.clone().add(npcFeet).multiply(0.5) : npcFeet;
         double distance = Math.hypot(aim.getX() - place.getX(), aim.getZ() - place.getZ());
-        double nearest = both ? distance * NEAREST_WIDE : from == Shot.CLOSE ? NEAREST_CLOSE : NEAREST;
+        double nearest = both ? distance * NEAREST_WIDE : from == Shot.CLOSE
+                ? NEAREST_CLOSE * frame.close / Frame.HUMAN.close : NEAREST * frame.distance / Frame.HUMAN.distance;
         double forward = distance - Math.max(Math.min(distance, nearest), distance * NpcCard.ZOOM_USUAL / percent);
         Vector way = place.getDirection();
         if (forward < 0) {

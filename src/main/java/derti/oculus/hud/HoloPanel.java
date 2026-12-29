@@ -179,9 +179,9 @@ public final class HoloPanel {
         return size;
     }
 
-    /** @param hot the player has chosen it @param paper a strip of paper in its own colors */
-    public static Component option(TextColor color, int size, boolean hot, boolean paper) {
-        return glyph((paper ? 0xE030 : 0xE020) + (hot ? 8 : 0) + size, color);
+    /** @param hot the player has chosen it @param set 0 takes the color, 1 is paper, 2 the dark slab */
+    public static Component option(TextColor color, int size, boolean hot, int set) {
+        return glyph(0xE020 + set * 0x10 + (hot ? 8 : 0) + size, color);
     }
 
     private static Component glyph(int code, TextColor color) {

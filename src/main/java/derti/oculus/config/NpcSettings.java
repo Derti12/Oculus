@@ -35,7 +35,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
                           @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper,
-                          @Nullable SoundSpec grim) {
+                          @Nullable SoundSpec grim, Map<String, SoundSpec> merchant) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
             "upgrade-yes", "refuse", "bye");
@@ -46,6 +46,8 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
             "upgrade-work", "upgraded", "upgrade-poor", "declined", "bye");
     /** He says only one line of these. */
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");
+    /** Sounds of the merchant: names of MerchantPose.Cue. */
+    public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter");
     public static final List<String> TOASTS = List.of("installed", "cured", "price", "upgraded");
     /** Letters of a line that fit between the edges of a small screen without a panel. */
     public static final int LINE = 54;
@@ -71,6 +73,13 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
         ConfigurationSection names = reader.config().getConfigurationSection(base + ".upgrade.item-names");
         if (names != null) {
             names.getKeys(false).forEach(material -> itemNames.put(material.toUpperCase(Locale.ROOT), names.getString(material, material)));
+        }
+        Map<String, SoundSpec> merchant = new LinkedHashMap<>();
+        for (String id : MERCHANT) {
+            SoundSpec sound = reader.sound(base + ".sounds.merchant." + id);
+            if (sound != null) {
+                merchant.put(id, sound);
+            }
         }
         return new NpcSettings(
                 reader.config().getBoolean(base + ".enabled", true),
@@ -101,7 +110,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 reader.sound(base + ".sounds.installed"),
                 reader.sound(base + ".sounds.plate"),
                 reader.sound(base + ".sounds.paper"),
-                reader.sound(base + ".sounds.grim"));
+                reader.sound(base + ".sounds.grim"), merchant);
     }
 
     /**

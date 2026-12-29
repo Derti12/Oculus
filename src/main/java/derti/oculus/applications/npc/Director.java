@@ -39,7 +39,7 @@ final class Director {
     private Shot pick(Gesture gesture, String text) {
         Map<Shot, Double> weights = new EnumMap<>(Shot.class);
         switch (gesture) {
-            case HUSH, CONFIDE, PEER, NERVOUS, THINK, SLEEP, TILT -> put(weights, 0, 3, 5, 1); // it is in his face and near it
+            case HUSH, CONFIDE, PEER, NERVOUS, THINK, SLEEP, TILT, BOB -> put(weights, 0, 3, 5, 1); // it is in his face and near it
             case STAND, TALK, NOD -> put(weights, 2, 3, 2, 2);
             default -> put(weights, 3, 4, 0, 2); // hands that a closer picture would cut off
         }

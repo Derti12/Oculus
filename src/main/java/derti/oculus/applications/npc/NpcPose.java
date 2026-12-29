@@ -16,8 +16,8 @@ final class NpcPose {
 
     enum Part {
         BODY, HEAD, RIGHT_ARM, LEFT_ARM, RIGHT_FOREARM, LEFT_FOREARM, RIGHT_LEG, LEFT_LEG, RIGHT_SHIN, LEFT_SHIN,
-        /** Only the merchant has them: they hang from his shoulders and from the crook in his right hand. */
-        CLOAK, VIAL_TIP, VIAL_RING;
+        /** Only the merchant has them, see {@link MerchantPose}. */
+        CLOAK, RIGHT_WING, LEFT_WING, CROOK, VIAL_TIP, VIAL_RING, RIGHT_FIST, LEFT_FIST, RIGHT_FOOT, LEFT_FOOT, LIDS;
 
         /** Everybody has these. */
         static final List<Part> USUAL = List.of(values()).subList(0, 10);
@@ -28,28 +28,22 @@ final class NpcPose {
         }
     }
 
-    /** How somebody is made. Sizes are in pixels of his model; joints of the merchant are repeated in tools/Merchant.java. */
+    /** How big somebody is. */
     enum Build {
         /** A player is drawn a little smaller than 16 pixels per block. */
-        HUMAN(SCALE, 6, 10, 5, 12, 4, 6, 1.62, 1.62, 0.9f, 1.95f, Part.USUAL, TalkCamera.Frame.HUMAN),
+        HUMAN(SCALE, 6, 1.62, 1.62, 0.9f, 1.95f, Part.USUAL, TalkCamera.Frame.HUMAN),
         /** Four blocks up to the tips of his horns. */
-        MERCHANT(1.35f * SCALE, 10, 16, 5.4f, 18, 9, 11, 3.28, 2.5, 1.3f, 3.8f, List.of(Part.values()),
-                new TalkCamera.Frame(2.8, 2.5, 0.75, 1.6, 3.4, 2.1, 2.6, 2.45, 1.75, -0.16));
+        MERCHANT(1.38f * SCALE, 10, 3.3, 2.5, 1.4f, 3.8f, List.of(Part.values()),
+                new TalkCamera.Frame(2.8, 2.5, 0.75, 1.6, 3.4, 2.1, 2.7, 2.5, 1.75, -0.16));
 
-        /** The cloak is longer than a model may be, so its model is smaller by this. */
+        /** The cloak, the wings and the crook are longer than a model may be, so their models are smaller by this. */
         private static final float CLOAK = 1.5f;
+        private static final float CROOK = 2;
 
         /** The model compared with one that has 16 pixels in a block. */
         final float scale;
-        /** From the hip to the knee, and from the knee to the sole. */
+        /** Half of the height of the hips when he walks, in pixels. */
         private final float thigh;
-        /** From the hips up to the shoulders and to the neck, from the middle to a shoulder, from a shoulder to the elbow
-         * and from there to the hand. */
-        private final float shoulder;
-        private final float side;
-        private final float neck;
-        private final float elbow;
-        private final float hand;
         /** Height of the eyes when he stands and while he talks, and of the box that catches clicks, in blocks. */
         final double eyes;
         final double talking;
@@ -58,15 +52,9 @@ final class NpcPose {
         final List<Part> parts;
         final TalkCamera.Frame frame;
 
-        Build(float scale, float thigh, float shoulder, float side, float neck, float elbow, float hand, double eyes, double talking,
-              float width, float height, List<Part> parts, TalkCamera.Frame frame) {
+        Build(float scale, float thigh, double eyes, double talking, float width, float height, List<Part> parts, TalkCamera.Frame frame) {
             this.scale = scale;
             this.thigh = thigh;
-            this.shoulder = shoulder;
-            this.side = side;
-            this.neck = neck;
-            this.elbow = elbow;
-            this.hand = hand;
             this.eyes = eyes;
             this.talking = talking;
             this.width = width;
@@ -75,12 +63,12 @@ final class NpcPose {
             this.frame = frame;
         }
 
-        private float pixel() {
-            return scale / 16;
-        }
-
         float scale(Part part) {
-            return part == Part.CLOAK ? scale * CLOAK : scale;
+            return switch (part) {
+                case CLOAK, RIGHT_WING, LEFT_WING -> scale * CLOAK;
+                case CROOK -> scale * CROOK;
+                default -> scale;
+            };
         }
 
         /** How many times his steps are longer than those of a player. */
@@ -99,10 +87,11 @@ final class NpcPose {
         PONDER(96), HANDS(64),
         /** While he speaks. TURN: half away from the player, with a look over the shoulder. */
         OPEN(0), SHRUG(0), POINT(0), CHEST(0), REFUSE(0), CROSSED(0), THINK(0), HUSH(0), CONFIDE(0), PEER(0), TURN(0), LAUGH(0),
-        /** Only the merchant does these; anybody else does something like it. Hangs over the player; a mocking bow; the
-         * head to one side like a bird; looks at a vial against the light; knocks with the crook; wraps himself in the
-         * cloak; throws it open. */
-        LOOM(PEER), BOW(66, true, CHEST), TILT(84, true, THINK), VIAL(120, THINK), KNOCK(48, NOD), WRAP(110, CROSSED), UNVEIL(OPEN);
+        /** Only the merchant does these, see {@link MerchantPose}; anybody else does something like it. Hangs over the
+         * player; a mocking bow; the head to one side; looks at a vial; knocks with the crook; wraps himself in his wings;
+         * opens them; shakes his feathers; the head all the way round; the head goes in circles; a groan on the crook. */
+        LOOM(PEER), BOW(66, true, CHEST), TILT(84, true, THINK), VIAL(120, THINK), KNOCK(58, NOD), WRAP(110, CROSSED), UNVEIL(OPEN),
+        RUFFLE(34, true, SCRATCH), SWIVEL(84, LOOK_AROUND), BOB(56, true, PEER), GROAN(76, STRETCH);
 
         final int ticks;
         /** What a human does instead; {@code null}: the same. */
@@ -144,6 +133,12 @@ final class NpcPose {
     /** A player is drawn a little smaller than 16 pixels per block. */
     static final float SCALE = 0.9375f;
     private static final float PIXEL = SCALE / 16;
+    /** From the hips up to the shoulders and to the neck, from the middle to a shoulder, from there to the elbow and to the hand. */
+    private static final float SHOULDER = 10;
+    private static final float NECK = 12;
+    private static final float SIDE = 5;
+    static final float ELBOW = 4;
+    static final float HAND = 6;
     /** Part of the way to the wanted pose that is made in one tick. */
     private static final float EASE = 0.4f;
     /** Ticks after which the tool is out of the pocket and at work. */
@@ -154,29 +149,16 @@ final class NpcPose {
     /** Ticks between two moments when he almost falls. */
     private static final int NAP = 170;
 
-    private final Build build;
     private final float[][] angles = new float[Part.values().length][3];
     /** The hips are out of their place while he walks, in pixels: to his left and up. */
     private double aside;
     private double lift;
-    /** Degrees the lower end of a cloak is farther back than it would hang, and ticks for what sways. */
-    private double blown;
-    private long time;
-
-    NpcPose() {
-        this(Build.HUMAN);
-    }
-
-    NpcPose(Build build) {
-        this.build = build;
-    }
 
     private NpcPose copy() {
-        NpcPose pose = new NpcPose(build);
+        NpcPose pose = new NpcPose();
         for (int part = 0; part < angles.length; part++) {
             pose.angles[part] = angles[part].clone();
         }
-        pose.time = time;
         return pose;
     }
 
@@ -200,8 +182,6 @@ final class NpcPose {
 
     /** Moves towards another pose; that is why any gesture may be interrupted at any moment. */
     void approach(NpcPose wanted) {
-        time = wanted.time;
-        blown += (wanted.blown - blown) * EASE;
         for (int part = 0; part < angles.length; part++) {
             for (int axis = 0; axis < 3; axis++) {
                 angles[part][axis] += (wanted.angles[part][axis] - angles[part][axis]) * EASE;
@@ -217,7 +197,6 @@ final class NpcPose {
      */
     static NpcPose of(Gesture gesture, int age, long time, float yaw, float pitch) {
         NpcPose pose = new NpcPose();
-        pose.time = time;
         double breath = Math.sin(time * 0.08);
         pose.set(Part.HEAD, pitch, -yaw, 0);
         pose.set(Part.BODY, breath * 0.5, 0, 0);
@@ -341,51 +320,6 @@ final class NpcPose {
                 pose.left(-24 + 2 * shake, 14, 8, 84, 56);
                 pose.right(-18, -10, 26, 46 + 4 * shake, -16);
             }
-            case LOOM -> {
-                double jerk = Math.tanh(4 * Math.sin(age * 0.06)); // the head changes its side all at once
-                pose.blown = 4;
-                pose.add(Part.BODY, 20 + 2 * Math.sin(age * 0.08), 6 * Math.sin(age * 0.05), 0);
-                pose.add(Part.HEAD, -12, 5 * jerk, 17 * jerk);
-                pose.right(14, 0, 24 + 3 * breath, 34, 0);
-                pose.left(14, 0, 24 + 3 * breath, 34, 0);
-            }
-            case BOW -> {
-                pose.blown = 10 * hold;
-                pose.add(Part.BODY, 30 * hold, 0, 0);
-                pose.set(Part.HEAD, mix(pitch, 12 - 34 * ramp(age, 28, 42), hold), mix(-yaw, 0, hold), 9 * hold);
-                pose.arms(hold, 26, -10, 52, 18, 0, -30, 14, 8, 96, 50);
-            }
-            case TILT -> {
-                double side = ramp(age, 6, 10) - 2 * ramp(age, 34, 38) + ramp(age, 62, 66);
-                pose.add(Part.HEAD, 5 * hold, 9 * side, 26 * side);
-                pose.add(Part.BODY, 5 * hold, -5 * side, 0);
-            }
-            case VIAL -> {
-                double turn = Math.sin(age * 0.09);
-                pose.set(Part.HEAD, mix(pitch, -7, hold), mix(-yaw, -20, hold), (9 + 6 * turn) * hold);
-                pose.add(Part.BODY, -3 * hold, -8 * hold, 0);
-                pose.arms(hold, -58, 4, 20 + 3 * turn, 34, 0, -48, 24, 0, 66 + 6 * turn, 30);
-            }
-            case KNOCK -> {
-                double beat = Math.pow(Math.max(0, Math.sin((age - 8) * 0.42)), 0.6) * hold;
-                pose.add(Part.BODY, 4 * hold - 3 * beat, 0, 0);
-                pose.add(Part.HEAD, 3 * hold - 5 * beat, 0, 0);
-                pose.arms(hold, -22 - 30 * beat, 0, 12, 42 + 26 * beat, 0, 6, 0, 8, 16, 0);
-            }
-            case WRAP -> {
-                pose.blown = -3 * hold;
-                pose.add(Part.BODY, 8 * hold + breath, 0, 0);
-                pose.add(Part.HEAD, 7 * hold, 16 * hold * Math.sin(progress * Math.PI * 2), 0);
-                pose.arms(hold, -22, 16, 0, 62, 56, -30, 20, 0, 74, 62);
-            }
-            case UNVEIL -> {
-                double open = ramp(age, 0, 9);
-                pose.blown = 14 * open + 2 * breath;
-                pose.add(Part.BODY, -9 * open, 0, 2 * Math.sin(age * 0.07));
-                pose.add(Part.HEAD, 4 * open, 0, 5 * Math.sin(age * 0.1));
-                pose.right(-14 - 3 * breath, 0, 68 * open + 4, 22, 0);
-                pose.left(-14 + 3 * breath, 0, 68 * open + 4, 22, 0);
-            }
             case PONDER -> {
                 pose.crossed(hold, 0);
                 pose.chin(hold * ramp(age, 34, 46) * (1 - ramp(age, 74, 84)), age);
@@ -429,6 +363,7 @@ final class NpcPose {
                 pose.add(Part.BODY, 5, 0, 0);
                 pose.set(Part.LEFT_ARM, -205 + 9 * Math.sin(age * 0.6), 0, 22);
             }
+            default -> { } // those of the merchant
         }
         return pose;
     }
@@ -467,12 +402,11 @@ final class NpcPose {
      */
     NpcPose walking(double phase, double much, double speed, boolean arms) {
         NpcPose pose = copy();
-        pose.blown = (5 + 9 * Math.clamp((speed - 1.5) / 4, 0, 1) + 2 * Math.sin(phase * Math.PI * 4)) * much;
         double fast = Math.clamp((speed - 1.5) / 4, 0, 1);
         double swing = Math.cos(phase * Math.PI * 2);
         double right = forward(phase, speed);
         double left = forward((phase + 0.5) % 1, speed);
-        pose.lift = (Math.max(height(right), height(left)) - 2 * SHANK) * build.thigh / SHANK * much; // whichever leg reaches lower carries him
+        pose.lift = (Math.max(height(right), height(left)) - 2 * SHANK) * much; // whichever leg reaches lower carries him
         pose.aside = -0.45 * Math.sin(phase * Math.PI * 2) * much;
         pose.leg(Part.RIGHT_LEG, Part.RIGHT_SHIN, right, much);
         pose.leg(Part.LEFT_LEG, Part.LEFT_SHIN, left, much);
@@ -492,42 +426,17 @@ final class NpcPose {
         return pose;
     }
 
-    /** How the thighs and the shin behind him are turned when he kneels. */
-    private static final double FRONT_THIGH = -83;
-    private static final double BACK_THIGH = 6;
-    private static final double BACK_SHIN = 81;
-
-    /**
-     * This pose on the right knee, bent to somebody, but with the chin up. What his hands do stays.
-     *
-     * @param much  0 stands, 1 kneels
-     * @param rests whether his left hand may lie on the other knee
-     */
-    NpcPose kneeling(double much, boolean rests) {
-        NpcPose pose = copy();
-        pose.lift = -build.thigh * (1 - Math.cos(Math.toRadians(FRONT_THIGH))) * much;
-        pose.blown = blown + 3 * much;
-        pose.mix(Part.LEFT_LEG, much, FRONT_THIGH, -4, 0);
-        pose.mix(Part.LEFT_SHIN, much, -FRONT_THIGH, 0, 0);
-        pose.mix(Part.RIGHT_LEG, much, BACK_THIGH, 4, 0);
-        pose.mix(Part.RIGHT_SHIN, much, BACK_SHIN, 0, 0);
-        pose.of(Part.BODY)[0] *= (float) (1 - 0.6 * much); // he is bent already
-        pose.add(Part.BODY, 17 * much, 0, 0);
-        pose.add(Part.HEAD, -15 * much, 0, 0);
-        if (rests) {
-            pose.mix(Part.LEFT_ARM, much, -8, 0, 3);
-            pose.mix(Part.LEFT_FOREARM, much, -50, 0, 0);
-            pose.mix(Part.RIGHT_ARM, much, -40, 0, -12);
-            pose.mix(Part.RIGHT_FOREARM, much, -26, 0, 0);
-        }
-        return pose;
-    }
-
     /** How far a foot is in front of the hip. */
-    private static double forward(double phase, double speed) {
+    static double forward(double phase, double speed) {
         double ground = ground(speed);
         double step = step(speed);
         return phase < ground ? step / 2 - step * phase / ground : -step / 2 + step * smooth((phase - ground) / (1 - ground));
+    }
+
+    /** How high a foot is on its way to the front, from 0 to 1. */
+    static double lifted(double phase, double speed) {
+        double ground = ground(speed);
+        return phase < ground ? 0 : Math.sin(Math.PI * (phase - ground) / (1 - ground));
     }
 
     /** Of the hip above the lowest edge of the sole, when the foot is there. */
@@ -628,81 +537,41 @@ final class NpcPose {
 
     /** @param yaw the way the whole mechanic is turned, as in the game */
     Placed place(Part part, float yaw) {
-        float pixel = build.pixel();
         Quaternionf root = new Quaternionf().rotationY((float) Math.toRadians(-yaw));
         if (part == Part.RIGHT_LEG || part == Part.LEFT_LEG) {
-            Vector3f joint = new Vector3f((float) aside + (part == Part.RIGHT_LEG ? -2 : 2), 2 * build.thigh + (float) lift, 0);
-            return new Placed(root.transform(joint).mul(pixel), root.mul(turn(part)));
-        }
-        if (part == Part.VIAL_TIP || part == Part.VIAL_RING) { // straight down, whatever the hand does
-            Placed hand = place(Part.RIGHT_FOREARM, yaw);
-            Vector3f end = part == Part.VIAL_TIP ? new Vector3f(-7, -10.2f, 14.6f) : new Vector3f(-3.3f, -9, 8.1f);
-            double phase = time * 0.07 + (part == Part.VIAL_TIP ? 0 : 1.3);
-            return new Placed(hand.turn().transform(end).mul(pixel).add(hand.at()),
-                    root.rotateX((float) (0.06 * Math.sin(phase))).rotateZ((float) (0.05 * Math.sin(phase * 0.8 + 2))));
+            Vector3f joint = new Vector3f((float) aside + (part == Part.RIGHT_LEG ? -2 : 2), 2 * (float) SHANK + (float) lift, 0);
+            return new Placed(root.transform(joint).mul(PIXEL), root.mul(turn(part)));
         }
         if (part == Part.RIGHT_SHIN || part == Part.LEFT_SHIN) {
-            return below(place(part == Part.RIGHT_SHIN ? Part.RIGHT_LEG : Part.LEFT_LEG, yaw), build.thigh, part);
+            return below(place(part == Part.RIGHT_SHIN ? Part.RIGHT_LEG : Part.LEFT_LEG, yaw), (float) SHANK, part);
         }
-        Vector3f hip = root.transform(new Vector3f((float) aside, 2 * build.thigh + (float) lift, 0));
+        Vector3f hip = root.transform(new Vector3f((float) aside, 2 * (float) SHANK + (float) lift, 0));
         Quaternionf body = root.mul(turn(Part.BODY));
         if (part == Part.BODY) {
-            return new Placed(hip.mul(pixel), body);
-        }
-        if (part == Part.CLOAK) { // lies on his back when he is bent and hangs free when he leans back
-            double free = Math.max(0, -of(Part.BODY)[0]) * 0.85 + blown + 1.2 * Math.sin(time * 0.05);
-            Vector3f at = body.transform(new Vector3f(0, build.shoulder + 0.5f, -2.4f)).add(hip).mul(pixel);
-            return new Placed(at, body.rotateX((float) Math.toRadians(free)));
+            return new Placed(hip.mul(PIXEL), body);
         }
         if (part == Part.RIGHT_FOREARM || part == Part.LEFT_FOREARM) {
-            boolean right = part == Part.RIGHT_FOREARM;
-            Placed upper = place(right ? Part.RIGHT_ARM : Part.LEFT_ARM, yaw);
-            if (build == Build.HUMAN) {
-                return below(upper, build.elbow, part);
-            }
-            return new Placed(upper.turn().transform(new Vector3f(0, -build.elbow, 0)).mul(pixel).add(upper.at()),
-                    body.mul(reach(right)[1]));
+            return below(place(part == Part.RIGHT_FOREARM ? Part.RIGHT_ARM : Part.LEFT_ARM, yaw), ELBOW, part);
         }
         Vector3f joint = switch (part) {
-            case RIGHT_ARM -> new Vector3f(-build.side, build.shoulder, 0);
-            case LEFT_ARM -> new Vector3f(build.side, build.shoulder, 0);
-            default -> new Vector3f(0, build.neck, 0);
+            case RIGHT_ARM -> new Vector3f(-SIDE, SHOULDER, 0);
+            case LEFT_ARM -> new Vector3f(SIDE, SHOULDER, 0);
+            default -> new Vector3f(0, NECK, 0);
         };
-        Vector3f at = body.transform(joint).add(hip).mul(pixel);
-        return new Placed(at, body.mul(part == Part.HEAD || build == Build.HUMAN ? turn(part) : reach(part == Part.RIGHT_ARM)[0]));
+        Vector3f at = body.transform(joint).add(hip).mul(PIXEL);
+        return new Placed(at, body.mul(turn(part)));
     }
 
-    /**
-     * All gestures are made for arms of a player. Longer ones would go past the face or into the body with the same
-     * angles, so here the hand comes to where it would be, only the farther away the more the arm is stretched, and
-     * the elbow finds its place.
-     *
-     * @return how the upper arm and the forearm are turned, both from the body
-     */
-    private Quaternionf[] reach(boolean right) {
-        Quaternionf upper = turn(right ? Part.RIGHT_ARM : Part.LEFT_ARM);
-        Quaternionf fore = new Quaternionf(upper).mul(turn(right ? Part.RIGHT_FOREARM : Part.LEFT_FOREARM));
-        Vector3f down = upper.transform(new Vector3f(0, -1, 0));
-        Vector3f along = fore.transform(new Vector3f(0, -1, 0));
-        Vector3f hand = new Vector3f(down).mul(Build.HUMAN.elbow).add(new Vector3f(along).mul(Build.HUMAN.hand));
-        float whole = build.elbow + build.hand;
-        float far = whole * (float) Math.pow(hand.length() / (Build.HUMAN.elbow + Build.HUMAN.hand), 1.6);
-        far = Math.clamp(far, Math.abs(build.hand - build.elbow) + 0.5f, whole - 0.01f);
-        hand.normalize();
-        Vector3f out = new Vector3f(down).sub(new Vector3f(hand).mul(down.dot(hand)));
-        if (out.length() < 0.01f) { // a straight arm: the elbow is behind
-            out = upper.transform(new Vector3f(0, 0, -1));
-        }
-        out.normalize();
-        float cosine = Math.clamp((build.elbow * build.elbow + far * far - build.hand * build.hand) / (2 * build.elbow * far), -1, 1);
-        Vector3f elbow = new Vector3f(hand).mul(cosine).add(out.mul((float) Math.sqrt(1 - cosine * cosine)));
-        Vector3f rest = new Vector3f(hand).mul(far).sub(new Vector3f(elbow).mul(build.elbow)).normalize();
-        return new Quaternionf[] {new Quaternionf().rotationTo(down, elbow).mul(upper), new Quaternionf().rotationTo(along, rest).mul(fore)};
+    /** Where a hand is, in pixels from its shoulder and as the body is turned. */
+    Vector3f hand(boolean left) {
+        Quaternionf upper = turn(left ? Part.LEFT_ARM : Part.RIGHT_ARM);
+        Vector3f elbow = upper.transform(new Vector3f(0, -ELBOW, 0));
+        return upper.mul(turn(left ? Part.LEFT_FOREARM : Part.RIGHT_FOREARM)).transform(new Vector3f(0, -HAND, 0)).add(elbow);
     }
 
     /** An elbow or a knee. */
     private Placed below(Placed upper, float pixels, Part part) {
-        return new Placed(upper.turn().transform(new Vector3f(0, -pixels, 0)).mul(build.pixel()).add(upper.at()),
+        return new Placed(upper.turn().transform(new Vector3f(0, -pixels, 0)).mul(PIXEL).add(upper.at()),
                 new Quaternionf(upper.turn()).mul(turn(part)));
     }
 
@@ -710,7 +579,7 @@ final class NpcPose {
     Placed tool(float yaw, float scale) {
         Placed arm = place(Part.LEFT_FOREARM, yaw);
         Quaternionf turn = new Quaternionf(arm.turn()).rotateX((float) Math.toRadians(30)).rotateY((float) Math.toRadians(90));
-        Vector3f hand = arm.turn().transform(new Vector3f(0.5f, -5.5f, 0)).mul(build.pixel());
+        Vector3f hand = arm.turn().transform(new Vector3f(0.5f, -5.5f, 0)).mul(PIXEL);
         // From the grip to the middle of the picture; items are drawn from behind, so its left is +X.
         Vector3f grip = turn.transform(new Vector3f(-4, 4, 0)).mul(scale / 16);
         return new Placed(new Vector3f(arm.at()).add(hand).add(grip), turn);

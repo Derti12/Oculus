@@ -1,0 +1,761 @@
+package derti.oculus.applications.npc;
+
+import derti.oculus.applications.npc.NpcPose.Build;
+import derti.oculus.applications.npc.NpcPose.Gesture;
+import derti.oculus.applications.npc.NpcPose.Part;
+import derti.oculus.applications.npc.NpcPose.Placed;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * How the merchant moves, who is half a man and half an owl. Unlike others he is not a set of angles: his claws and his
+ * crook stand on the ground, his fists hold the crook, and knees and elbows find their place between them, whatever
+ * the body does. Everything is on springs, so it has weight and swings on. Like an owl he keeps his head still while
+ * the body moves, turns it all at once and very far, and sees with a head that goes to and fro.
+ * <p>
+ * No game classes here. Pixels of his model and degrees; axes are those of {@link NpcPose}. The joints are repeated in
+ * tools/Merchant.java.
+ */
+final class MerchantPose {
+
+    /** Something that can be heard. */
+    enum Cue { GROAN, BREATH, HOOT, RUFFLE, KNOCK, STEP, LAUGH, MUTTER }
+
+    /** What is on a spring. */
+    private enum Axis {
+        HIP_X(0.05, 0.36), HIP_Y(0.06, 0.4), HIP_Z(0.06, 0.4), PITCH(0.07, 0.4), YAW(0.07, 0.42), ROLL(0.07, 0.36),
+        SHOULDERS(0.1, 0.45),
+        HEAD_YAW(0.42, 0.95), HEAD_PITCH(0.4, 0.95), HEAD_ROLL(0.36, 0.85),
+        /** Of the head from the end of the neck: up, to the front, to his left. */
+        NECK(0.2, 0.7), REACH(0.16, 0.65), SIDE(0.25, 0.8), LIDS(0.9, 1),
+        STAFF_X(0.12, 0.6), STAFF_Y(0.45, 0.95), STAFF_Z(0.12, 0.6), STAFF_SIDE(0.1, 0.5), STAFF_LEAN(0.1, 0.5), STAFF_TWIST(0.1, 0.55),
+        /** Heights of the fists on the crook, and whether the left one is there (1) or where HAND is from the shoulder. */
+        GRIP(0.12, 0.6), LEFT_GRIP(0.12, 0.6), HOLD(0.14, 0.68), HAND_X(0.2, 0.7), HAND_Y(0.2, 0.7), HAND_Z(0.2, 0.7),
+        RIGHT_WING(0.11, 0.38), LEFT_WING(0.11, 0.38), CLOAK(0.08, 0.3);
+
+        private final double pull;
+        private final double brake;
+
+        Axis(double pull, double brake) {
+            this.pull = pull;
+            this.brake = brake;
+        }
+    }
+
+    private static final Axis[] AXES = Axis.values();
+    private static final float PIXEL = Build.MERCHANT.scale / 16;
+    private static final float SHOULDER = 16;
+    private static final float APART = 5.4f;
+    private static final float NECK = 18;
+    private static final float ELBOW = 9;
+    /** From the elbow to the middle of the fist. */
+    private static final float FIST = 10;
+    private static final float THIGH = 12;
+    private static final float SHANK = 11;
+    /** Of the ankle above the ground. */
+    private static final float ANKLE = 1.3f;
+    /** Of the hips: here he sits on his heels. */
+    private static final double LOWEST = 11.7;
+    /** The lids wait this much above the eyes. */
+    private static final float LID = 2.6f;
+    private static final double FASTEST_TURN = 46;
+    private static final Vector3f TIP = new Vector3f(0, 40.2f, 11);
+    private static final Vector3f RING = new Vector3f(0, 42.8f, 5.2f);
+
+    private final double[] at = new double[AXES.length];
+    private final double[] speed = new double[AXES.length];
+    private final double[] goal = new double[AXES.length];
+    private final Random random;
+    private final List<Cue> cues = new ArrayList<>();
+    private final Pendulum tip = new Pendulum();
+    private final Pendulum ring = new Pendulum();
+
+    private long time;
+    private double kneel;
+    private boolean knelt;
+    // where he looks; positive yaw is to his right
+    private double gazeYaw;
+    private double gazePitch;
+    private int gazeHeld;
+    private double tilt;
+    // ticks until something happens by itself, and ticks since it began
+    private int nextGlance = 30;
+    private int nextTilt = 70;
+    private int nextBlink = 40;
+    private int blink = 99;
+    private int nextStep = 120;
+    private int step = 99;
+    private int nextRuffle = 260;
+    private int ruffle = 99;
+    private int nextBreath = 150;
+    private int bob = 99;
+    private boolean rightSteps;
+    private final double[] stepFrom = new double[2];
+    private final double[] stepTo = new double[2];
+    /** Feet, right one first: out of their usual place to the side and to the front, and above the ground. */
+    private final double[][] feet = new double[2][3];
+    private double walkPhase;
+    private double walkMuch;
+    private double walkSpeed;
+
+    MerchantPose(long seed) {
+        random = new Random(seed);
+        for (int i = 0; i < 90; i++) {
+            tick(Gesture.STAND, 0, false, 0, 0, 0);
+        }
+        cues.clear();
+    }
+
+    /** What was to be heard since the last call. */
+    List<Cue> heard() {
+        List<Cue> heard = List.copyOf(cues);
+        cues.clear();
+        return heard;
+    }
+
+    /** @param much 0 stands, 1 walks; the others as in {@link NpcPose#walking} */
+    void walk(double phase, double much, double speed) {
+        walkPhase = phase;
+        walkMuch = much;
+        walkSpeed = speed;
+    }
+
+    // ── a tick ───────────────────────────────────────────────────
+
+    /**
+     * @param age   ticks since the gesture began
+     * @param sees  whether yaw and pitch are those of somebody; otherwise he looks wherever he likes
+     * @param yaw   from the way his feet stand, positive is to his right
+     * @param pitch positive is down
+     * @param down  0 stands, 1 kneels
+     */
+    void tick(Gesture gesture, int age, boolean sees, double yaw, double pitch, double down) {
+        time++;
+        kneel = down;
+        if (down > 0.3 != knelt) { // old bones
+            knelt = !knelt;
+            cues.add(Cue.GROAN);
+        }
+        stand();
+        glance(sees, yaw, pitch);
+        habits(gesture);
+        act(gesture, age);
+        shake(ruffle);
+        double yawBefore = at(Axis.HEAD_YAW);
+        for (Axis axis : AXES) {
+            int i = axis.ordinal();
+            speed[i] += (goal[i] - at[i]) * axis.pull - speed[i] * axis.brake;
+            if (axis == Axis.HEAD_YAW) {
+                speed[i] = Math.clamp(speed[i], -FASTEST_TURN, FASTEST_TURN);
+            }
+            at[i] += speed[i];
+        }
+        at[Axis.HIP_Y.ordinal()] = Math.max(LOWEST, at(Axis.HIP_Y));
+        if (Math.abs(at(Axis.HEAD_YAW) - yawBefore) > 14 && blink > 12) {
+            blink = 0; // birds close their eyes while the head turns
+        }
+        if (at(Axis.STAFF_Y) < 0) { // on the ground
+            if (speed[Axis.STAFF_Y.ordinal()] < -0.9) {
+                cues.add(Cue.KNOCK);
+                speed[Axis.PITCH.ordinal()] -= 1.2;
+                speed[Axis.HIP_Y.ordinal()] += 0.35;
+            }
+            at[Axis.STAFF_Y.ordinal()] = 0;
+            speed[Axis.STAFF_Y.ordinal()] = 0;
+        }
+        tip.swing(crook(TIP), time);
+        ring.swing(crook(RING), time + 40);
+    }
+
+    private double at(Axis axis) {
+        return at[axis.ordinal()];
+    }
+
+    private void set(Axis axis, double value) {
+        goal[axis.ordinal()] = value;
+    }
+
+    private void add(Axis axis, double value) {
+        goal[axis.ordinal()] += value;
+    }
+
+    /** Hunched over the crook that both fists hold; he breathes and never stands quite still. */
+    private void stand() {
+        double breath = Math.sin(time * 0.075);
+        set(Axis.HIP_X, 1.1 * drift(0.021, 1));
+        set(Axis.HIP_Y, mix(21, 12, kneel) + 0.35 * breath);
+        set(Axis.HIP_Z, mix(-2, -3, kneel) + 0.6 * drift(0.017, 2));
+        set(Axis.PITCH, mix(17, 23, kneel) - 1.8 * breath + 1.5 * drift(0.013, 3));
+        set(Axis.YAW, -11 + 3 * drift(0.015, 4));
+        set(Axis.ROLL, 2 * drift(0.019, 5));
+        set(Axis.SHOULDERS, 0.6 * breath);
+        set(Axis.NECK, 0.3 * breath);
+        set(Axis.REACH, 0.6);
+        set(Axis.SIDE, 0);
+        set(Axis.LIDS, 0);
+        set(Axis.STAFF_X, mix(-2.5, -4.5, kneel));
+        set(Axis.STAFF_Y, 0);
+        set(Axis.STAFF_Z, mix(11.5, 12.5, kneel));
+        set(Axis.STAFF_SIDE, mix(9, 11, kneel) + drift(0.023, 6));
+        set(Axis.STAFF_LEAN, -3 + drift(0.018, 7));
+        set(Axis.STAFF_TWIST, -40);
+        set(Axis.GRIP, mix(28.5, 20.5, kneel));
+        set(Axis.LEFT_GRIP, mix(24, 16, kneel));
+        set(Axis.HOLD, 1);
+        set(Axis.HAND_X, 3);
+        set(Axis.HAND_Y, -12);
+        set(Axis.HAND_Z, 6);
+        set(Axis.RIGHT_WING, 3 - 2 * breath);
+        set(Axis.LEFT_WING, 3 - 2 * breath);
+        set(Axis.CLOAK, 2 + 2 * drift(0.03, 8) + 5 * kneel);
+        if (walkMuch > 0.02) {
+            add(Axis.HIP_Y, -1.2 * walkMuch + 0.8 * walkMuch * Math.cos(walkPhase * Math.PI * 4));
+            add(Axis.HIP_X, 1.2 * walkMuch * Math.sin(walkPhase * Math.PI * 2));
+            add(Axis.PITCH, 6 * walkMuch);
+            add(Axis.CLOAK, 9 * walkMuch);
+            set(Axis.STAFF_Y, 4 * walkMuch * Math.max(0, Math.sin(walkPhase * Math.PI * 2)));
+        }
+    }
+
+    /** From -1 to 1, slowly and never the same. */
+    private double drift(double pace, int which) {
+        return 0.6 * Math.sin(time * pace + which * 1.7) + 0.4 * Math.sin(time * pace * 2.63 + which * 4.1);
+    }
+
+    /** The eyes of an owl cannot turn, so the whole head jumps from one thing to the next. */
+    private void glance(boolean sees, double yaw, double pitch) {
+        if (sees) {
+            gazeHeld++;
+            if (Math.abs(yaw - gazeYaw) > 8 || Math.abs(pitch - gazePitch) > 6 || gazeHeld > 30) {
+                gazeYaw = yaw;
+                gazePitch = pitch;
+                gazeHeld = 0;
+            }
+        } else if (--nextGlance <= 0) {
+            nextGlance = 22 + random.nextInt(60);
+            boolean far = random.nextInt(6) == 0;
+            gazeYaw = (random.nextBoolean() ? 1 : -1) * (far ? 105 + random.nextInt(50) : random.nextInt(70));
+            gazePitch = random.nextInt(22) - 7;
+        }
+        if (--nextTilt <= 0) {
+            nextTilt = 45 + random.nextInt(120);
+            tilt = random.nextInt(5) < 2 ? 0 : (random.nextBoolean() ? 1 : -1) * (12 + random.nextInt(20));
+            bob = random.nextInt(3) == 0 ? 0 : bob;
+        }
+        set(Axis.HEAD_YAW, -gazeYaw);
+        set(Axis.HEAD_PITCH, gazePitch);
+        set(Axis.HEAD_ROLL, tilt);
+    }
+
+    /** What he does all the time besides. */
+    private void habits(Gesture gesture) {
+        if (--nextBlink <= 0) {
+            blink = 0;
+            nextBlink = random.nextInt(5) == 0 ? 9 : 45 + random.nextInt(90); // now and then twice
+        }
+        if (blink++ < 4) {
+            set(Axis.LIDS, 1);
+        }
+        if (bob < 28) {
+            circle(bob++, 28, 1.3);
+        }
+        if (--nextBreath <= 0) {
+            nextBreath = 200 + random.nextInt(260);
+            cues.add(Cue.BREATH);
+        }
+        ruffle++;
+        if (gesture == Gesture.STAND && --nextRuffle <= 0) {
+            ruffle = 0;
+            nextRuffle = 300 + random.nextInt(400);
+        }
+        if (--nextStep <= 0 && kneel < 0.05 && walkMuch < 0.02) {
+            nextStep = 90 + random.nextInt(190);
+            step = 0;
+            rightSteps = !rightSteps;
+            double[] foot = feet[rightSteps ? 0 : 1];
+            stepFrom[0] = foot[0];
+            stepFrom[1] = foot[1];
+            stepTo[0] = random.nextDouble() * 1.8 - 0.9;
+            stepTo[1] = random.nextDouble() * 3.4 - 1.7;
+        }
+        if (step <= 10) {
+            double[] foot = feet[rightSteps ? 0 : 1];
+            double part = NpcPose.smooth(step / 10.0);
+            foot[0] = mix(stepFrom[0], stepTo[0], part);
+            foot[1] = mix(stepFrom[1], stepTo[1], part);
+            foot[2] = 3.6 * Math.sin(Math.PI * step / 10);
+            add(Axis.HIP_X, (rightSteps ? 1.8 : -1.8));
+            add(Axis.ROLL, (rightSteps ? -3 : 3));
+            if (step++ == 10) {
+                cues.add(Cue.STEP);
+            }
+        }
+    }
+
+    /** The head goes round in a circle and the face stays where it was: so an owl finds out how far something is. */
+    private void circle(int age, int whole, double wide) {
+        double much = Math.sin(Math.PI * age / whole);
+        double turn = age * 0.46;
+        add(Axis.SIDE, 2.4 * wide * much * Math.sin(turn));
+        add(Axis.NECK, 1.6 * wide * much * Math.cos(turn));
+    }
+
+    /** All feathers stand up and are shaken. */
+    private void shake(int age) {
+        if (age == 3) {
+            cues.add(Cue.RUFFLE);
+        }
+        if (age < 26) {
+            double much = Math.sin(Math.PI * age / 26);
+            double wave = Math.sin(age * 2.1);
+            add(Axis.RIGHT_WING, much * (16 + 20 * wave));
+            add(Axis.LEFT_WING, much * (16 - 20 * wave));
+            add(Axis.CLOAK, much * (9 + 10 * wave));
+            add(Axis.YAW, 9 * much * wave);
+            add(Axis.ROLL, 6 * much * wave);
+            add(Axis.SHOULDERS, 1.6 * much);
+            add(Axis.NECK, -0.8 * much);
+            add(Axis.HEAD_ROLL, 12 * much * Math.sin(age * 1.6));
+            set(Axis.LIDS, 1);
+        }
+    }
+
+    // ── gestures ─────────────────────────────────────────────────
+
+    private void act(Gesture gesture, int age) {
+        double progress = gesture.ticks == 0 ? 1 : Math.clamp(age / (double) gesture.ticks, 0, 1);
+        double hold = NpcPose.smooth(Math.min(1, Math.min(progress, 1 - progress) * 4));
+        switch (gesture) {
+            case STAND, SLEEP -> {
+                if (gesture == Gesture.SLEEP) {
+                    set(Axis.LIDS, 1);
+                    add(Axis.HEAD_PITCH, 26);
+                    add(Axis.PITCH, 8);
+                    add(Axis.NECK, -2);
+                }
+            }
+            case NOD -> {
+                add(Axis.HEAD_PITCH, 24 * Math.pow(Math.sin(progress * Math.PI * 2), 2));
+                add(Axis.NECK, -1.2 * hold);
+            }
+            case LOOK_AROUND -> {
+                double[] places = {-70, 40, 125, -20, -140, 0};
+                set(Axis.HEAD_YAW, places[Math.min(places.length - 1, age * places.length / gesture.ticks)] * hold);
+                add(Axis.NECK, 2 * hold);
+            }
+            case START -> {
+                double fright = ramp(age, 0, 2) * (1 - ramp(age, 14, gesture.ticks));
+                add(Axis.PITCH, -22 * fright);
+                add(Axis.HIP_Y, -3.5 * fright);
+                add(Axis.NECK, 3 * fright);
+                add(Axis.RIGHT_WING, 46 * fright);
+                add(Axis.LEFT_WING, 46 * fright);
+                if (age == 1) {
+                    cues.add(Cue.HOOT);
+                }
+            }
+            case STRETCH -> { // one wing and as tall as he can, like a bird after a long sleep
+                add(Axis.HIP_Y, 2.2 * hold);
+                add(Axis.PITCH, -14 * hold);
+                add(Axis.NECK, 3 * hold);
+                add(Axis.LEFT_WING, 82 * hold);
+                add(Axis.ROLL, 7 * hold);
+                set(Axis.HOLD, 1 - hold);
+                hand(14, 3, -2);
+                groan(age, 12);
+            }
+            case SCRATCH -> { // the head comes to the fist
+                double rub = Math.sin(age * 0.95) * hold;
+                set(Axis.HOLD, 1 - hold);
+                hand(1.5, 6 + 1.3 * rub, 4);
+                set(Axis.HEAD_ROLL, -20 * hold - 4 * rub);
+                add(Axis.HEAD_PITCH, 10 * hold);
+                add(Axis.LEFT_WING, 22 * hold);
+                set(Axis.LIDS, 0.8 * hold);
+            }
+            case WAVE, GOODBYE -> {
+                double wave = Math.sin(age * 0.5);
+                double up = gesture == Gesture.WAVE ? 1 : hold;
+                set(Axis.HOLD, 1 - up);
+                hand(9 + 3 * wave, 9, 5);
+                add(Axis.LEFT_WING, (58 + 12 * wave) * up);
+                add(Axis.PITCH, -5 * up);
+            }
+            case CROSSED, PONDER -> {
+                double drum = gesture == Gesture.PONDER ? Math.pow(Math.max(0, Math.sin(age * 0.33)), 8) : 0;
+                add(Axis.PITCH, -9);
+                add(Axis.HIP_Y, 0.8);
+                add(Axis.LEFT_GRIP, 1);
+                set(Axis.HEAD_ROLL, 16);
+                add(Axis.HEAD_PITCH, 6);
+                set(Axis.LIDS, 0.45);
+                set(Axis.STAFF_Y, 2.4 * drum);
+            }
+            case HANDS -> { // strokes the wood
+                set(Axis.LEFT_GRIP, mix(21, 15, kneel) + 5 * hold * Math.sin(age * 0.24));
+                add(Axis.HEAD_PITCH, 18 * hold);
+                set(Axis.HEAD_ROLL, 18 * hold);
+                add(Axis.PITCH, 5 * hold);
+            }
+            case NERVOUS -> {
+                add(Axis.HEAD_YAW, 30 * Math.tanh(4 * Math.sin(age * 0.2)));
+                add(Axis.LEFT_GRIP, 1.2 * Math.sin(age * 0.9));
+                add(Axis.HIP_Y, -1.5);
+                add(Axis.SHOULDERS, 1.4);
+            }
+            case PEER -> {
+                add(Axis.REACH, 5);
+                add(Axis.PITCH, 7);
+                add(Axis.HEAD_PITCH, -4);
+                circle(age % 40, 40, 1.1);
+                set(Axis.LIDS, blink < 5 ? 1 : 0.35);
+            }
+            case TURN -> {
+                set(Axis.YAW, 34);
+                add(Axis.PITCH, -5);
+                set(Axis.LEFT_GRIP, mix(24, 17, kneel));
+                set(Axis.HOLD, 0);
+                hand(2, -11, 5);
+                add(Axis.LEFT_WING, 9);
+                set(Axis.LIDS, blink < 5 ? 1 : 0.4);
+            }
+            case LAUGH -> {
+                double shudder = Math.sin(age * 1.15);
+                add(Axis.PITCH, -7 + 5 * shudder);
+                add(Axis.SHOULDERS, 1.2 + 1.6 * shudder);
+                add(Axis.HEAD_PITCH, -13 + 6 * shudder);
+                add(Axis.RIGHT_WING, 8 + 6 * shudder);
+                add(Axis.LEFT_WING, 8 - 6 * shudder);
+                set(Axis.LIDS, 0.45);
+                if (age == 1) {
+                    cues.add(Cue.LAUGH);
+                }
+            }
+            case LOOM -> {
+                double jerk = Math.tanh(5 * Math.sin(age * 0.07));
+                add(Axis.HIP_Y, mix(1.5, 5, kneel));
+                add(Axis.HIP_Z, 2);
+                add(Axis.PITCH, 13);
+                add(Axis.REACH, 4);
+                add(Axis.RIGHT_WING, 30 + 3 * Math.sin(age * 0.1));
+                add(Axis.LEFT_WING, 30 - 3 * Math.sin(age * 0.1));
+                set(Axis.HEAD_ROLL, 30 * jerk);
+                set(Axis.GRIP, mix(29, 25, kneel));
+                set(Axis.LEFT_GRIP, mix(24.5, 20, kneel));
+            }
+            case BOW -> {
+                set(Axis.HOLD, 1 - hold);
+                double sweep = ramp(age, 14, 34);
+                hand(mix(13, -5, sweep), mix(-3, -8, sweep), mix(3, 9, sweep));
+                add(Axis.PITCH, mix(24, 11, kneel) * hold);
+                add(Axis.HIP_Z, -3 * hold);
+                add(Axis.HIP_Y, -2 * hold);
+                add(Axis.LEFT_WING, 34 * hold * (1 - 0.6 * sweep));
+                add(Axis.HEAD_PITCH, (20 - 26 * ramp(age, 34, 42)) * hold);
+                set(Axis.HEAD_ROLL, 20 * hold * ramp(age, 34, 38));
+            }
+            case TILT -> {
+                double side = ramp(age, 5, 6) - 2 * ramp(age, 32, 33) + ramp(age, 64, 65);
+                set(Axis.HEAD_ROLL, 46 * side);
+                add(Axis.SIDE, -2 * side);
+                add(Axis.REACH, 2 * hold);
+                if (age > 40 && age < 62) {
+                    circle(age - 40, 22, 1);
+                }
+            }
+            case VIAL -> { // draws the crook to himself and looks through the glass
+                add(Axis.STAFF_SIDE, -13 * hold);
+                add(Axis.STAFF_LEAN, -9 * hold);
+                add(Axis.STAFF_TWIST, 34 * hold);
+                set(Axis.HOLD, 1 - hold);
+                hand(-3, 0, 12);
+                add(Axis.PITCH, -4 * hold);
+                add(Axis.HEAD_PITCH, -8 * hold);
+                add(Axis.HEAD_YAW, -18 * hold);
+                set(Axis.HEAD_ROLL, 24 * hold * Math.tanh(3 * Math.sin(age * 0.11)));
+                add(Axis.REACH, 2.5 * hold);
+                set(Axis.LIDS, blink < 5 ? 1 : 0.4 * hold);
+            }
+            case KNOCK -> {
+                int beat = age % 18;
+                boolean lifts = age < 45 && beat > 3 && beat < 12;
+                set(Axis.STAFF_Y, lifts ? 6.5 : -9);
+                add(Axis.HIP_Y, lifts ? 1 : -0.6);
+                add(Axis.HEAD_PITCH, lifts ? -6 : 5);
+                add(Axis.NECK, hold);
+            }
+            case WRAP -> {
+                set(Axis.RIGHT_WING, mix(3, -9, hold));
+                set(Axis.LEFT_WING, mix(3, -9, hold));
+                add(Axis.CLOAK, -4 * hold);
+                add(Axis.SHOULDERS, 2 * hold + 0.5 * hold * Math.sin(age * 1.9)); // shivers
+                add(Axis.NECK, -2.6 * hold);
+                add(Axis.HIP_Y, -2 * hold);
+                add(Axis.PITCH, 6 * hold);
+                set(Axis.LIDS, blink < 5 ? 1 : 0.6 * hold);
+            }
+            case UNVEIL -> {
+                double open = ramp(age, 2, 9);
+                double wave = Math.sin(age * 0.14);
+                add(Axis.HIP_Y, 2 * open);
+                add(Axis.PITCH, -15 * open);
+                add(Axis.CLOAK, 10 * open);
+                set(Axis.RIGHT_WING, mix(3, 74 + 6 * wave, open));
+                set(Axis.LEFT_WING, mix(3, 74 + 6 * wave, open));
+                set(Axis.HOLD, 1 - open);
+                hand(15, 1 + 1.5 * wave, 4);
+                set(Axis.STAFF_X, -9);
+                set(Axis.STAFF_Z, 9);
+                set(Axis.STAFF_SIDE, 14);
+                add(Axis.GRIP, 4 * open);
+                add(Axis.NECK, 1.5 * open);
+                if (age == 3) {
+                    cues.add(Cue.RUFFLE);
+                }
+            }
+            case RUFFLE -> shake(age - 4);
+            case SWIVEL -> { // first the head goes round, and only then one hears him
+                double round = ramp(age, 4, 30) - ramp(age, 62, 78);
+                set(Axis.HEAD_YAW, 172 * round);
+                set(Axis.HEAD_PITCH, 0);
+                set(Axis.HEAD_ROLL, 28 * (ramp(age, 34, 36) - ramp(age, 56, 58)));
+                add(Axis.NECK, 1.5 * round);
+                if (age == 38 || age == 47) {
+                    cues.add(Cue.HOOT);
+                }
+            }
+            case BOB -> {
+                circle(age, gesture.ticks, 2.1);
+                add(Axis.REACH, 3 * hold);
+                set(Axis.HEAD_ROLL, 8 * Math.sin(age * 0.46) * hold);
+                set(Axis.LIDS, blink < 5 ? 1 : 0);
+            }
+            case GROAN -> { // all his weight on the crook, and up again
+                double sinks = ramp(age, 4, 26) * (1 - ramp(age, 48, 66));
+                double strain = age > 46 && age < 66 ? Math.sin(age * 2.3) : 0;
+                add(Axis.HIP_Y, -5 * sinks + 0.5 * strain);
+                add(Axis.PITCH, 14 * sinks + 2 * strain);
+                add(Axis.SHOULDERS, 2.2 * sinks);
+                add(Axis.HEAD_PITCH, 20 * sinks);
+                add(Axis.NECK, -1.4 * sinks);
+                add(Axis.GRIP, -3 * sinks);
+                add(Axis.LEFT_GRIP, -3 * sinks);
+                set(Axis.LIDS, blink < 5 ? 1 : 0.7 * sinks);
+                groan(age, 8);
+                groan(age, 50);
+            }
+            default -> asOthers(gesture, age);
+        }
+    }
+
+    private void groan(int age, int when) {
+        if (age == when) {
+            cues.add(Cue.GROAN);
+        }
+    }
+
+    private void hand(double x, double y, double z) {
+        set(Axis.HAND_X, x);
+        set(Axis.HAND_Y, y);
+        set(Axis.HAND_Z, z);
+    }
+
+    /**
+     * What everybody does, with the left fist only, for the right one stays on the crook. When others do it with
+     * the right hand, it is mirrored. His arm is longer, so the hand is the farther away the more it is stretched.
+     */
+    private void asOthers(Gesture gesture, int age) {
+        NpcPose pose = NpcPose.of(gesture, age, 0, 0, 0);
+        float[] body = pose.of(Part.BODY);
+        float[] head = pose.of(Part.HEAD);
+        boolean mirrored = switch (gesture) {
+            case HUSH, THINK, CONFIDE -> true;
+            default -> false;
+        };
+        int side = mirrored ? -1 : 1;
+        add(Axis.PITCH, 1.2 * body[0]);
+        add(Axis.YAW, 1.4 * side * body[1]);
+        add(Axis.ROLL, 1.4 * side * body[2]);
+        add(Axis.HEAD_PITCH, head[0]);
+        add(Axis.HEAD_YAW, side * head[1]);
+        add(Axis.HEAD_ROLL, 1.6 * side * head[2]);
+        Vector3f hand = pose.hand(!mirrored);
+        double whole = NpcPose.ELBOW + NpcPose.HAND;
+        hand.mul((float) ((ELBOW + FIST) * Math.pow(hand.length() / whole, 1.5) / hand.length()));
+        set(Axis.HOLD, 0);
+        hand(side * hand.x, hand.y, hand.z);
+        add(Axis.LEFT_WING, Math.max(0, 14 + 1.5 * hand.y + 2.5 * Math.max(0, side * hand.x)));
+    }
+
+    private static double ramp(int age, int from, int to) {
+        return NpcPose.smooth(Math.clamp((age - from) / (double) (to - from), 0, 1));
+    }
+
+    private static double mix(double from, double to, double part) {
+        return from + (to - from) * part;
+    }
+
+    // ── places ───────────────────────────────────────────────────
+
+    private Vector3f hip() {
+        return new Vector3f((float) at(Axis.HIP_X), (float) at(Axis.HIP_Y), (float) at(Axis.HIP_Z));
+    }
+
+    private Quaternionf body() {
+        return turn(at(Axis.PITCH), at(Axis.YAW), at(Axis.ROLL));
+    }
+
+    private Quaternionf staff() {
+        return new Quaternionf().rotationZ(radians(at(Axis.STAFF_SIDE))).rotateX(radians(at(Axis.STAFF_LEAN))).rotateY(radians(at(Axis.STAFF_TWIST)));
+    }
+
+    /** A place on the crook. */
+    private Vector3f crook(Vector3f on) {
+        return staff().transform(new Vector3f(on)).add((float) at(Axis.STAFF_X), (float) Math.max(0, at(Axis.STAFF_Y)), (float) at(Axis.STAFF_Z));
+    }
+
+    /** All his parts. @param yaw the way he is turned, as in the game */
+    Map<Part, Placed> place(float yaw) {
+        Map<Part, Placed> parts = new EnumMap<>(Part.class);
+        Vector3f hip = hip();
+        Quaternionf body = body();
+        parts.put(Part.BODY, new Placed(hip, body));
+
+        Quaternionf head = turn(at(Axis.HEAD_PITCH), at(Axis.HEAD_YAW), at(Axis.HEAD_ROLL));
+        Vector3f neck = body.transform(new Vector3f(0, NECK, 0)).add(hip)
+                .add((float) at(Axis.SIDE), (float) at(Axis.NECK), (float) at(Axis.REACH));
+        parts.put(Part.HEAD, new Placed(neck, head));
+        float open = (float) (1 - Math.clamp(at(Axis.LIDS), 0, 1));
+        parts.put(Part.LIDS, new Placed(head.transform(new Vector3f(0, LID * open, 0)).add(neck), new Quaternionf(head)));
+
+        parts.put(Part.CROOK, new Placed(crook(new Vector3f()), staff()));
+        parts.put(Part.VIAL_TIP, new Placed(crook(TIP), tip.turn()));
+        parts.put(Part.VIAL_RING, new Placed(crook(RING), ring.turn()));
+        arm(parts, body, hip, true);
+        arm(parts, body, hip, false);
+
+        float sway = (float) (at(Axis.CLOAK) - 0.35 * at(Axis.PITCH) - 1.6 * speed[Axis.PITCH.ordinal()]);
+        parts.put(Part.CLOAK, new Placed(body.transform(new Vector3f(0, SHOULDER + 0.5f, -2.4f)).add(hip),
+                new Quaternionf(body).rotateX(radians(sway))));
+        for (boolean right : new boolean[] {true, false}) {
+            int side = right ? -1 : 1;
+            double wing = at(right ? Axis.RIGHT_WING : Axis.LEFT_WING);
+            Vector3f joint = body.transform(new Vector3f(side * 4.8f, SHOULDER + 1 + (float) at(Axis.SHOULDERS), -1.8f)).add(hip);
+            parts.put(right ? Part.RIGHT_WING : Part.LEFT_WING, new Placed(joint,
+                    new Quaternionf(body).rotateZ(radians(side * wing)).rotateX(radians(0.6 * sway + 0.1 * Math.max(0, wing)))));
+            leg(parts, hip, right);
+        }
+        Quaternionf root = new Quaternionf().rotationY(radians(-yaw));
+        parts.replaceAll((part, placed) -> new Placed(root.transform(placed.at()).mul(PIXEL), new Quaternionf(root).mul(placed.turn())));
+        return parts;
+    }
+
+    private void arm(Map<Part, Placed> parts, Quaternionf body, Vector3f hip, boolean right) {
+        int side = right ? -1 : 1;
+        Vector3f shoulder = body.transform(new Vector3f(side * APART, SHOULDER + (float) at(Axis.SHOULDERS), 0)).add(hip);
+        Vector3f fist = crook(new Vector3f(0, (float) at(right ? Axis.GRIP : Axis.LEFT_GRIP), 0));
+        float hold = 1;
+        if (!right) {
+            hold = (float) Math.clamp(at(Axis.HOLD), 0, 1);
+            Vector3f free = body.transform(new Vector3f((float) at(Axis.HAND_X), (float) at(Axis.HAND_Y), (float) at(Axis.HAND_Z))).add(shoulder);
+            fist = free.lerp(fist, hold);
+        }
+        Vector3f back = body.transform(new Vector3f(side * 0.62f, -0.72f, -0.42f)).normalize();
+        Vector3f elbow = bend(shoulder, fist, ELBOW, FIST, back);
+        Vector3f front = new Vector3f(back).negate();
+        Vector3f along = new Vector3f(fist).sub(elbow).normalize();
+        parts.put(right ? Part.RIGHT_ARM : Part.LEFT_ARM, new Placed(shoulder, aim(new Vector3f(elbow).sub(shoulder), front)));
+        parts.put(right ? Part.RIGHT_FOREARM : Part.LEFT_FOREARM, new Placed(elbow, aim(along, front)));
+        // The fist is closed around the wood; an empty one has its thumb where it is up or in front.
+        Quaternionf free = aim(square(new Vector3f(0.05f * side, -1, -1), along), along);
+        Quaternionf held = aim(staff().transform(new Vector3f(0, -1, 0)), along);
+        parts.put(right ? Part.RIGHT_FIST : Part.LEFT_FIST, new Placed(fist, free.slerp(held, hold)));
+    }
+
+    /** Knees of a bird: what bends to the back is the heel. */
+    private void leg(Map<Part, Placed> parts, Vector3f hip, boolean right) {
+        int side = right ? -1 : 1;
+        double[] foot = feet[right ? 0 : 1];
+        double x = side * 3.6 + foot[0] * (1 - kneel);
+        double z = right ? mix(-0.8, 2, kneel) : mix(1.2, 7.5, kneel);
+        double up = foot[2];
+        z += foot[1] * (1 - kneel);
+        if (walkMuch > 0.02) {
+            double phase = right ? walkPhase : (walkPhase + 0.5) % 1;
+            z = mix(z, NpcPose.forward(phase, walkSpeed) * Build.MERCHANT.legs() * NpcPose.SCALE / Build.MERCHANT.scale, walkMuch);
+            up = Math.max(up, 5 * walkMuch * NpcPose.lifted(phase, walkSpeed));
+        }
+        Vector3f joint = new Quaternionf().rotationY(radians(at(Axis.YAW) * 0.5)).transform(new Vector3f(side * 2.5f, 0, 0)).add(hip);
+        Vector3f ankle = new Vector3f((float) x, ANKLE + (float) up, (float) z);
+        Vector3f back = new Vector3f(side * 0.16f, 0, -1).normalize();
+        Vector3f heel = bend(joint, ankle, THIGH, SHANK, back);
+        Vector3f front = new Vector3f(0, 0, 1);
+        parts.put(right ? Part.RIGHT_LEG : Part.LEFT_LEG, new Placed(joint, aim(new Vector3f(heel).sub(joint), front)));
+        parts.put(right ? Part.RIGHT_SHIN : Part.LEFT_SHIN, new Placed(heel, aim(new Vector3f(ankle).sub(heel), new Vector3f(0, 0.4f, 1))));
+        parts.put(right ? Part.RIGHT_FOOT : Part.LEFT_FOOT, new Placed(ankle,
+                new Quaternionf().rotationY(radians(side * 12)).rotateX(radians(9 * up))));
+    }
+
+    /** Where a joint is between two ends. The far end comes nearer when it is out of reach. @param to the way it is bent */
+    private static Vector3f bend(Vector3f from, Vector3f end, float upper, float lower, Vector3f to) {
+        Vector3f way = new Vector3f(end).sub(from);
+        float far = Math.clamp(way.length(), Math.abs(upper - lower) + 0.2f, upper + lower - 0.02f);
+        way.normalize();
+        end.set(from).add(new Vector3f(way).mul(far));
+        float along = (upper * upper - lower * lower + far * far) / (2 * far);
+        float out = (float) Math.sqrt(Math.max(0, upper * upper - along * along));
+        return new Vector3f(from).add(new Vector3f(way).mul(along)).add(square(to, way).mul(out));
+    }
+
+    /** The part of a direction that is square to another one. */
+    private static Vector3f square(Vector3f to, Vector3f way) {
+        return new Vector3f(to).sub(new Vector3f(way).mul(to.dot(way))).normalize();
+    }
+
+    /** Lets something that hangs down point there, with its front as near to {@code front} as possible. */
+    private static Quaternionf aim(Vector3f down, Vector3f front) {
+        Vector3f y = new Vector3f(down).normalize().negate();
+        Vector3f z = square(front, y);
+        return new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(y).cross(z), y, z));
+    }
+
+    private static Quaternionf turn(double x, double y, double z) {
+        return new Quaternionf().rotationZYX(radians(z), radians(y), radians(x));
+    }
+
+    private static float radians(double degrees) {
+        return (float) Math.toRadians(degrees);
+    }
+
+    /** A vial that hangs on something that moves. */
+    private static final class Pendulum {
+
+        private Vector3f last;
+        private final Vector3f before = new Vector3f();
+        private double x;
+        private double z;
+        private double fastX;
+        private double fastZ;
+
+        void swing(Vector3f hook, long time) {
+            Vector3f moved = last == null ? new Vector3f() : new Vector3f(hook).sub(last);
+            Vector3f pushed = new Vector3f(moved).sub(before);
+            before.set(moved);
+            last = hook;
+            fastX += -0.06 * x - 0.05 * fastX - 0.09 * Math.clamp(pushed.x, -2, 2) + 0.0016 * Math.sin(time * 0.05);
+            fastZ += -0.06 * z - 0.05 * fastZ - 0.09 * Math.clamp(pushed.z, -2, 2) + 0.0016 * Math.sin(time * 0.037);
+            x = Math.clamp(x + fastX, -0.8, 0.8);
+            z = Math.clamp(z + fastZ, -0.8, 0.8);
+        }
+
+        Quaternionf turn() {
+            return new Quaternionf().rotationZ((float) x).rotateX((float) -z);
+        }
+    }
+}

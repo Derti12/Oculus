@@ -1792,6 +1792,16 @@ npc:
     paper:     { key: "minecraft:item.book.page_turn",        volume: 0.9,  pitch: 0.9 }
     # Тёмный вид (торговец): то же самое, хруст корней.
     grim:      { key: "minecraft:block.roots.break",          volume: 0.9,  pitch: 0.6 }
+    # Звуки торговца, их слышат все рядом с ним. key: "" выключает звук.
+    merchant:
+      groan:   { key: "minecraft:entity.villager.ambient",    volume: 0.7,  pitch: 0.55 } # кряхтит
+      mutter:  { key: "minecraft:entity.wandering_trader.ambient", volume: 0.55, pitch: 0.6 } # бормочет в начале реплики
+      laugh:   { key: "minecraft:entity.witch.ambient",       volume: 0.6,  pitch: 0.65 }
+      breath:  { key: "minecraft:entity.horse.breathe",       volume: 0.45, pitch: 0.6 }
+      hoot:    { key: "minecraft:block.note_block.flute",     volume: 0.5,  pitch: 0.55 }
+      ruffle:  { key: "minecraft:entity.phantom.flap",        volume: 0.45, pitch: 1.3 }
+      knock:   { key: "minecraft:block.wood.place",           volume: 0.9,  pitch: 0.6 }
+      step:    { key: "minecraft:block.roots.step",           volume: 0.4,  pitch: 0.8 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы

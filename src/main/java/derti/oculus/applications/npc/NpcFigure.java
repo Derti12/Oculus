@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Location;
+import derti.oculus.config.SoundSpec;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
@@ -47,11 +48,14 @@ final class NpcFigure {
     private static final int PREVIEW = 3 * SECOND;
     private static final float TOOL = 0.62f;
     private static final float TURN = 0.2f;
+    private static final float SLOW_TURN = 0.09f;
     /** The same as {@link #GLIDE} for steps: they are quick, and body and feet must come at the same time. */
     private static final int STEP_GLIDE = 2;
     /** Blocks in a tick that are more than running. */
     private static final double JUMP = 1.5;
     private static final double STANDS = 0.004;
+    /** The merchant waits only this part of the usual time between two things he does out of boredom. */
+    private static final double RESTLESS = 0.4;
 
     private final JavaPlugin plugin;
     /** {@code null} for the body of an NPC of another plugin. */
@@ -83,7 +87,9 @@ final class NpcFigure {
     private final Map<Part, ItemDisplay> parts = new EnumMap<>(Part.class);
     private final List<Entity> entities = new ArrayList<>();
     private final Set<UUID> watchers = new HashSet<>();
-    private NpcPose pose;
+    private NpcPose pose = new NpcPose();
+    /** Instead of {@link #pose} for the one who moves in his own way. */
+    private @Nullable MerchantPose owl;
     /** What the clients have; tiny changes are not worth a packet. */
     private final Map<ItemDisplay, Sent> sent = new HashMap<>();
     private @Nullable ItemDisplay tool;
@@ -111,6 +117,8 @@ final class NpcFigure {
     private float yaw;
     private float headYaw;
     private float headPitch;
+    /** Whether they are towards somebody. */
+    private boolean sees;
     /** Players he talks to; he looks at the first one. */
     private final List<Player> partners = new ArrayList<>();
 
@@ -129,8 +137,7 @@ final class NpcFigure {
         this.plugin = plugin;
         this.host = host;
         this.models = models;
-        build = build(models);
-        pose = new NpcPose(build);
+        build(models);
         patience = settings.idleAfter() * 20;
         awake = patience;
         if (host != null) {
@@ -155,15 +162,16 @@ final class NpcFigure {
     /** Other clothes; he appears in them at once. */
     void wear(String folder, @Nullable ResolvableProfile profile) {
         models = folder;
-        build = build(folder);
-        pose = new NpcPose(build);
+        build(folder);
         face = profile;
         remove();
         jumped = true;
     }
 
-    private static Build build(String models) {
-        return models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : Build.HUMAN;
+    private void build(String models) {
+        build = models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : Build.HUMAN;
+        pose = new NpcPose();
+        owl = build == Build.MERCHANT ? new MerchantPose(ThreadLocalRandom.current().nextLong()) : null;
     }
 
     Build build() {
@@ -504,12 +512,13 @@ final class NpcFigure {
         } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle()) {
             patience--;
             if (patience <= 0) {
-                Gesture[] bored = build == Build.MERCHANT
-                        ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.LOOK_AROUND, Gesture.VIAL, Gesture.TILT, Gesture.WRAP, Gesture.KNOCK, Gesture.HANDS}
+                Gesture[] bored = owl != null
+                        ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.SWIVEL, Gesture.SWIVEL, Gesture.RUFFLE, Gesture.BOB, Gesture.GROAN, Gesture.GROAN,
+                                Gesture.VIAL, Gesture.TILT, Gesture.WRAP, Gesture.KNOCK, Gesture.HANDS, Gesture.STRETCH}
                         : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
                 ThreadLocalRandom random = ThreadLocalRandom.current();
                 perform(bored[random.nextInt(bored.length)]);
-                patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4));
+                patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4) * (owl != null ? RESTLESS : 1));
             }
         }
         Player seen = partner;
@@ -518,8 +527,35 @@ final class NpcFigure {
         }
         boolean kneels = build == Build.MERCHANT && partner != null && !walks();
         kneeling += ((kneels ? 1 : 0) - kneeling) * 0.14;
+        sees = seen != null;
         look(seen, partner != null && host == null);
         draw(GLIDE);
+        if (owl != null) {
+            owl.heard().forEach(cue -> sound(settings, cue));
+        }
+    }
+
+    /** At the beginning of what he says. */
+    void mutter(NpcSettings settings) {
+        if (owl != null) {
+            sound(settings, MerchantPose.Cue.MUTTER);
+        }
+    }
+
+    /** For everybody who sees him; never twice at the same pitch. */
+    private void sound(NpcSettings settings, MerchantPose.Cue cue) {
+        SoundSpec sound = settings.merchant().get(cue.name().toLowerCase(java.util.Locale.ROOT));
+        if (sound == null || !present()) {
+            return;
+        }
+        Location mouth = parts.get(Part.BODY).getLocation().add(0, cue == MerchantPose.Cue.STEP || cue == MerchantPose.Cue.KNOCK ? 0 : build.talking, 0);
+        float pitch = sound.pitch() * (float) ThreadLocalRandom.current().nextDouble(0.92, 1.08);
+        for (UUID id : watchers) {
+            Player player = plugin.getServer().getPlayer(id);
+            if (player != null) {
+                sound.play(player, mouth, pitch);
+            }
+        }
     }
 
     private boolean night(NpcSettings settings) {
@@ -571,6 +607,12 @@ final class NpcFigure {
             if (talking) {
                 wantedBody = way.getYaw();
             }
+            if (owl != null) { // nobody is behind an owl
+                headYaw = Location.normalizeYaw(way.getYaw() - yaw);
+                headPitch = Math.clamp(way.getPitch(), -30f, 45f);
+                yaw = Location.normalizeYaw(yaw + Location.normalizeYaw(wantedBody - yaw) * SLOW_TURN);
+                return;
+            }
             float side = Location.normalizeYaw(way.getYaw() - (talking ? wantedBody : yaw));
             if (Math.abs(side) <= 100) { // he does not feel who is behind him
                 float most = walks() ? 45 : 65;
@@ -599,9 +641,17 @@ final class NpcFigure {
     }
 
     private void draw(int ticks) {
+        if (owl != null) {
+            owl.walk(stride, walking, pace());
+            owl.tick(gesture, age, sees, headYaw, headPitch, walks() ? 0 : kneeling);
+            Map<Part, NpcPose.Placed> places = owl.place(yaw);
+            parts.forEach((part, display) -> put(display, places.get(part), build.scale(part), ticks));
+            turnPlain();
+            return;
+        }
         pose.approach(NpcPose.of(gesture, age, time, headYaw, headPitch));
         boolean free = gesture == Gesture.STAND || gesture == Gesture.NOD;
-        NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : kneeling > 0.002 ? pose.kneeling(kneeling, free) : pose;
+        NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : pose;
         int glide = walks() && ticks > 0 ? STEP_GLIDE : ticks;
         parts.forEach((part, display) -> put(display, now.place(part, yaw), build.scale(part), glide));
         float out = (float) NpcPose.toolOut(gesture, age) * TOOL;
@@ -614,6 +664,10 @@ final class NpcFigure {
         } else if (tool != null && !tool.getItemStack().isEmpty()) {
             tool.setItemStack(null);
         }
+        turnPlain();
+    }
+
+    private void turnPlain() {
         if (plain != null) {
             plain.setRotation(yaw + headYaw, asleep() ? 40 : headPitch);
             plain.setBodyYaw(yaw);

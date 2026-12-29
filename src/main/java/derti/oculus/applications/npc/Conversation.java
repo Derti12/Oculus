@@ -375,6 +375,9 @@ final class Conversation {
         Gesture gesture = now.acting().gesture();
         if (lineAge == 0) {
             figure.perform(player, gesture);
+            if (!now.text().isEmpty()) {
+                figure.mutter(settings);
+            }
             if (now.first() != null) {
                 now.first().run();
             }

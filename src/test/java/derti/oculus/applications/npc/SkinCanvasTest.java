@@ -97,52 +97,89 @@ class SkinCanvasTest {
         assertTrue(java.util.Arrays.stream(paint.colors()).filter(color -> color == 8 * 64 + 9).count() == 2, "a hole has the color under it");
     }
 
-    @Test
-    void merchantKneelsOnTheGround() {
-        NpcPose pose = new NpcPose(Build.MERCHANT);
-        for (Gesture gesture : Gesture.values()) {
-            for (int i = 0; i < 40; i++) {
-                pose.approach(NpcPose.of(gesture, 20, 20, 0, 0));
-            }
-            NpcPose kneels = pose.kneeling(1, false);
-            float pixel = Build.MERCHANT.scale / 16;
-            Vector3f sole = kneels.place(Part.LEFT_SHIN, 0).turn().transform(new Vector3f(0, -10 * pixel, 0)).add(kneels.place(Part.LEFT_SHIN, 0).at());
-            assertEquals(0, sole.y, 0.02, gesture + ": the foot in front of him");
-            assertEquals(1.1 * pixel, kneels.place(Part.RIGHT_SHIN, 0).at().y, 0.02, gesture + ": the knee");
-            assertTrue(kneels.place(Part.HEAD, 0).at().y < pose.place(Part.HEAD, 0).at().y - 0.3, gesture + ": lower than he stands");
-            assertTrue(kneels.place(Part.HEAD, 0).at().z > 0.1, gesture + ": bent to the player");
+    private static final float PIXEL = Build.MERCHANT.scale / 16;
+
+    /** A place on one of his parts, in pixels. */
+    private static Vector3f on(java.util.Map<Part, NpcPose.Placed> parts, Part part, float x, float y, float z) {
+        NpcPose.Placed placed = parts.get(part);
+        return placed.turn().transform(new Vector3f(x, y, z)).add(new Vector3f(placed.at()).div(PIXEL));
+    }
+
+    private static MerchantPose merchant(double kneels, int ticks) {
+        MerchantPose pose = new MerchantPose(5);
+        for (int i = 0; i < ticks; i++) {
+            pose.tick(Gesture.STAND, i, true, 0, 0, kneels);
         }
+        return pose;
     }
 
     /** 12.6 pixels are the tips of his horns above the neck, see tools/Merchant.java. */
     @Test
     void merchantIsFourBlocksHigh() {
-        float pixel = Build.MERCHANT.scale / 16;
-        NpcPose stands = NpcPose.of(Gesture.STAND, 0, 0, 0, 0);
-        NpcPose pose = new NpcPose(Build.MERCHANT);
-        for (int i = 0; i < 60; i++) {
-            pose.approach(stands);
-        }
-        assertEquals(4, pose.place(Part.HEAD, 0).at().y + 12.6 * pixel, 0.03);
-        assertTrue(pose.kneeling(1, true).place(Part.HEAD, 0).at().y > 1.9, "still above the player");
+        assertEquals(4, on(merchant(0, 60).place(0), Part.HEAD, 0, 12.6f, 0).y * PIXEL, 0.12);
+        double eyes = on(merchant(0, 60).place(0), Part.HEAD, 0, 3.4f, 0).y * PIXEL;
+        assertEquals(Build.MERCHANT.eyes, eyes, 0.12);
+        double low = on(merchant(1, 60).place(0), Part.HEAD, 0, 3.4f, 0).y * PIXEL;
+        assertEquals(Build.MERCHANT.talking, low, 0.12);
+        assertTrue(low > 1.9, "still above the player");
     }
 
-    /** His arms are longer, but no joint may come apart. */
+    /** Whatever he does: joints stay together, claws on the ground, the right fist on the wood, and nothing jumps. */
     @Test
-    void merchantsHandsStayOnHisArms() {
+    void merchantHoldsHisCrookAndStandsOnTheGround() {
         for (Gesture gesture : Gesture.values()) {
-            NpcPose pose = new NpcPose(Build.MERCHANT);
-            for (int age = 0; age < 120; age++) {
-                pose.approach(NpcPose.of(gesture, age, age, 0, 0));
-                for (boolean right : new boolean[] {true, false}) {
-                    NpcPose.Placed upper = pose.place(right ? Part.RIGHT_ARM : Part.LEFT_ARM, 0);
-                    NpcPose.Placed fore = pose.place(right ? Part.RIGHT_FOREARM : Part.LEFT_FOREARM, 0);
-                    assertTrue(fore.at().isFinite() && fore.turn().isFinite(), gesture + " " + age);
-                    Vector3f elbow = upper.turn().transform(new Vector3f(0, -9 * Build.MERCHANT.scale / 16, 0)).add(upper.at());
-                    assertEquals(0, elbow.distance(fore.at()), 0.001, gesture + " " + age);
+            for (int kneels = 0; kneels < 2; kneels++) {
+                MerchantPose pose = merchant(kneels, 60);
+                java.util.Map<Part, NpcPose.Placed> before = pose.place(0);
+                for (int age = 0; age < 130; age++) {
+                    boolean over = gesture.ticks > 0 && age >= gesture.ticks;
+                    pose.tick(over ? Gesture.STAND : gesture, over ? age - gesture.ticks : age, true, 20, 10, kneels);
+                    java.util.Map<Part, NpcPose.Placed> now = pose.place(0);
+                    String when = gesture + " " + kneels + " " + age;
+                    assertEquals(Part.values().length, now.size());
+                    for (Part part : Part.values()) {
+                        assertTrue(now.get(part).at().isFinite() && now.get(part).turn().isFinite(), when + " " + part);
+                        assertTrue(now.get(part).at().distance(before.get(part).at()) < (gesture == Gesture.KNOCK ? 0.7 : 0.45), when + " jumps: " + part + now.get(part).at().distance(before.get(part).at()));
+                        assertTrue(now.get(part).at().y > -0.02, when + " under the ground: " + part);
+                    }
+                    before = now;
+                    for (boolean right : new boolean[] {true, false}) {
+                        String side = right ? "RIGHT_" : "LEFT_";
+                        assertEquals(0, on(now, Part.valueOf(side + "ARM"), 0, -9, 0).distance(on(now, Part.valueOf(side + "FOREARM"), 0, 0, 0)), 0.01, when);
+                        assertEquals(0, on(now, Part.valueOf(side + "FOREARM"), 0, -10, 0).distance(on(now, Part.valueOf(side + "FIST"), 0, 0, 0)), 0.01, when);
+                        assertEquals(0, on(now, Part.valueOf(side + "LEG"), 0, -12, 0).distance(on(now, Part.valueOf(side + "SHIN"), 0, 0, 0)), 0.01, when);
+                        assertEquals(0, on(now, Part.valueOf(side + "SHIN"), 0, -11, 0).distance(on(now, Part.valueOf(side + "FOOT"), 0, 0, 0)), 0.01, when);
+                        assertTrue(on(now, Part.valueOf(side + "FOOT"), 0, 0, 0).y < 5.2, when + " flies");
+                    }
+                    Vector3f fist = on(now, Part.RIGHT_FIST, 0, 0, 0);
+                    Vector3f foot = on(now, Part.CROOK, 0, 0, 0);
+                    Vector3f up = now.get(Part.CROOK).turn().transform(new Vector3f(0, 1, 0));
+                    Vector3f away = fist.sub(foot);
+                    assertTrue(away.sub(up.mul(away.dot(up))).length() < 0.6, when + " the crook has left his hand");
                 }
             }
         }
+    }
+
+    /** Left alone he is never still for long, and can be heard. */
+    @Test
+    void merchantIsAlive() {
+        MerchantPose pose = new MerchantPose(3);
+        java.util.Set<MerchantPose.Cue> heard = java.util.EnumSet.noneOf(MerchantPose.Cue.class);
+        float most = 0;
+        for (int second = 0; second < 60; second++) {
+            NpcPose.Placed head = pose.place(0).get(Part.HEAD);
+            for (int i = 0; i < 20; i++) {
+                pose.tick(Gesture.STAND, 0, false, 0, 0, 0);
+            }
+            assertTrue(pose.place(0).get(Part.HEAD).at().distance(head.at()) > 0.0005, "stands like a doll");
+            most = Math.max(most, new org.joml.Quaternionf(head.turn()).difference(pose.place(0).get(Part.HEAD).turn()).angle());
+            heard.addAll(pose.heard());
+        }
+        assertTrue(most > 1, "looks around");
+        assertTrue(heard.containsAll(List.of(MerchantPose.Cue.STEP, MerchantPose.Cue.BREATH, MerchantPose.Cue.RUFFLE)), heard.toString());
+        assertEquals(java.util.Arrays.stream(MerchantPose.Cue.values()).map(cue -> cue.name().toLowerCase()).collect(java.util.stream.Collectors.toSet()),
+                java.util.Set.copyOf(derti.oculus.config.NpcSettings.MERCHANT));
     }
 
     @Test

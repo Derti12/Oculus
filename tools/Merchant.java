@@ -7,8 +7,9 @@ import java.util.Random;
 
 /**
  * The merchant who is no human, four blocks high and thin: a bone mask with horns and burning eyes under a hood, a cloak of rags, a bag of a
- * medic and a crook with two vials. His limbs are the same as those of everybody else, so he can do whatever they do;
- * besides them his cloak and the vials hang on joints of their own (NpcPose.Build.MERCHANT).
+ * medic and a crook with two vials.
+ * Half of him is an owl: a beak, feathers, wings instead of a cloak and the legs of a bird. His joints are those of
+ * MerchantPose, which moves him.
  *
  * <p>Everything is in pixels from the joint of its part: x to his right, y up, z behind him.
  */
@@ -19,7 +20,8 @@ final class Merchant {
         DARK(0x2B2325), CLOTH(0x372C2D), LIGHT(0x483B3A), LEATHER(0x40302B),
         BONE(0xAEA28B), BANDAGE(0x9D917D), HOOF(0xDAD6D1), WOOD(0x46332C),
         CANVAS(0xAFA797), STRAP(0x94402F), METAL(0x66646B), AMBER(0xA56B1F),
-        EYE(0xFFC22E), BLUE(0x33414F), GLASS(0x9FD0E4), PAD(0x352A2A);
+        EYE(0xFFC22E), FEATHER(0x4B3D37), GLASS(0x9FD0E4), PAD(0x352A2A),
+        PLUME(0x6B5A4E), SCALE(0x857150), CLAW(0x26211F);
 
         private final int rgb;
 
@@ -29,8 +31,10 @@ final class Merchant {
     }
 
     private static final double CLOAK = 1.5;
+    private static final double CROOK = 2;
     private static final int TILE = 32;
-    private static final int SIZE = 128;
+    private static final int SIZE = 256;
+    private static final int COLUMNS = SIZE / 32;
 
     /** A box; turned about a point when {@code turn} is there: origin x, y, z and degrees about x, y, z. */
     private static final class Box {
@@ -81,10 +85,15 @@ final class Merchant {
             String name = side > 0 ? "right" : "left";
             arm(side).save(name + "_arm");
             forearm(side).save(name + "_forearm");
-            leg().save(name + "_leg");
+            fist(side).save(name + "_fist");
+            wing(side).save(name + "_wing");
+            leg(side).save(name + "_leg");
             shin().save(name + "_shin");
+            foot(side).save(name + "_foot");
         }
+        lids().save("lids");
         cloak().save("cloak");
+        crook().save("crook");
         vial(1).save("vial_tip");
         vial(2).save("vial_ring");
     }
@@ -93,32 +102,47 @@ final class Merchant {
 
     private static Merchant head() {
         Merchant m = new Merchant(1);
-        m.box(Stuff.DARK, -2.7, -0.8, -2.6, 2.7, 6.4, 2.8);
-        // hood, drawn out to a point behind
-        m.box(Stuff.CLOTH, -3.6, 6, -3.4, 3.6, 7.3, 3.8);
-        m.box(Stuff.DARK, -2.8, 7.1, -2.2, 2.8, 8, 3.6);
-        m.box(Stuff.CLOTH, 2.7, -0.2, -3.2, 3.7, 6.4, 3.6);
-        m.box(Stuff.CLOTH, -3.7, -0.2, -3.2, -2.7, 6.4, 3.6);
+        m.box(Stuff.DARK, -2.7, -1.5, -2.6, 2.7, 6.4, 2.8);
+        m.box(Stuff.FEATHER, -2.1, -4.5, -1.8, 2.1, -0.6, 2.2); // neck
+        // hood
+        m.box(Stuff.CLOTH, -3.6, 5, -3.7, 3.6, 7.5, 3.8);
+        m.box(Stuff.DARK, -2.8, 7.3, -2.2, 2.8, 8.2, 3.6);
+        m.box(Stuff.CLOTH, 2.8, -0.2, -2.9, 3.8, 6.4, 3.6);
+        m.box(Stuff.CLOTH, -3.8, -0.2, -2.9, -2.8, 6.4, 3.6);
         m.box(Stuff.CLOTH, -3.7, -1.6, 2.8, 3.7, 6.8, 4.2);
-        m.box(Stuff.DARK, -2.2, 4.6, 3.4, 2.2, 7.7, 6).turn(0, 7, 4, -24, 0, 0);
-        m.box(Stuff.LIGHT, -3, 0.4, 3.8, 3, 4.4, 4.7).turn(0, 4, 4, -8, 0, 0);
-        m.box(Stuff.DARK, -3.2, -2.4, -2.3, 3.2, 0.2, 3.2);
-        // mask with a long beak
-        m.box(Stuff.BONE, -0.75, 0.8, -4.3, 0.75, 5.2, -2.7);
-        m.bar(Stuff.BONE, 1.1, 0, 2.7, -3.9, 0, -0.9, -5.6);
-        m.bar(Stuff.HOOF, 0.7, 0, -0.7, -5.5, 0, -2.1, -5.6);
+        m.box(Stuff.DARK, -2.2, 4.4, 3.4, 2.2, 7.7, 5.6).turn(0, 7, 4, -30, 0, 0);
+        m.box(Stuff.FEATHER, -3, 0.2, 3.9, 3, 4.6, 4.8).turn(0, 4.6, 4, -10, 0, 0);
+        // a beak with a hook, and feathers round the face
+        m.bar(Stuff.BONE, 1.5, 0, 3.4, -3.3, 0, 1.6, -5.1);
+        m.bar(Stuff.BONE, 1.1, 0, 1.9, -5, 0, 0.3, -5.3);
+        m.bar(Stuff.CLAW, 0.7, 0, 0.5, -5.2, 0, -0.7, -4.7);
+        m.box(Stuff.PLUME, -1, -1.6, -3.5, 1, 1.4, -2.5).turn(0, 1.4, -3, 10, 0, 0);
         for (int s : new int[] {1, -1}) {
-            m.bar(Stuff.BONE, 1.1, s * 0.4, 4.9, -3.7, s * 3.4, 6.2, -3.4);
-            m.bar(Stuff.BONE, 1.05, s * 0.6, 1.2, -3.7, s * 4, 2.4, -3.1);
-            m.bar(Stuff.BONE, 0.9, s * 4, 2.4, -3.1, s * 4.2, 3.2, -0.6);
-            m.box(Stuff.EYE, s > 0 ? 0.95 : -2.75, 2.7, -3.35, s > 0 ? 2.75 : -0.95, 4.2, -2.6).glow(15).front(s > 0 ? 0 : 3, 0, 2, 2);
-            m.box(Stuff.DARK, s > 0 ? 0.8 : -3, 4.1, -3.6, s > 0 ? 3 : -0.8, 4.8, -2.6).turn(s * 2, 4.5, -3, 0, 0, s * 16);
-            // the small horns and the great ones
-            m.bar(Stuff.BONE, 1.05, s * 3.1, 6, -3.3, s * 5, 6.7, -3);
-            m.bar(Stuff.BONE, 0.85, s * 4.9, 6.5, -3, s * 5.7, 8, -2.8);
-            m.bar(Stuff.BONE, 1.25, s * 1.6, 5.6, -3.6, s * 3.4, 8.4, -3);
+            m.box(Stuff.EYE, s > 0 ? 0.65 : -3.05, 2.2, -3.3, s > 0 ? 3.05 : -0.65, 4.6, -2.5).glow(15).front(0, 0, 4, 4);
+            for (int i = 0; i < 5; i++) { // from the brow round to the chin
+                double angle = Math.toRadians(35 - i * 32);
+                double x = s * (1.9 + 2.1 * Math.cos(angle));
+                double y = 3 + 2.6 * Math.sin(angle);
+                m.box(Stuff.PLUME, x - 0.75, y - 0.2, -3.2 + i * 0.06, x + 0.75, y + 1.9, -2.6 + i * 0.06)
+                        .turn(x, y, -3, 0, 0, -s * (90 - Math.toDegrees(angle)));
+            }
+            // the mask: brows that frown, the small horns and the great ones
+            m.bar(Stuff.BONE, 1.1, s * 0.2, 4.2, -4, s * 3.6, 5.9, -3.7);
+            m.bar(Stuff.BONE, 0.85, s * 0.5, 2.2, -3.9, s * 3.9, 1.4, -3.1);
+            m.bar(Stuff.BONE, 1.05, s * 3.3, 5.7, -3.6, s * 5.1, 6.6, -3);
+            m.bar(Stuff.BONE, 0.85, s * 4.9, 6.4, -3, s * 5.7, 8, -2.8);
+            m.bar(Stuff.BONE, 1.25, s * 1.6, 5.8, -3.8, s * 3.4, 8.4, -3);
             m.bar(Stuff.BONE, 1.1, s * 3.3, 8.1, -3.1, s * 4.5, 11, -2.2);
             m.bar(Stuff.HOOF, 0.8, s * 4.4, 10.7, -2.3, s * 4.9, 12.6, -1.4);
+        }
+        return m;
+    }
+
+    /** Over the eyes when they are closed; otherwise they wait in the hood, see NpcPose. */
+    private static Merchant lids() {
+        Merchant m = new Merchant(3);
+        for (int s : new int[] {1, -1}) {
+            m.box(Stuff.FEATHER, s > 0 ? 0.6 : -3.1, 2.1, -3.45, s > 0 ? 3.1 : -0.6, 4.7, -2.6);
         }
         return m;
     }
@@ -127,17 +151,27 @@ final class Merchant {
         Merchant m = new Merchant(2);
         m.box(Stuff.DARK, -3.1, -2, -1.9, 3.1, 17, 1.9);
         m.box(Stuff.CLOTH, -4.8, 15.2, -2.6, 4.8, 17.7, 2.8);
-        m.box(Stuff.LIGHT, -2.4, 16.6, -2.9, 2.4, 18.6, 2.6);
         m.box(Stuff.CLOTH, -1.8, 13.8, -2.5, 1.8, 16, -1.8);
+        for (int i = 0; i < 12; i++) { // a ruff of feathers
+            double angle = Math.PI * 2 * (i + 0.5) / 12;
+            double x = 3.3 * Math.sin(angle);
+            double z = -2.7 * Math.cos(angle);
+            m.box(i % 2 == 0 ? Stuff.PLUME : Stuff.FEATHER, x - 1, 15.4 - i % 2 * 0.7, z - 0.35, x + 1, 19.2, z + 0.35)
+                    .turn(x, 19.2, z, 26 * Math.cos(angle), 0, 26 * Math.sin(angle));
+        }
         // the robe opens at the front
         for (int s : new int[] {1, -1}) {
             m.box(Stuff.CLOTH, s > 0 ? 0.4 : -3.8, -5.4, -2.6, s > 0 ? 3.8 : -0.4, 8, -1.4).turn(s * 2, 8, -2, -1.5, 0, s * 2);
             m.box(Stuff.DARK, s > 0 ? 2.7 : -3.9, -7, -1.8, s > 0 ? 3.9 : -2.7, 9, 1.8).turn(s * 3.4, 9, 0, 0, 0, s * 3);
             m.box(Stuff.LIGHT, s > 0 ? 1.4 : -3, -8.2, -2.9, s > 0 ? 3 : -1.4, 3, -1.9).turn(s * 2.2, 3, -2.2, -2, 0, s * 3);
-            m.bar(Stuff.STRAP, 0.95, s * 2.5, 12.6, -3.7, s * 2.7, 17.6, -2.7);
+            m.bar(Stuff.STRAP, 0.95, s * 2.5, 12.6, -3.7, s * 2.7, 17.6, -2.9);
             m.box(Stuff.STRAP, s > 0 ? 2.2 : -3.2, 17.3, -2.9, s > 0 ? 3.2 : -2.2, 18, 1);
         }
         m.box(Stuff.LEATHER, -3.4, 5.2, -2.7, 3.4, 6.6, 2.2);
+        // the tail
+        for (int i = -1; i <= 1; i++) {
+            m.box(i == 0 ? Stuff.PLUME : Stuff.FEATHER, i * 1.9 - 1.1, -9.5 + Math.abs(i), 1.4, i * 1.9 + 1.1, 3, 2.1).turn(i * 1.9, 3, 1.8, -20, 0, i * 9);
+        }
         // the bag
         m.box(Stuff.CANVAS, -3.1, 8, -5.1, 3.1, 13.4, -2.5).front(0, 0, 7, 6);
         m.box(Stuff.CANVAS, -3.3, 12.5, -5.3, 3.3, 13.7, -2.4);
@@ -146,79 +180,148 @@ final class Merchant {
 
     private static Merchant arm(int s) {
         Merchant m = new Merchant(10 + s);
-        m.box(Stuff.DARK, -1.4, -9.8, -1.5, 1.4, 1.6, 1.5);
-        m.box(Stuff.CLOTH, -2, -3.4, -2.2, 2, 2, 2.2);
+        m.box(Stuff.DARK, -1.4, -9.6, -1.5, 1.4, 1.6, 1.5);
+        m.box(Stuff.CLOTH, -2, -5, -2.1, 2, 2, 2.1);
         m.box(Stuff.PAD, s > 0 ? -1.4 : -2.4, -1.4, -2.9, s > 0 ? 2.4 : 1.4, 2.5, -2).front(0, 0, 4, 4).turn(0, 1, -2.4, 0, 0, s * 9);
-        // rags on the outer side
-        m.rag(Stuff.CLOTH, s * 1.9, 1.6, -1.4, 1, 11.6, 1.6, s * 5);
-        m.rag(Stuff.LIGHT, s * 2.1, 1.8, 0, 1, 13.2, 1.7, s * 6);
-        m.rag(Stuff.CLOTH, s * 1.9, 1.6, 1.6, 1, 12, 1.6, s * 5);
+        // short feathers on the outer side
+        for (int i = 0; i < 3; i++) {
+            m.rag(i == 1 ? Stuff.PLUME : Stuff.FEATHER, s * 2, 1.9 - i % 2 * 1.2, -1.4 + i * 1.4, 0.8, 7.4 + i % 2, 1.6, s * 9);
+        }
         // phials in the loops of the sleeve
-        m.box(Stuff.GLASS, -0.9, -6.4, -2.3, -0.1, -4.4, -1.4).glow(4);
-        m.box(Stuff.GLASS, 0.4, -6.4, -2.3, 1.2, -4.4, -1.4).glow(4);
+        m.box(Stuff.GLASS, -0.9, -6.4, -2.4, -0.1, -4.4, -1.4).glow(4);
+        m.box(Stuff.GLASS, 0.4, -6.4, -2.4, 1.2, -4.4, -1.4).glow(4);
         return m;
     }
 
+    /** Down to the fist, which is 10 below. */
     private static Merchant forearm(int s) {
         Merchant m = new Merchant(20 + s);
-        m.box(Stuff.DARK, -1.35, -5.6, -1.4, 1.35, 1.2, 1.4);
-        m.box(Stuff.BANDAGE, -1.1, -9.2, -1.1, 1.1, -4.6, 1.1);
-        // a narrow palm and long fingers
-        m.box(Stuff.BONE, -1.3, -11.4, -1.4, 1.3, -8.8, 1.4);
-        for (int i = 0; i < 3; i++) {
-            double z = (i - 1) * 0.95;
-            m.box(Stuff.BONE, -s * 0.5 - 0.35, -13.6, z - 0.35, -s * 0.5 + 0.35, -11, z + 0.35).turn(-s * 0.5, -11.2, z, (1 - i) * 5, 0, -s * 8);
-            m.box(Stuff.HOOF, -s * 0.8 - 0.25, -15.2 + Math.abs(i - 1) * 0.7, z * 1.2 - 0.25, -s * 0.8 + 0.25, -13.2, z * 1.2 + 0.25)
-                    .turn(-s * 0.8, -13.3, z, (1 - i) * 6, 0, -s * 14);
-        }
-        m.box(Stuff.BONE, -s * 0.6 - 0.35, -12, -2.1, -s * 0.6 + 0.35, -9.6, -1.4).turn(-s * 0.6, -9.8, -1.6, 14, 0, 0);
-        m.rag(Stuff.CLOTH, s * 1.6, 0.8, -1.2, 0.9, 9, 1.5, s * 7);
-        m.rag(Stuff.LIGHT, s * 1.7, 0.8, 0.2, 0.9, 11, 1.6, s * 9);
-        m.rag(Stuff.CLOTH, s * 1.5, 0.8, 1.5, 0.9, 9.6, 1.5, s * 7);
-        if (s > 0) { // the crook, repeated in NpcPose
-            m.bar(Stuff.WOOD, 1.2, -1.2, -11.2, 4.4, 5.4, -7.4, -12.4);
-            m.bar(Stuff.WOOD, 1.15, 5.2, -7.2, -12.1, 7.4, -10.8, -15.2);
-            m.bar(Stuff.WOOD, 0.9, 5, -7.5, -11.8, 5.6, -5, -12.6);
-            m.box(Stuff.METAL, 2.4, -9.7, -9, 4.2, -7.5, -7.2).turn(3.3, -8.6, -8.1, 0, -21, 0);
-            m.box(Stuff.METAL, -0.9, -11.6, -1.7, 1.1, -9.8, 2.4).turn(0, -10.6, 0, -12, -21, 0);
+        m.box(Stuff.DARK, -1.5, -4.6, -1.5, 1.5, 1.3, 1.5);
+        m.box(Stuff.CLOTH, -1.8, -5.6, -1.8, 1.8, -2.6, 1.8);
+        m.box(Stuff.BANDAGE, -1.05, -8.8, -1.05, 1.05, -5, 1.05);
+        for (int i = 0; i < 3; i++) { // they hang from behind the arm
+            m.box(i == 1 ? Stuff.PLUME : Stuff.FEATHER, i * 1.1 - 1.9, -7.4 + i % 2 * 1.2, 1.3, i * 1.1 - 0.3, 0.8, 1.9).turn(0, 0.8, 1.6, -10, 0, (i - 1) * 4);
         }
         return m;
     }
 
-    private static Merchant leg() {
+    /** Closed round a stick that goes up through its middle; the arm comes from behind. */
+    private static Merchant fist(int s) {
+        Merchant m = new Merchant(25 + s);
+        m.box(Stuff.BANDAGE, -1.45, -1.55, 0.3, 1.45, 1.55, 2.1);
+        m.box(Stuff.BONE, s > 0 ? 0.6 : -1.7, -1.75, -1.1, s > 0 ? 1.7 : -0.6, 1.75, 1.3); // the back of the hand
+        for (int i = 0; i < 4; i++) { // fingers, one above the other
+            double y = -1.8 + i * 0.92;
+            double out = i == 0 || i == 3 ? 0 : 0.18;
+            m.box(Stuff.BONE, -1.55, y, -1.75 - out, 1.75, y + 0.82, -0.65);
+            m.box(Stuff.BONE, s > 0 ? -1.75 : 0.75, y, -1.6 - out, s > 0 ? -0.75 : 1.75, y + 0.82, 0.35);
+            m.box(Stuff.CLAW, s > 0 ? -1.6 : 1, y + 0.2, 0.3, s > 0 ? -1 : 1.6, y + 0.62, 0.8);
+        }
+        m.box(Stuff.BONE, s > 0 ? -1.3 : -0.9, 1.6, -1.5, s > 0 ? 0.9 : 1.3, 2.4, 0.5).turn(0, 2, 0, 0, s * 24, 0); // thumb
+        return m;
+    }
+
+    /** From the hip back to the heel: trousers of feathers. */
+    private static Merchant leg(int s) {
         Merchant m = new Merchant(30);
-        m.box(Stuff.BLUE, -1.7, -6, -1.8, 1.7, 0.4, 1.8);
-        m.box(Stuff.BANDAGE, -1.15, -10.8, -1.15, 1.15, -5.2, 1.15);
+        m.box(Stuff.DARK, -1.6, -8.5, -1.6, 1.6, 1, 1.6);
+        m.box(Stuff.FEATHER, -2.3, -5.4, -2.4, 2.3, 0.8, 2.4);
+        m.box(Stuff.FEATHER, -1.8, -8.8, -1.9, 1.8, -4.6, 1.9);
+        m.box(Stuff.SCALE, -0.95, -12.4, -0.95, 0.95, -8, 0.95);
+        for (int i = -1; i <= 1; i++) {
+            m.box(Stuff.PLUME, i * 1.3 - 0.75, -9.8 + Math.abs(i) * 1.1, -2.6, i * 1.3 + 0.75, -2.4, -2).turn(i * 1.3, -2.4, -2.3, 3, 0, 0);
+            m.box(Stuff.PLUME, i * 1.3 - 0.75, -11 + Math.abs(i) * 1.3, 1.9, i * 1.3 + 0.75, -3, 2.5).turn(i * 1.3, -3, 2.2, -5, 0, 0);
+            m.rag(i == 0 ? Stuff.PLUME : Stuff.FEATHER, s * 2.3, -1.6, i * 1.4, 0.6, 7.4 - Math.abs(i), 1.5, s * 3);
+        }
         return m;
     }
 
+    /** From the heel down to the claws. */
     private static Merchant shin() {
         Merchant m = new Merchant(31);
-        m.box(Stuff.BANDAGE, -1.1, -4.6, -1.1, 1.1, 0.9, 1.1);
-        m.box(Stuff.HOOF, -0.95, -10, -1, 0.95, -4.2, 1);
-        m.box(Stuff.HOOF, -1.25, -10, -1.9, 1.25, -8.4, 1.2);
+        m.box(Stuff.SCALE, -1.15, -1, -1.1, 1.15, 1.1, 1.2);
+        m.box(Stuff.SCALE, -0.8, -11, -0.8, 0.8, -0.6, 0.8);
+        m.box(Stuff.BANDAGE, -1, -7.4, -1, 1, -4, 1);
+        m.box(Stuff.SCALE, -1, -11.4, -1, 1, -9.8, 1);
         return m;
     }
 
-    /** Hangs from the shoulders; two layers of rags and a strap over them. Longer than a model may be, so it is drawn smaller. */
+    /** The joint is 1.3 above the ground. Three toes to the front and one to the back, each with a claw. */
+    private static Merchant foot(int s) {
+        Merchant m = new Merchant(34);
+        m.box(Stuff.SCALE, -1.1, -1.1, -1.2, 1.1, 0.7, 1.1);
+        double[] turns = {-34, 0, 34};
+        for (int i = 0; i < 4; i++) {
+            double angle = Math.toRadians(i < 3 ? turns[i] : 180 - s * 14);
+            double long1 = i == 3 ? 1.9 : i == 1 ? 3.1 : 2.6;
+            double long2 = i == 3 ? 3.2 : i == 1 ? 5.9 : 5;
+            double x = Math.sin(angle);
+            double z = -Math.cos(angle);
+            m.bar(Stuff.SCALE, 1.15, x * 0.5, -0.4, z * 0.5, x * long1, 0, z * long1);
+            m.bar(Stuff.SCALE, 0.95, x * (long1 - 0.2), 0, z * (long1 - 0.2), x * long2, -0.8, z * long2);
+            m.bar(Stuff.CLAW, 0.6, x * (long2 - 0.3), -0.6, z * (long2 - 0.3), x * (long2 + 1.1), -0.45, z * (long2 + 1.1));
+            m.bar(Stuff.CLAW, 0.42, x * (long2 + 0.9), -0.4, z * (long2 + 0.9), x * (long2 + 1.8), -1.1, z * (long2 + 1.8));
+        }
+        return m;
+    }
+
+    /** Hangs from the shoulders between the wings. Longer than a model may be, so it is drawn smaller. */
     private static Merchant cloak() {
         Merchant m = new Merchant(40);
         m.shrink = CLOAK;
-        double[] lengths = {24, 28.4, 31.6, 29.2, 32.6, 27.8, 25};
-        for (int i = -3; i <= 3; i++) {
-            m.hang(i % 2 == 0 ? Stuff.DARK : Stuff.CLOTH, i * 1.6, 0.8, 0.4, 1.95, lengths[i + 3], -2.6, i * 1.7);
+        double[] lengths = {25.4, 28.6, 26.8, 29.4, 25};
+        for (int i = -2; i <= 2; i++) {
+            m.hang(i % 2 == 0 ? Stuff.DARK : Stuff.CLOTH, i * 1.7, 0.8, 0.4, 1.95, lengths[i + 2], -2.6, i * 1.7);
         }
-        double[] upper = {18.4, 22.6, 17.6, 20.8, 19.2, 23};
-        for (int i = 0; i < 6; i++) {
-            m.hang(i % 2 == 0 ? Stuff.LIGHT : Stuff.CLOTH, (i - 2.5) * 1.8, 1, 1.4, 1.85, upper[i], -3, (i - 2.5) * 1.6);
+        double[] upper = {17.4, 21, 16.6, 19.4};
+        for (int i = 0; i < 4; i++) {
+            m.hang(i % 2 == 0 ? Stuff.FEATHER : Stuff.CLOTH, (i - 1.5) * 1.9, 1, 1.4, 1.85, upper[i], -3, (i - 1.5) * 1.6);
         }
-        for (int s : new int[] {1, -1}) { // round the sides
-            m.box(Stuff.CLOTH, s * 5.3 - 0.5, -25.4 - s, -1.7, s * 5.3 + 0.5, 0.6, 0.8).turn(s * 5.3, 0.6, 0, -2.6, 0, s * 5);
-            m.box(Stuff.DARK, s * 5 - 0.5, -21.6 + s, -3.6, s * 5 + 0.5, 0.6, -1.5).turn(s * 5, 0.6, -2, -2, 0, s * 4);
+        m.box(Stuff.CLOTH, -4.6, -0.8, -0.4, 4.6, 1.6, 2.2);
+        m.bar(Stuff.LEATHER, 1.4, -4.2, 1.2, 2.2, 4.6, -12.4, 3.2);
+        return m;
+    }
+
+    /** A fan of feathers in three layers, from the shoulder down over the arm. */
+    private static Merchant wing(int s) {
+        Merchant m = new Merchant(45 + s);
+        m.shrink = CLOAK;
+        double[] lengths = {20, 23.4, 26, 27.6, 26.6};
+        for (int i = 0; i < 5; i++) { // the first one is in front
+            m.feather(i % 2 == 0 ? Stuff.DARK : Stuff.CLOTH, s * (2 - i * 0.55), 0.6, -1.2 + i * 1.25, 2.1, lengths[i], s * (8 - i * 1.6), 9 - i * 6.5);
         }
-        m.box(Stuff.CLOTH, -5, -0.8, -0.4, 5, 1.6, 2.2);
-        m.bar(Stuff.LEATHER, 1.4, -4.2, 1.2, 2.2, 5.2, -13.4, 3.2);
-        m.box(Stuff.LIGHT, 1.4, -2.6, 1.8, 4.4, 0.6, 3).turn(3, 0, 2.4, 0, 0, -6);
+        double[] middle = {13.6, 15.6, 17, 16.2};
+        for (int i = 0; i < 4; i++) {
+            m.feather(i % 2 == 0 ? Stuff.FEATHER : Stuff.LIGHT, s * (2.6 - i * 0.5), 0.9, -0.8 + i * 1.3, 2, middle[i], s * (9.5 - i * 1.4), 8 - i * 6);
+        }
+        double[] upper = {7, 8.4, 7.6};
+        for (int i = 0; i < 3; i++) {
+            m.feather(Stuff.PLUME, s * (3 - i * 0.4), 1.2, -0.2 + i * 1.3, 1.9, upper[i], s * (12 - i), 6 - i * 6);
+        }
+        m.box(Stuff.CLOTH, s > 0 ? -1.4 : -3.2, -0.6, -1.9, s > 0 ? 3.2 : 1.4, 1.7, 3.6);
+        return m;
+    }
+
+    /** From the ground (0) up; both fists hold it. The hooks for the vials are repeated in MerchantPose. */
+    private static Merchant crook() {
+        Merchant m = new Merchant(60);
+        m.shrink = CROOK;
+        double[][] knots = {{0, 0.6, 0}, {0.3, 9, -0.2}, {-0.2, 17, 0.2}, {0, 24, 0}, {0, 31, 0}, {0.2, 37, 0.3}, {0, 41.6, -0.6}};
+        for (int i = 0; i + 1 < knots.length; i++) {
+            m.bar(Stuff.WOOD, 1.5 - i * 0.03, knots[i][0], knots[i][1] - 0.3, knots[i][2], knots[i + 1][0], knots[i + 1][1] + 0.3, knots[i + 1][2]);
+        }
+        m.box(Stuff.METAL, -0.7, 0, -0.7, 0.7, 2.2, 0.7);
+        m.bar(Stuff.WOOD, 1.6, 0, 41, -0.2, 0, 44, -6);
+        m.bar(Stuff.WOOD, 1.45, 0, 40.4, -11.3, 0, 44.3, -5.4);
+        m.bar(Stuff.WOOD, 1, 0, 43.6, -5.2, 0, 46.6, -6.6);
+        m.bar(Stuff.WOOD, 0.9, 0.2, 34.5, 0.2, 2.2, 37, 1.2);
+        m.box(Stuff.METAL, -1.05, 39.2, -1.4, 1.05, 41, 0.7);
+        m.box(Stuff.METAL, -0.95, 42.3, -6.1, 0.95, 44.6, -4.4).turn(0, 43.4, -5.2, 28, 0, 0);
+        for (int i = 0; i < 3; i++) { // rags and a feather below the clamp
+            m.box(i == 1 ? Stuff.STRAP : Stuff.BANDAGE, -0.95, 32 + i * 1.2, -0.95, 0.95, 33 + i * 1.2, 0.95);
+        }
+        m.box(Stuff.PLUME, 0.7, 26.4, -0.6, 1.1, 32.2, 0.8).turn(0.9, 32.2, 0, 0, 0, 9);
+        m.box(Stuff.FEATHER, -1.1, 27.6, -0.4, -0.7, 32.2, 0.9).turn(-0.9, 32.2, 0, 0, 0, -8);
         return m;
     }
 
@@ -226,7 +329,7 @@ final class Merchant {
         Merchant m = new Merchant(50 + seed);
         m.box(Stuff.METAL, -0.25, -6.4, -0.25, 0.25, 0.2, 0.25);
         m.box(Stuff.METAL, -0.5, -7, -0.5, 0.5, -6.2, 0.5);
-        m.box(Stuff.AMBER, -0.65, -9.8, -0.65, 0.65, -6.9, 0.65).glow(6);
+        m.box(Stuff.AMBER, -0.65, -9.8, -0.65, 0.65, -6.9, 0.65).glow(9);
         return m;
     }
 
@@ -255,6 +358,12 @@ final class Merchant {
         box(stuff, x - thick / 2, top - length, z - wide / 2, x + thick / 2, top, z + wide / 2).turn(x, top, z, 0, 0, out);
     }
 
+    /** A long feather with a narrow end. @param out degrees to the side @param back degrees its end is in front */
+    private void feather(Stuff stuff, double x, double top, double z, double wide, double length, double out, double back) {
+        box(stuff, x - 0.35, top - length * 0.82, z - wide / 2, x + 0.35, top, z + wide / 2).turn(x, top, z, -back, 0, out);
+        box(stuff, x - 0.3, top - length, z - wide * 0.28, x + 0.3, top - length * 0.8, z + wide * 0.28).turn(x, top, z, -back, 0, out);
+    }
+
     /** A strip of the cloak. @param back degrees its lower end is behind (negative) */
     private void hang(Stuff stuff, double x, double top, double z, double wide, double length, double back, double out) {
         box(stuff, x - wide / 2, top - length, z - 0.6, x + wide / 2, top, z + 0.6).turn(x, top, z, back, 0, out);
@@ -268,8 +377,8 @@ final class Merchant {
             Random random = new Random(stuff.ordinal() * 71L + 5);
             double[] columns = random.doubles(TILE).toArray();
             double[] patches = random.doubles(TILE * TILE).toArray();
-            int left = stuff.ordinal() % 4 * TILE;
-            int top = stuff.ordinal() / 4 * TILE;
+            int left = stuff.ordinal() % COLUMNS * TILE;
+            int top = stuff.ordinal() / COLUMNS * TILE;
             for (int y = 0; y < TILE; y++) {
                 for (int x = 0; x < TILE; x++) {
                     double noise = random.nextDouble() - 0.5;
@@ -277,6 +386,9 @@ final class Merchant {
                     double tone = switch (stuff) {
                         case DARK, CLOTH, LIGHT, LEATHER, PAD -> 0.16 * noise + 0.2 * (columns[x] - 0.5) + 0.16 * patch;
                         case BANDAGE -> (y % 4 < 2 ? 0 : -0.42) + 0.12 * noise;
+                        case FEATHER -> (y + (x / 3 % 2) * 2) % 5 == 0 ? -0.3 : 0.12 * noise + 0.12 * patch;
+                        case PLUME -> (y + x / 3 % 2) % 4 == 0 ? -0.42 : 0.14 * noise + 0.1 * patch;
+                        case SCALE -> (y % 2 == 0 ? 0.06 : -0.22) + 0.12 * noise;
                         case EYE, GLASS -> 0;
                         default -> 0.14 * noise + 0.14 * patch;
                     };
@@ -292,11 +404,18 @@ final class Merchant {
                 put(image, Stuff.CANVAS, x, y, cross[y].charAt(x) == 'x' ? x + y < 6 ? 0xA32C2C : 0x872121 : tone(Stuff.CANVAS.rgb, edge ? -0.16 : 0.06));
             }
         }
-        for (int x = 0; x < 2; x++) { // the brighter dot of an eye is at the nose
-            put(image, Stuff.EYE, x, 0, x == 1 ? 0xFFF3B8 : 0xFFC22E);
-            put(image, Stuff.EYE, x, 1, x == 1 ? 0xFFD75A : 0xD98A14);
-            put(image, Stuff.EYE, 4 - x, 0, x == 1 ? 0xFFF3B8 : 0xFFC22E);
-            put(image, Stuff.EYE, 4 - x, 1, x == 1 ? 0xFFD75A : 0xD98A14);
+        String[] eye = {"abba", "bPPc", "bPPc", "dccd"}; // round, with a wide pupil
+        for (int y = 0; y < 4; y++) {
+            for (int x = 0; x < 4; x++) {
+                int color = switch (eye[y].charAt(x)) {
+                    case 'P' -> x + y == 2 ? 0x4A2A10 : 0x120B08;
+                    case 'a' -> 0xD98A14;
+                    case 'b' -> 0xFFD75A;
+                    case 'c' -> 0xFFC22E;
+                    default -> 0xB8680C;
+                };
+                put(image, Stuff.EYE, x, y, color);
+            }
         }
         for (int y = 0; y < 4; y++) { // the frame of a shoulder pad
             for (int x = 0; x < 4; x++) {
@@ -307,7 +426,7 @@ final class Merchant {
     }
 
     private static void put(BufferedImage image, Stuff stuff, int x, int y, int rgb) {
-        image.setRGB(stuff.ordinal() % 4 * TILE + x, stuff.ordinal() / 4 * TILE + y, 0xFF000000 | rgb);
+        image.setRGB(stuff.ordinal() % COLUMNS * TILE + x, stuff.ordinal() / COLUMNS * TILE + y, 0xFF000000 | rgb);
     }
 
     private static int tone(int rgb, double by) {
@@ -356,8 +475,8 @@ final class Merchant {
     }
 
     private static String uv(Stuff stuff, double u, double v, double w, double h) {
-        double left = stuff.ordinal() % 4 * TILE + u;
-        double top = stuff.ordinal() / 4 * TILE + v;
+        double left = stuff.ordinal() % COLUMNS * TILE + u;
+        double top = stuff.ordinal() / COLUMNS * TILE + v;
         double k = 16.0 / SIZE;
         return String.format(Locale.ROOT, "{ \"uv\": [%s, %s, %s, %s], \"texture\": \"#m\" }", left * k, top * k, (left + w) * k, (top + h) * k);
     }

@@ -9,8 +9,8 @@ import javax.imageio.ImageIO;
  * The mechanic who gives implants: his body as ten models cut from an ordinary player skin
  * ({@code tools/npc/mechanic.png}, slim arms), the same with broad arms and with the skin of Alex for
  * NPCs of other plugins, and the {@code oculus:talk} font of the conversation:
- * black bars and letters that lie on the lower one. Joints are repeated in NpcPose.java, sizes of the
- * font in TalkText.java.
+ * the panel with the words, the plate on the left and letters for every line on them. Joints are repeated in
+ * NpcPose.java, sizes of the font in TalkText.java.
  */
 final class Npc {
 
@@ -20,10 +20,21 @@ final class Npc {
     private static final String[] PARTS = {"head", "body", "right_arm", "left_arm", "right_forearm", "left_forearm",
             "right_leg", "left_leg", "right_shin", "left_shin"};
 
-    /** Width of the picture of a bar; on the screen it is six (upper) and five (lower) times bigger. */
-    private static final int BAR = 240;
-    /** Pixels between the usual place of the text above the hotbar and the lower bar. */
-    private static final int LETTERS_LOWER = 54;
+    /** Where things of the {@code oculus:talk} font are, in pixels of the interface; repeated in TalkText.java. The
+     * panel is text above the hotbar, which usually begins 72 above the lower edge; the plate is the title of a
+     * boss bar, which begins 3 below the upper one. */
+    private static final int PANEL_TOP = 14;
+    private static final int[] PANEL_LETTERS = {5, 21, 32};
+    private static final int PLATE_TOP = 31;
+    private static final int PLATE_TITLE = 5;
+    private static final int PLATE_TEXT = 21;
+    private static final int PLATE_ROWS = 8;
+    /** 9x9. Order = Catalog.SIGNS: a message, a task, done, attention. */
+    private static final String[] SIGNS = {
+            "-/..xxxxx../.x.....x./x..xxx..x/x..xxx..x/x..xxx..x/.x.....x./..xxxxx../-",
+            "....x..../...xxx.../..xx.xx../.xxx.xxx./xxxx.xxxx/.xxxxxxx./..xx.xx../...xxx.../....x....",
+            "-/-/.......xx/......xx./.....xx../xx..xx.../xxxx..../.xx....../-",
+            "....x..../...xxx.../...x.x.../..xx.xx../..xx.xx../.xxx.xxx./.xxxxxxx./.xxx.xxx./xxxxxxxxx"};
 
     private Npc() {
     }
@@ -148,27 +159,74 @@ final class Npc {
     // ── conversation ─────────────────────────────────────────────
 
     private static void font() throws IOException {
-        StringBuilder font = new StringBuilder("{\n  \"providers\": [\n    { \"type\": \"space\", \"advances\": { \" \": 4");
-        Hud.shifts(font);
-        // F100: from the middle to the left end of the upper bar, F101: back; F102, F103: the lower bar.
-        int upper = BAR * 6;
-        int lower = BAR * 5;
-        font.append(", \"").append(Hud.code(0xF100)).append("\": ").append(-upper)
-                .append(", \"").append(Hud.code(0xF101)).append("\": ").append(-upper - 1)
-                .append(", \"").append(Hud.code(0xF102)).append("\": ").append(-lower)
-                .append(", \"").append(Hud.code(0xF103)).append("\": ").append(-lower - 1).append(" } }");
-        BufferedImage black = Hud.empty(BAR, 10);
-        for (int y = 0; y < 10; y++) {
-            for (int x = 0; x < BAR; x++) {
-                black.setRGB(x, y, 0xFF000000);
+        StringBuilder font = begin();
+        for (int step = 0; step < 3; step++) { // two halves: a glyph has at most 256 pixels
+            BufferedImage panel = Holo.talk(step);
+            int half = Holo.TALK_WIDTH / 2;
+            for (int side = 0; side < 2; side++) {
+                glyph(font, "panel_" + step + (side == 0 ? "_left" : "_right"), panel.getSubimage(side * half, 0, half, Holo.TALK_HEIGHT),
+                        PANEL_TOP, 0xE000 + step * 2 + side);
             }
         }
-        // Drawn as the title of a boss bar (3 pixels from the top) and as the text above the hotbar
-        // (72 from the bottom). Both bars are bigger than what is seen of them.
-        Hud.glyph(font, "talk_top", black, 60, 48, Hud.range(0xE000, 1));
-        Hud.glyph(font, "talk_bottom", black.getSubimage(0, 0, BAR, 8), 40, -37, Hud.range(0xE001, 1));
+        BufferedImage next = Hud.empty(7, 4);
+        Hud.mask(next, 0, "xxxxxxx/.xxxxx./..xxx../...x...", 7);
+        glyph(font, "next", next, PANEL_TOP + 38, 0xE006);
 
-        // The game's own letters, lower. Rows that are not needed stay empty: only their number matters.
+        BufferedImage plate = Holo.plate(PLATE_ROWS);
+        BufferedImage row = plate.getSubimage(0, Holo.PLATE_HEAD, Holo.PLATE_WIDTH, Holo.PLATE_ROW);
+        BufferedImage foot = plate.getSubimage(0, plate.getHeight() - Holo.PLATE_FOOT, Holo.PLATE_WIDTH, Holo.PLATE_FOOT);
+        glyph(font, "plate_head", plate.getSubimage(0, 0, Holo.PLATE_WIDTH, Holo.PLATE_HEAD), PLATE_TOP, 0xE010);
+        for (int i = 0; i <= PLATE_ROWS; i++) {
+            int top = PLATE_TOP + Holo.PLATE_HEAD + i * Holo.PLATE_ROW;
+            if (i < PLATE_ROWS) {
+                glyph(font, "plate_row", row, top, 0xE011 + i);
+            }
+            glyph(font, "plate_foot", foot, top, 0xE020 + i);
+        }
+        for (int bit = 0; bit < 7; bit++) { // the line that shows how long the plate stays
+            BufferedImage line = Hud.empty(1 << bit, 2);
+            for (int x = 0; x < 1 << bit; x++) {
+                line.setRGB(x, 0, -1);
+                line.setRGB(x, 1, -1);
+            }
+            glyph(font, "line_" + bit, line, PLATE_TOP + 16, 0xE030 + bit);
+        }
+        for (int i = 0; i < SIGNS.length; i++) {
+            BufferedImage sign = Hud.empty(9, 9);
+            Hud.mask(sign, 0, SIGNS[i], 9);
+            glyph(font, "sign_" + i, sign, PLATE_TOP + 4, 0xE040 + i);
+        }
+        PackGenerator.write("assets/oculus/font/talk.json", font.append("\n  ]\n}\n").toString());
+
+        for (int i = 0; i < PANEL_LETTERS.length; i++) {
+            letters("panel_" + i, PANEL_TOP + PANEL_LETTERS[i]);
+        }
+        letters("title", PLATE_TOP + PLATE_TITLE);
+        for (int i = 0; i < PLATE_ROWS; i++) {
+            letters("plate_" + i, PLATE_TOP + PLATE_TEXT + i * Holo.PLATE_ROW);
+        }
+    }
+
+    private static StringBuilder begin() {
+        StringBuilder font = new StringBuilder("{\n  \"providers\": [\n    { \"type\": \"space\", \"advances\": { \" \": 4");
+        Hud.shifts(font);
+        return font.append(" } }");
+    }
+
+    /** @param lower how far the upper edge is below the one of usual text */
+    private static void glyph(StringBuilder font, String name, BufferedImage part, int lower, int code) throws IOException {
+        BufferedImage image = Hud.empty(part.getWidth(), part.getHeight());
+        image.setRGB(0, 0, part.getWidth(), part.getHeight(), part.getRGB(0, 0, part.getWidth(), part.getHeight(), null, 0, part.getWidth()), 0, part.getWidth());
+        Hud.keepWidth(image, image.getWidth() - 1);
+        PackGenerator.image("assets/oculus/textures/talk/" + name + ".png", image);
+        font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:talk/").append(name).append(".png\", \"height\": ").append(image.getHeight())
+                .append(", \"ascent\": ").append(7 - lower).append(", \"chars\": [\"").append(Hud.code(code)).append("\"] }");
+    }
+
+    /** A font with the game's own letters, lower than usual. */
+    private static void letters(String name, int lower) throws IOException {
+        StringBuilder font = begin();
+        // Rows that are not needed stay empty: only their number matters.
         String[] latin = rows(16, 16);
         for (int row = 2; row < 8; row++) {
             StringBuilder chars = new StringBuilder();
@@ -179,7 +237,7 @@ final class Npc {
             latin[row] = chars.toString();
         }
         put(latin, 10, 14, "«»");
-        letters(font, "ascii", 8, 7, latin);
+        letters(font, "ascii", 8, 7 - lower, latin);
         String[] cyrillic = rows(67, 16);
         put(cyrillic, 4, 6, "АБВГДЕЖЗИК");
         put(cyrillic, 5, 0, "ЛМНОПРСТУФХЦЧШЩЪ");
@@ -188,14 +246,14 @@ final class Npc {
         put(cyrillic, 8, 0, "ьэюя");
         put(cyrillic, 8, 10, "–—");
         put(cyrillic, 9, 1, "…");
-        letters(font, "nonlatin_european", 8, 7, cyrillic);
+        letters(font, "nonlatin_european", 8, 7 - lower, cyrillic);
         String[] accented = rows(75, 16);
         put(accented, 12, 14, "Ё");
         put(accented, 13, 4, "Йй");
         put(accented, 13, 7, "ё");
         put(accented, 16, 15, "№");
-        letters(font, "accented", 12, 10, accented);
-        PackGenerator.write("assets/oculus/font/talk.json", font.append("\n  ]\n}\n").toString());
+        letters(font, "accented", 12, 10 - lower, accented);
+        PackGenerator.write("assets/oculus/font/talk/" + name + ".json", font.append("\n  ]\n}\n").toString());
     }
 
     private static String[] rows(int count, int columns) {
@@ -210,7 +268,7 @@ final class Npc {
 
     private static void letters(StringBuilder font, String file, int height, int ascent, String[] rows) {
         font.append(",\n    { \"type\": \"bitmap\", \"file\": \"minecraft:font/").append(file).append(".png\", \"height\": ")
-                .append(height).append(", \"ascent\": ").append(ascent - LETTERS_LOWER).append(", \"chars\": [");
+                .append(height).append(", \"ascent\": ").append(ascent).append(", \"chars\": [");
         for (int i = 0; i < rows.length; i++) {
             font.append(i == 0 ? "\"" : ", \"");
             for (char c : rows[i].toCharArray()) {

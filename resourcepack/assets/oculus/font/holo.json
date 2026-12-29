@@ -24,6 +24,16 @@
     { "type": "bitmap", "file": "oculus:holo/button_inventory.png", "height": 16, "ascent": 6, "chars": ["\uE01A"] },
     { "type": "bitmap", "file": "oculus:holo/button_inventory_hot.png", "height": 16, "ascent": 6, "chars": ["\uE01B"] },
     { "type": "bitmap", "file": "oculus:holo/slot_held.png", "height": 22, "ascent": 9, "chars": ["\uE01C"] },
+    { "type": "bitmap", "file": "oculus:holo/option_0.png", "height": 14, "ascent": 5, "chars": ["\uE020"] },
+    { "type": "bitmap", "file": "oculus:holo/option_0_hot.png", "height": 14, "ascent": 5, "chars": ["\uE028"] },
+    { "type": "bitmap", "file": "oculus:holo/option_1.png", "height": 14, "ascent": 5, "chars": ["\uE021"] },
+    { "type": "bitmap", "file": "oculus:holo/option_1_hot.png", "height": 14, "ascent": 5, "chars": ["\uE029"] },
+    { "type": "bitmap", "file": "oculus:holo/option_2.png", "height": 14, "ascent": 5, "chars": ["\uE022"] },
+    { "type": "bitmap", "file": "oculus:holo/option_2_hot.png", "height": 14, "ascent": 5, "chars": ["\uE02A"] },
+    { "type": "bitmap", "file": "oculus:holo/option_3.png", "height": 14, "ascent": 5, "chars": ["\uE023"] },
+    { "type": "bitmap", "file": "oculus:holo/option_3_hot.png", "height": 14, "ascent": 5, "chars": ["\uE02B"] },
+    { "type": "bitmap", "file": "oculus:holo/option_4.png", "height": 14, "ascent": 5, "chars": ["\uE024"] },
+    { "type": "bitmap", "file": "oculus:holo/option_4_hot.png", "height": 14, "ascent": 5, "chars": ["\uE02C"] },
     { "type": "bitmap", "file": "oculus:holo/letters.png", "height": 7, "ascent": 7, "chars": ["\u0410\u0411\u0412\u0413\u0414\u0415\u0401\u0416\u0417\u0418\u0419\u041A\u041B\u041C\u041D\u041E\u041F\u0420\u0421\u0422\u0423\u0424\u0425\u0426\u0427\u0428\u0429\u042A\u042B\u042C\u042D\u042E\u042F"] }
   ]
 }

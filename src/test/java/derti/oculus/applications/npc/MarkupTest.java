@@ -35,14 +35,14 @@ class MarkupTest {
         Markup words = Markup.parse(" [nod] ");
         assertEquals("", words.text());
         assertEquals(List.of(new Markup.Cue(0, Gesture.NOD, 0, 0)), words.cues());
-        assertEquals(1, words.split(NpcSettings.pieces("")).size());
+        assertEquals(1, words.split(NpcSettings.pieces("", 2)).size());
     }
 
     @Test
     void piecesKeepTheirTags() {
         String half = "слово ".repeat(14);
         Markup words = Markup.parse(half + "[laugh]смешно " + half + "конец[pause]");
-        List<Markup> pieces = words.split(NpcSettings.pieces(words.text()));
+        List<Markup> pieces = words.split(NpcSettings.pieces(words.text(), 1));
         assertTrue(pieces.size() > 1);
         assertEquals(words.text(), String.join(" ", pieces.stream().map(Markup::text).toList()));
         assertEquals(2, pieces.stream().mapToInt(piece -> piece.cues().size()).sum());

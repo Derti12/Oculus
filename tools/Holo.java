@@ -3,8 +3,8 @@ import java.io.IOException;
 
 /**
  * The {@code oculus:holo} font: see-through panels that hang in the world. A player's dossier with a
- * frame for every firmware and small plates around it, the notice about an implant and the contract
- * board. Everything is in shades of grey, the color of the text makes it match the theme. Sizes and
+ * frame for every firmware and small plates around it, the notice about an implant, the contract
+ * board and the answers in a conversation, whose other panels are in the {@code oculus:talk} font. Everything is in shades of grey, the color of the text makes it match the theme. Sizes and
  * code points are repeated in HoloPanel.java.
  */
 final class Holo {
@@ -38,6 +38,17 @@ final class Holo {
     static final int SLOT_STEP = 20;
     static final int[] SLOT_ROWS = {32, 56, 76, 96, 120};
     static final int CURSOR_Y = 145;
+    /** Widths of the plates with answers in a conversation; the narrowest one that has room is taken. */
+    static final int[] OPTIONS = {90, 120, 150, 180, 215};
+    static final int OPTION_HEIGHT = 14;
+    /** What a player reads in a conversation. */
+    static final int TALK_WIDTH = 384;
+    static final int TALK_HEIGHT = 50;
+    /** The plate on the left is put together from a head, rows and a foot. */
+    static final int PLATE_WIDTH = 130;
+    static final int PLATE_HEAD = 20;
+    static final int PLATE_ROW = 10;
+    static final int PLATE_FOOT = 8;
     private static final int CUT = 7;
 
     /** Faint pictures in the slots that have a purpose: armor, second hand, crafting, cursor. */
@@ -92,6 +103,10 @@ final class Holo {
         centered(font, "button_inventory", button(false, "ИНВЕНТАРЬ"), 0xE01A);
         centered(font, "button_inventory_hot", button(true, "ИНВЕНТАРЬ"), 0xE01B);
         centered(font, "slot_held", heldSlot(), 0xE01C);
+        for (int i = 0; i < OPTIONS.length; i++) {
+            centered(font, "option_" + i, option(OPTIONS[i], false), 0xE020 + i);
+            centered(font, "option_" + i + "_hot", option(OPTIONS[i], true), 0xE028 + i);
+        }
         BufferedImage letters = Hud.empty(Bank.CAPTION.length() * 5, 7);
         for (int i = 0; i < Bank.CAPTION.length(); i++) {
             Hud.mask(letters, i * 5, Hud.LETTERS.get(Bank.CAPTION.charAt(i)), 5);
@@ -304,11 +319,15 @@ final class Holo {
         text("OCULUS", 31, 6, 255, 240);
         box(69, 5, 69, 13, 150, 180);
         text(title, 74, 6, 205, 230);
-        for (int i = 0; i < 9; i++) { // signal
+        signal();
+        box(4, 16, width - 5, 16, 220, 215);
+    }
+
+    private void signal() {
+        for (int i = 0; i < 9; i++) {
             int height = new int[] {2, 3, 5, 4, 7, 6, 8, 5, 7}[i];
             box(width - 50 + i * 4, 13 - height, width - 49 + i * 4, 13, i < 7 ? 235 : 110, i < 7 ? 225 : 170);
         }
-        box(4, 16, width - 5, 16, 220, 215);
     }
 
     /** The eye of Oculus. */
@@ -526,6 +545,88 @@ final class Holo {
             h.square(i, i, 22 - 2 * i, 11);
         }
         return h.image;
+    }
+
+    // ── conversation ─────────────────────────────────────────────
+
+    /** An answer: its number stands in the cell on the left. @param hot it is the chosen one */
+    private static BufferedImage option(int width, boolean hot) {
+        Holo h = new Holo(width, OPTION_HEIGHT, 0);
+        h.glass(4, 0, false);
+        if (hot) {
+            for (int y = 1; y < OPTION_HEIGHT - 1; y++) {
+                for (int x = 1; x < width - 1; x++) {
+                    if (h.inset(x, y, 4) > 1) {
+                        h.dot(x, y, x < 15 ? 255 : 215, 240);
+                    }
+                }
+            }
+        }
+        h.box(15, 3, 15, OPTION_HEIGHT - 4, hot ? 90 : 130, 200);
+        return h.image;
+    }
+
+    /**
+     * The panel with the words. It lies on the bar of experience, so it is thicker than other glass.
+     *
+     * @param step 0 a line, 1 half open, 2 open
+     */
+    static BufferedImage talk(int step) {
+        int height = new int[] {2, 24, TALK_HEIGHT}[step];
+        Holo h = new Holo(TALK_WIDTH, height, 0);
+        if (step == 0) {
+            h.box(TALK_WIDTH / 4, 0, TALK_WIDTH * 3 / 4, 1, 255, 230);
+        } else {
+            h.glass(CUT, step == 2 ? 15 : 0, step == 2);
+            h.corners(step == 2 ? 14 : 8);
+            h.dense();
+        }
+        if (step == 2) {
+            for (int y = 17; y < height - 1; y++) { // the bar of experience must not be seen through the words
+                for (int x = 1; x < TALK_WIDTH - 1; x++) {
+                    if (h.inset(x, y, CUT) > 1) {
+                        h.image.setRGB(x, y, 250 << 24 | h.image.getRGB(x, y) & 0xFFFFFF);
+                    }
+                }
+            }
+            h.eye(17, 9, 8, 4.4, true);
+            h.text("OCULUS", TALK_WIDTH - 90, 6, 190, 230);
+            h.signal();
+            h.box(4, 16, TALK_WIDTH - 5, 16, 220, 225);
+            for (int i = 0; i <= 88; i++) {
+                boolean longer = i % 8 == 0;
+                h.box(16 + i * 4, TALK_HEIGHT - (longer ? 6 : 5), 16 + i * 4, TALK_HEIGHT - 5, 130, longer ? 230 : 200);
+            }
+        }
+        BufferedImage whole = Hud.empty(TALK_WIDTH, TALK_HEIGHT);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < TALK_WIDTH; x++) {
+                whole.setRGB(x, y + (TALK_HEIGHT - height) / 2, h.image.getRGB(x, y));
+            }
+        }
+        return whole;
+    }
+
+    /** The plate with as much room as it may have; Npc.java cuts it into its parts. */
+    static BufferedImage plate(int rows) {
+        Holo h = new Holo(PLATE_WIDTH, PLATE_HEAD + rows * PLATE_ROW + PLATE_FOOT, 0);
+        h.glass(CUT, 15, true);
+        h.corners(PLATE_FOOT);
+        h.box(4, 16, PLATE_WIDTH - 5, 17, 95, 215);
+        h.dense();
+        return h.image;
+    }
+
+    /** Less of the world is seen through it: there is text to be read on it. */
+    private void dense() {
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int color = image.getRGB(x, y);
+                if (color >>> 24 > 0) {
+                    image.setRGB(x, y, Math.min(240, (color >>> 24) + 36) << 24 | color & 0xFFFFFF);
+                }
+            }
+        }
     }
 
     // ── contract board ───────────────────────────────────────────

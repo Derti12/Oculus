@@ -34,7 +34,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           int lettersPerSecond, boolean cameraMoves, boolean playerSpeaks, String hint,
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
-                          @Nullable SoundSpec work, @Nullable SoundSpec installed) {
+                          @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
             "upgrade-yes", "refuse", "bye");
@@ -51,9 +51,6 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
 
     /** The plate on the left. */
     public record Toast(String title, List<String> lines) {
-
-        /** Letters in a line of the plate. */
-        public static final int LINE = 23;
     }
 
     static NpcSettings parse(ConfigReader reader) {
@@ -100,26 +97,29 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 reader.sound(base + ".sounds.select"),
                 reader.sound(base + ".sounds.confirm"),
                 reader.sound(base + ".sounds.work"),
-                reader.sound(base + ".sounds.installed"));
+                reader.sound(base + ".sounds.installed"),
+                reader.sound(base + ".sounds.plate"));
     }
 
-    /** What he says at once, in pieces that fit on the bar and are about equally long: no single word is left over. */
-    public static List<String> pieces(String text) {
-        List<String> pieces = Text.wrap(text, LINE);
-        for (int width = LINE - 1; pieces.size() > 1 && width > LINE / 2; width--) {
+    /**
+     * What he says at once, in pieces that fit on the panel and are about equally long: no single word is left over.
+     *
+     * @param rows lines of a piece
+     */
+    public static List<String> pieces(String text, int rows) {
+        List<String> lines = Text.wrap(text, LINE);
+        int count = Math.ceilDiv(lines.size(), rows);
+        for (int width = LINE - 1; count > 1 && width > LINE / 2; width--) {
             List<String> narrower = Text.wrap(text, width);
-            if (narrower.size() > pieces.size()) {
+            if (Math.ceilDiv(narrower.size(), rows) > count) {
                 break;
             }
-            pieces = narrower;
+            lines = narrower;
+        }
+        List<String> pieces = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i += rows) {
+            pieces.add(String.join(" ", lines.subList(i, Math.min(lines.size(), i + rows))));
         }
         return List.copyOf(pieces);
-    }
-
-    /** Cuts lines, after the names were put in, into pieces that fit. */
-    public static List<String> wrap(List<String> lines, int width) {
-        List<String> result = new ArrayList<>();
-        lines.forEach(line -> result.addAll(Text.wrap(line, width)));
-        return List.copyOf(result);
     }
 }

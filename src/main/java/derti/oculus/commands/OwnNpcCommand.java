@@ -19,6 +19,7 @@ import derti.oculus.applications.npc.NpcCard;
 import derti.oculus.applications.npc.NpcCard.Answer;
 import derti.oculus.applications.npc.NpcCard.Line;
 import derti.oculus.applications.npc.NpcCard.Place;
+import derti.oculus.applications.npc.NpcCard.Plate;
 import derti.oculus.applications.npc.NpcCard.Route;
 import derti.oculus.applications.npc.NpcEditor;
 import derti.oculus.applications.npc.NpcManager;
@@ -204,6 +205,21 @@ public final class OwnNpcCommand {
         parent.then(Commands.literal("player").then(index("line").then(Commands.argument("said", BoolArgumentType.bool())
                 .executes(run((context, job) -> edit(context, job, reply, line -> line.withPlayer(BoolArgumentType.getBool(context, "said")),
                         BoolArgumentType.getBool(context, "said") ? "Это говорит игрок." : "Это говорит NPC."))))));
+        parent.then(Commands.literal("plate").then(index("line")
+                .then(Commands.literal("title").then(words("text").executes(run((context, job) -> plate(context, job, reply,
+                        plate -> plate.withTitle(cut(text(context), Plate.TITLE_LENGTH)))))))
+                .then(Commands.literal("text").then(words("text").executes(run((context, job) -> plate(context, job, reply,
+                        plate -> plate.withText(cut(text(context).replace("\\n", "\n"), Plate.TEXT_LENGTH)))))))
+                .then(Commands.literal("time").then(Commands.argument("seconds", IntegerArgumentType.integer(Plate.SECONDS_MIN, Plate.SECONDS_MAX))
+                        .executes(run((context, job) -> plate(context, job, reply, plate -> plate.withSeconds(number(context, "seconds")))))))
+                .then(Commands.literal("sign").then(Commands.argument("sign", StringArgumentType.word())
+                        .suggests(suggest(context -> NpcApi.signs().stream().map(NpcOption::id))).executes(run((context, job) -> {
+                            String sign = string(context, "sign");
+                            return NpcApi.signs().stream().noneMatch(option -> option.id().equals(sign)) ? "Такого значка нет."
+                                    : plate(context, job, reply, plate -> plate.withSign(sign));
+                        }))))
+                .then(Commands.literal("remove").executes(run((context, job) -> edit(context, job, reply, line -> line.withPlate(null),
+                        "Плашки у этой реплики нет."))))));
         parent.then(Commands.literal("up").then(index("line").executes(run((context, job) -> move(context, job, reply, -1)))));
         parent.then(Commands.literal("down").then(index("line").executes(run((context, job) -> move(context, job, reply, 1)))));
         parent.then(Commands.literal("remove").then(index("line").executes(run((context, job) -> {
@@ -382,7 +398,8 @@ public final class OwnNpcCommand {
             messages.send(player, "onpc-line", Placeholder.unparsed("margin", margin), Placeholder.unparsed("n", Integer.toString(i + 1)),
                     Placeholder.unparsed("text", (line.player() ? "Игрок: " : "") + line.text()),
                     Placeholder.unparsed("emotion", (line.emotion().isEmpty() ? "" : line.emotion())
-                            + (line.zoom() == NpcCard.ZOOM_USUAL ? "" : " " + line.zoom() + "%")));
+                            + (line.zoom() == NpcCard.ZOOM_USUAL ? "" : " " + line.zoom() + "%")
+                            + (line.plate() == null ? "" : " ▣ " + (line.plate().title() + " " + line.plate().text()).replace('\n', ' ').strip())));
         }
     }
 
@@ -403,6 +420,17 @@ public final class OwnNpcCommand {
         }
         npcs.update(job.npc(), card -> card.editLine(place, index, change));
         return done;
+    }
+
+    private String plate(CommandContext<CommandSourceStack> context, Job job, boolean reply, UnaryOperator<Plate> change) {
+        String[] title = {null};
+        String done = edit(context, job, reply, line -> {
+            Line changed = line.withPlate(change.apply(line.plate() == null ? Plate.EMPTY : line.plate()));
+            title[0] = changed.plate() == null ? null : changed.plate().title();
+            return changed;
+        }, "");
+        return !done.isEmpty() ? done : title[0] == null ? "Сначала напиши заголовок или текст плашки."
+                : "Плашка" + (title[0].isEmpty() ? "" : " «" + title[0] + "»") + " сохранена. Посмотреть: /onpc play.";
     }
 
     private String move(CommandContext<CommandSourceStack> context, Job job, boolean reply, int by) {
@@ -524,8 +552,11 @@ public final class OwnNpcCommand {
     }
 
     private static String text(CommandContext<CommandSourceStack> context) {
-        String text = string(context, "text").strip();
-        return text.length() <= NpcCard.TEXT_LENGTH ? text : text.substring(0, NpcCard.TEXT_LENGTH);
+        return cut(string(context, "text").strip(), NpcCard.TEXT_LENGTH);
+    }
+
+    private static String cut(String text, int length) {
+        return text.length() <= length ? text : text.substring(0, length);
     }
 
     private static int number(CommandContext<CommandSourceStack> context, String name) {

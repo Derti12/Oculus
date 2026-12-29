@@ -1753,7 +1753,8 @@ npc:
       - "Бывай! Если что, я всегда на месте."
   # Подсказка внизу, пока игрок выбирает ответ.
   hint: "Колесо — выбрать, ПКМ — ответить"
-  # Плашки слева. Простой текст, не больше пяти строк по 23 знака. Строки цены собираются сами.
+  # Плашки слева. Простой текст: заголовок до 17 букв, в тексте до 8 строк примерно по 19 знаков, длинный
+  # сам делится на строки. Строки цены собираются сами. Свои плашки для своих NPC — в /onpc.
   toast-seconds: 9
   toasts:
     installed:
@@ -1777,6 +1778,8 @@ npc:
     confirm:   { key: "minecraft:ui.button.click",            volume: 0.35, pitch: 1.2 }
     work:      { key: "minecraft:block.smithing_table.use",   volume: 0.5,  pitch: 1.5 }
     installed: { key: "minecraft:block.beacon.activate",      volume: 0.6,  pitch: 1.6 }
+    # Плашка из диалога, который написал администратор.
+    plate:     { key: "minecraft:block.amethyst_block.chime", volume: 0.8,  pitch: 1.3 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы
@@ -2293,6 +2296,7 @@ messages:
     <aqua>/onpc name · skin · zoom</aqua> <gray>– имя, скин по нику или ссылке, зум камеры 50–200</gray>
     <aqua>/onpc dialog</aqua> <gray>– прочитать диалог с номерами</gray>
     <aqua>/onpc line add</aqua> <gray>текст · </gray><aqua>line emotion</aqua> <gray>номер эмоция · </gray><aqua>line zoom · set · remove</aqua>
+    <aqua>/onpc line plate</aqua> <gray>номер </gray><aqua>title · text · sign · time · remove</aqua> <gray>– плашка слева во время реплики</gray>
     <aqua>/onpc answer add</aqua> <gray>текст · </gray><aqua>answer then</aqua> <gray>номер куда</gray>
     <aqua>/onpc reply</aqua> <gray>номер_ответа </gray><aqua>add</aqua> <gray>что скажет NPC</gray>
     <aqua>/onpc topic open</aqua> <gray>тема · </gray><aqua>/onpc emotions</aqua> <gray>– список эмоций</gray>

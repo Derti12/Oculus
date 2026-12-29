@@ -30,6 +30,11 @@ public final class NpcApi implements OculusNpcApi {
         return Catalog.GESTURE_OPTIONS;
     }
 
+    /** Pictures on a plate. */
+    public static List<NpcOption> signs() {
+        return Catalog.SIGNS;
+    }
+
     public static List<NpcOption> deeds() {
         return Catalog.ACTION_OPTIONS;
     }

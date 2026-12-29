@@ -70,6 +70,20 @@ class OwnNpcTest {
         assertEquals(NpcCard.END, card.withoutTopic("work").topic(NpcCard.START).answers().getFirst().then());
     }
 
+    /** Only a plate is something to show, an empty one is none. */
+    @Test
+    void platesBelongToLines() {
+        NpcCard.Plate plate = NpcCard.Plate.EMPTY.withTitle("ЗАДАНИЕ").withSeconds(999).withSign("task");
+        Line line = Line.of("").withPlate(plate);
+        assertEquals(NpcCard.Plate.SECONDS_MAX, line.plate().seconds());
+        assertFalse(line.empty());
+        assertEquals(plate, line.withText("a").withEmotion("nod").withZoom(80).withPlayer(true).plate());
+        assertNull(line.withPlate(plate.withTitle(" ")).plate());
+        assertTrue(Line.of(" ").empty());
+        assertEquals(1, Catalog.sign("task"));
+        assertEquals(0, Catalog.sign("nonsense"));
+    }
+
     @Test
     void topicsAreNotCalledLikeTheWaysOut() {
         assertNull(NpcCard.topicName(" end "));

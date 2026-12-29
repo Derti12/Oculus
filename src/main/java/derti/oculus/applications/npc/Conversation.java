@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
-import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Input;
 import org.bukkit.Location;
@@ -56,11 +55,13 @@ final class Conversation {
     private static final int MENU_TIMEOUT = 60 * 20;
 
     private static final int ANSWER_WIDTH = 190;
-    /** Ticks the plate of a finished work can be read before another plugin goes on. */
+    /** Ticks a plate can be read at least when nothing is said meanwhile. */
     private static final int PLATE_TICKS = 50;
+    /** Ticks between two steps of the panel while it unfolds or folds. */
+    private static final int UNFOLD = 3;
 
     /**
-     * A piece of what he says that fits on the bar.
+     * A piece of what he says that fits on the panel.
      *
      * @param first runs when he begins to say it
      * @param hold  ticks it stays longer than usual
@@ -97,7 +98,7 @@ final class Conversation {
     private final TalkCamera camera;
     private final Interaction clicks;
     private final Mannequin twin;
-    private final BossBar upperBar = BossBar.bossBar(TalkText.upper(), 0, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
+    private final TalkPlate plate;
 
     private final Deque<Line> lines = new ArrayDeque<>();
     private Runnable afterwards = () -> { };
@@ -117,7 +118,7 @@ final class Conversation {
     private boolean choosing;
     private List<String> asked = List.of();
     private IntConsumer picked = index -> { };
-    /** The question on the bar while the player chooses; empty: which keys to use. */
+    /** The question on the panel while the player chooses; empty: which keys to use. */
     private String prompt = "";
     /** When the player does not choose. */
     private Runnable silence = () -> { };
@@ -127,13 +128,15 @@ final class Conversation {
     /** What must not be called from inside of a call of that plugin. */
     private @Nullable Runnable soon;
     private int idle;
-    /** Hangs on the left while the player chooses. */
-    private @Nullable Runnable plate;
+    /** Shows what hangs on the left only while the player chooses. */
+    private @Nullable Runnable offer;
     /** The firmware he talks about. */
     private String firmware = "";
     private int choice;
     private int menuAge;
     private boolean leaving;
+    /** Ticks since then. */
+    private int leftAge;
     private boolean stepping;
     private int worked;
     private boolean twinShown;
@@ -157,6 +160,7 @@ final class Conversation {
         this.actionBar = actionBar;
         this.pack = pack;
         theme = workshop.theme(player);
+        plate = new TalkPlate(player, theme, pack);
         came = player.getLocation();
         Location back = StepBack.find(player, npcFeet);
         stood = back == null ? came : back;
@@ -177,9 +181,6 @@ final class Conversation {
         twin = twin(npcFeet);
         woken = figure.asleep();
         figure.attend(player);
-        if (pack) {
-            player.showBossBar(upperBar);
-        }
         quiet();
     }
 
@@ -282,8 +283,13 @@ final class Conversation {
         }
     }
 
-    private static List<Markup> pieces(Markup words) {
-        return words.split(NpcSettings.pieces(words.text()));
+    private List<Markup> pieces(Markup words) {
+        return words.split(pieces(words.text()));
+    }
+
+    /** The usual line above the hotbar, without the pack, is only one. */
+    private List<String> pieces(String text) {
+        return NpcSettings.pieces(text, pack ? TalkText.ROWS : 1);
     }
 
     private String fill(String text) {
@@ -323,14 +329,14 @@ final class Conversation {
 
     private void clearScreen() {
         if (screen != null) {
-            screen.remove();
+            screen.closeMenu();
             screen = null;
         }
     }
 
     private TalkScreen screen() {
         if (screen == null) {
-            screen = new TalkScreen(plugin, player, camera.place(), theme);
+            screen = new TalkScreen(plugin, player, camera.place(), theme, pack);
         }
         return screen;
     }
@@ -411,13 +417,23 @@ final class Conversation {
         if (said.text().isEmpty()) {
             quiet();
         } else {
-            actionBar.held(player, TalkText.speech(said.speaker(), theme.primary(), said.text(), spoken, pack));
+            boolean next = complete(said) && !busy(said) && doneAge / REFRESH % 2 == 0;
+            actionBar.held(player, TalkText.speech(theme, said.speaker(), said.text(), spoken, next, pack));
         }
     }
 
-    /** Only the bar. */
+    /** Only the panel. */
     private void quiet() {
-        actionBar.held(player, pack ? TalkText.lower() : Component.empty());
+        actionBar.held(player, pack ? TalkText.panel(theme, Math.min(TalkText.OPEN, age / UNFOLD)) : Component.empty());
+    }
+
+    /** The panel goes together with the camera. */
+    private void fold() {
+        int step = TalkText.OPEN - 1 - leftAge / UNFOLD;
+        if (pack && leftAge % UNFOLD == 0 && step >= -1) {
+            actionBar.held(player, step < 0 ? Component.empty() : TalkText.panel(theme, step));
+        }
+        leftAge++;
     }
 
     // ── answers ──────────────────────────────────────────────────
@@ -451,7 +467,7 @@ final class Conversation {
         asked = labels;
         picked = then;
         silence = unanswered;
-        plate = left;
+        offer = left;
         choosing = true;
         menuAge = 0;
         show(Shot.FACE, NpcCard.ZOOM_USUAL);
@@ -460,13 +476,13 @@ final class Conversation {
     private void choose() {
         if (menuAge == 0) {
             screen().openMenu(asked, Math.min(choice, asked.size() - 1));
-            if (plate != null) {
-                plate.run();
+            if (offer != null) {
+                offer.run();
             }
         }
         if (menuAge % REFRESH == 0) {
-            actionBar.held(player, prompt.isEmpty() ? TalkText.hint(settings.hint(), pack)
-                    : TalkText.speech(name, theme.primary(), prompt, prompt.length(), pack));
+            actionBar.held(player, prompt.isEmpty() ? TalkText.hint(theme, name, settings.hint(), pack)
+                    : TalkText.speech(theme, name, prompt, prompt.length(), false, pack));
         }
         if (++menuAge > MENU_TIMEOUT) {
             closeMenu();
@@ -480,10 +496,13 @@ final class Conversation {
     }
 
     private void showPlate(String id, List<String> lines, int seconds) {
-        if (camera.shot() == Shot.FACE && camera.arrived()) {
-            NpcSettings.Toast toast = settings.toasts().get(id);
-            screen().showPlate(fill(toast.title()), NpcSettings.wrap(lines, NpcSettings.Toast.LINE), seconds);
-        }
+        plate.show(fill(settings.toasts().get(id).title()), lines, id.equals("price") ? "task" : id.equals("installed") ? "info" : "done", seconds);
+    }
+
+    /** One that an admin has written. */
+    private void showPlate(NpcCard.Plate written) {
+        play(settings.plate());
+        plate.show(fill(written.title()), fill(written.text()).lines().toList(), written.sign(), written.seconds());
     }
 
     /** The plate that tells what was done. */
@@ -498,6 +517,10 @@ final class Conversation {
 
     private void closeMenu() {
         choosing = false;
+        if (offer != null) {
+            offer = null;
+            plate.hide();
+        }
         if (screen != null) {
             screen.closeMenu();
         }
@@ -636,17 +659,20 @@ final class Conversation {
         for (NpcCard.Line each : written) {
             Gesture gesture = Catalog.GESTURES.getOrDefault(each.emotion(), Gesture.STAND);
             int zoom = Math.clamp((long) card.zoom() * each.zoom() / NpcCard.ZOOM_USUAL, NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX);
+            Runnable first = each.plate() == null ? null : () -> showPlate(each.plate());
             for (Markup piece : pieces(Markup.parse(fill(each.text())))) {
-                if (piece.text().isEmpty() && piece.cues().isEmpty()) {
+                if (piece.text().isEmpty() && piece.cues().isEmpty() && first == null) {
                     continue;
                 }
+                int hold = piece.text().isEmpty() && first != null ? PLATE_TICKS : 0;
                 if (each.player()) {
-                    lines.add(new Line(piece, player.getName(), new Acting(Shot.FACE, gesture), null, 0, NpcCard.ZOOM_USUAL));
+                    lines.add(new Line(piece, player.getName(), new Acting(Shot.FACE, gesture), first, hold, NpcCard.ZOOM_USUAL));
                     director.away();
                 } else {
                     Shot shot = settings.cameraMoves() ? director.next(gesture, piece.text()) : Shot.WIDE;
-                    lines.add(new Line(piece, name, new Acting(shot, gesture), null, 0, zoom));
+                    lines.add(new Line(piece, name, new Acting(shot, gesture), first, hold, zoom));
                 }
+                first = null;
                 gesture = gesture.ticks > 0 ? Gesture.STAND : gesture; // a nod is not for every piece of the line
             }
         }
@@ -673,11 +699,11 @@ final class Conversation {
         next();
     }
 
-    /** What does not fit on the bar is said before the answers appear. */
+    /** What does not fit on the panel is said before the answers appear. */
     void question(String text, List<String> answers, IntConsumer then) {
         choice = 0;
         List<String> labels = answers.stream().map(answer -> Text.fit(Markup.parse(OculusNpcApi.escape(answer)).text(), ANSWER_WIDTH)).toList();
-        List<String> pieces = NpcSettings.pieces(text);
+        List<String> pieces = pieces(text);
         if (pieces.size() < 2) {
             ask(text, labels, null, then, () -> leave(CloseReason.TIMEOUT));
             return;
@@ -718,12 +744,12 @@ final class Conversation {
                 return;
             }
             firmware = workshop.firmware(player);
-            String plate = switch (action) {
+            String toast = switch (action) {
                 case Catalog.IMPLANT -> "installed";
                 case Catalog.CURE -> "cured";
                 default -> "upgraded";
             };
-            lines.add(silent(Shot.FACE, Gesture.STAND, () -> done(plate), PLATE_TICKS));
+            lines.add(silent(Shot.FACE, Gesture.STAND, () -> done(toast), PLATE_TICKS));
             afterwards = () -> then.accept(result);
             next();
         };
@@ -755,10 +781,12 @@ final class Conversation {
     private void leave() {
         leaving = true;
         clearScreen();
+        plate.hide();
         if (pack) {
-            player.hideBossBar(upperBar);
+            fold();
+        } else {
+            actionBar.held(player, Component.empty());
         }
-        actionBar.held(player, Component.empty());
         figure.dismiss(player, settings);
         camera.go(Shot.EYES, BACK, NpcCard.ZOOM_USUAL);
     }
@@ -783,6 +811,12 @@ final class Conversation {
         }
         if (screen != null) {
             screen.tick();
+        }
+        plate.tick();
+        if (leaving) {
+            fold();
+        } else if (age <= TalkText.OPEN * UNFOLD && age % UNFOLD == 0) {
+            quiet(); // the camera is still on its way, nobody has begun to speak
         }
         if (guide != null && !leaving) {
             lead();
@@ -843,7 +877,7 @@ final class Conversation {
         player.getInventory().setHeldItemSlot(slot);
         actionBar.release(player);
         if (connected) {
-            player.hideBossBar(upperBar);
+            plate.remove();
             camera.remove();
             if (flew && player.getAllowFlight()) {
                 player.setFlying(true);
@@ -876,7 +910,7 @@ final class Conversation {
             return;
         }
         if (choosing) {
-            if (menuAge > 0 && screen != null) {
+            if (menuAge > 0 && screen != null && screen.open()) {
                 play(settings.confirm());
                 int selected = screen.selected();
                 closeMenu();

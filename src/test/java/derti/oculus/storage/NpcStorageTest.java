@@ -62,7 +62,8 @@ class NpcStorageTest {
     @Test
     void whatWasSetUpIsKept() {
         NpcCard.Line line = new NpcCard.Line("Привет: <player> [nod]", "shrug", 150, false);
-        NpcCard.Answer answer = new NpcCard.Answer("Кто ты?", List.of(line, NpcCard.Line.of("Да так.").withPlayer(true)), "О работе. 2", "cure");
+        NpcCard.Answer answer = new NpcCard.Answer("Кто ты?", List.of(line, NpcCard.Line.of("Да так.").withPlayer(true),
+                NpcCard.Line.of("").withPlate(new NpcCard.Plate("ЗАДАНИЕ: 1", "Найди <player>\nи вернись", 20, "task"))), "О работе. 2", "cure");
         NpcCard card = new NpcCard(false, "Борис", new NpcCard.Look("nick", "dGV4", "sig", true), 80,
                 new NpcCard.Route(List.of(new NpcCard.Point(1.5, 64, -2.25, 90, 5), new NpcCard.Point(3, 64, 0, 0, 0)), true, true, 3.1),
                 Map.of(NpcCard.START, new NpcCard.Topic(List.of(line), List.of(answer)), "О работе. 2", new NpcCard.Topic(List.of(), List.of())));

@@ -5,6 +5,7 @@ import derti.oculus.api.NpcOption;
 import derti.oculus.applications.npc.NpcCard.Answer;
 import derti.oculus.applications.npc.NpcCard.Line;
 import derti.oculus.applications.npc.NpcCard.Place;
+import derti.oculus.applications.npc.NpcCard.Plate;
 import derti.oculus.applications.npc.NpcCard.Route;
 import derti.oculus.applications.npc.NpcCard.Topic;
 import derti.oculus.config.Messages;
@@ -54,6 +55,7 @@ public final class NpcEditor {
     private static final String SKIN = "skin";
     private static final String SPEED = "speed";
     private static final String STAY = "stay";
+    private static final String SIGN = "sign";
 
     private final JavaPlugin plugin;
     private final NpcManager npcs;
@@ -106,9 +108,9 @@ public final class NpcEditor {
                     .initial(cut(value, length)).build());
         }
 
-        private Window area(String key, String label, String value) {
-            return input(DialogInput.text(key, Component.text(label, NamedTextColor.GRAY)).width(WIDE).maxLength(NpcCard.TEXT_LENGTH)
-                    .initial(cut(value, NpcCard.TEXT_LENGTH)).multiline(TextDialogInput.MultilineOptions.create(8, 70)).build());
+        private Window area(String key, String label, String value, int length) {
+            return input(DialogInput.text(key, Component.text(label, NamedTextColor.GRAY)).width(WIDE).maxLength(length)
+                    .initial(cut(value, length)).multiline(TextDialogInput.MultilineOptions.create(8, 70)).build());
         }
 
         private Window range(String key, String label, float from, float to, float step, float value) {
@@ -337,12 +339,18 @@ public final class NpcEditor {
     private Component line(Window window, int number, Line line) {
         Component text = Component.text(number + ". ", NamedTextColor.DARK_GRAY)
                 .append(Component.text((line.player() ? "Игрок: " : "") + label(line.text(), LABEL), NamedTextColor.WHITE));
-        return line.emotion().isEmpty() ? text : text.append(Component.text("  ☺", window.accent));
+        text = line.emotion().isEmpty() ? text : text.append(Component.text("  ☺", window.accent));
+        return line.plate() == null ? text : text.append(Component.text("  ▣ " + label(plate(line.plate()), 16), window.accent));
     }
 
     private static String tip(Line line) {
         return line.text() + "\n\nЭмоция: " + (line.emotion().isEmpty() ? "нет, просто стоит" : Catalog.emotion(line.emotion()))
-                + (line.zoom() == NpcCard.ZOOM_USUAL ? "" : "\nЗум: " + line.zoom() + "%");
+                + (line.zoom() == NpcCard.ZOOM_USUAL ? "" : "\nЗум: " + line.zoom() + "%")
+                + (line.plate() == null ? "" : "\nПлашка: " + plate(line.plate()));
+    }
+
+    private static String plate(Plate plate) {
+        return plate.title().isBlank() ? oneLine(plate.text()) : plate.title();
     }
 
     public void topic(Player player, String id, String topic) {
@@ -390,8 +398,8 @@ public final class NpcEditor {
     }
 
     private void parent(Player player, String id, Place place) {
-        // A line without words was only begun.
-        npcs.update(id, card -> card.editLines(place, all -> all.removeIf(line -> line.text().isBlank())));
+        // A line without words and without a plate was only begun.
+        npcs.update(id, card -> card.editLines(place, all -> all.removeIf(Line::empty)));
         if (place.answer() < 0) {
             topic(player, id, place.topic());
         } else {
@@ -410,7 +418,7 @@ public final class NpcEditor {
         }
         Line line = lines.get(index);
         Window window = new Window(player, "Реплика " + (index + 1));
-        window.area(TEXT, "Текст", line.text());
+        window.area(TEXT, "Текст", line.text(), NpcCard.TEXT_LENGTH);
         window.input(DialogInput.singleOption(WHO, Component.text("Говорит"), List.of(
                 SingleOptionDialogInput.OptionEntry.create("npc", Component.text(label(name(id), 20)), !line.player()),
                 SingleOptionDialogInput.OptionEntry.create("player", Component.text("Игрок"), line.player()))).width(WIDE).build());
@@ -419,6 +427,8 @@ public final class NpcEditor {
                 .withPlayer("player".equals(text(view, WHO, now.player() ? "player" : "npc"))).withZoom(number(view, ZOOM, now.zoom()))));
         window.accent("Эмоция: " + (line.emotion().isEmpty() ? "нет" : Catalog.emotion(line.emotion())),
                 "Без эмоции он просто стоит", WIDE, p -> emotions(p, id, place, index));
+        window.accent("Плашка: " + (line.plate() == null ? "нет" : label(plate(line.plate()), LABEL - 10)),
+                "Сообщение слева на экране, пока идёт реплика. С ней текст можно не писать", WIDE, p -> plate(p, id, place, index));
         window.button("▶ Показать", "Эту реплику вместе с эмоцией и камерой. Подойди к нему ближе 6 блоков", WIDE, p -> {
             List<Line> now = npcs.card(id).lines(place);
             rehearse(p, id, index < now.size() ? List.of(now.get(index)) : List.of(), q -> line(q, id, place, index));
@@ -452,6 +462,36 @@ public final class NpcEditor {
             parent(p, id, place);
         });
         window.open(1, "Готово", p -> parent(p, id, place));
+    }
+
+    /** What appears on the left when the line begins. */
+    private void plate(Player player, String id, Place place, int index) {
+        List<Line> lines = npcs.card(id).lines(place);
+        if (gone(player, id) || index >= lines.size()) {
+            return;
+        }
+        Plate now = lines.get(index).plate() == null ? Plate.EMPTY : lines.get(index).plate();
+        Window window = new Window(player, "Плашка");
+        window.text("Появится слева, когда начнётся реплика. Работает <player>, перенос строки сохранится. Помещается около 17 букв "
+                + "заголовка и " + TalkText.PLATE_ROWS + " коротких строк. Чтобы убрать плашку, сотри и заголовок, и текст.");
+        window.field(NAME, "Заголовок", now.title(), Plate.TITLE_LENGTH);
+        window.area(TEXT, "Текст", now.text(), Plate.TEXT_LENGTH);
+        window.input(DialogInput.singleOption(SIGN, Component.text("Значок"), Catalog.SIGNS.stream().map(sign ->
+                SingleOptionDialogInput.OptionEntry.create(sign.id(), Component.text(sign.name()), Catalog.SIGNS.indexOf(sign) == Catalog.sign(now.sign())))
+                .toList()).width(WIDE).build());
+        window.range(STAY, "Сколько секунд видна", Plate.SECONDS_MIN, Plate.SECONDS_MAX, 1, now.seconds());
+        window.save = view -> npcs.update(id, card -> card.editLine(place, index, line -> line.withPlate(new Plate(
+                oneLine(text(view, NAME, now.title())), text(view, TEXT, now.text()).replace("\r", "").strip(),
+                number(view, STAY, now.seconds()), text(view, SIGN, now.sign())))));
+        window.button("▶ Показать", "Вместе с репликой. Подойди к нему ближе 6 блоков", WIDE, p -> {
+            List<Line> all = npcs.card(id).lines(place);
+            rehearse(p, id, index < all.size() ? List.of(all.get(index)) : List.of(), q -> plate(q, id, place, index));
+        });
+        window.danger("Убрать плашку", "", WIDE, p -> {
+            npcs.update(id, card -> card.editLine(place, index, line -> line.withPlate(null)));
+            line(p, id, place, index);
+        });
+        window.open(1, "Готово", p -> line(p, id, place, index));
     }
 
     private void emotions(Player player, String id, Place place, int index) {
@@ -596,7 +636,7 @@ public final class NpcEditor {
     /** Closes the window, shows it, and opens the window again. */
     private void rehearse(Player player, String id, @Nullable List<Line> lines, Consumer<Player> back) {
         player.closeDialog();
-        List<Line> said = lines == null ? null : lines.stream().filter(line -> !line.text().isBlank()).toList();
+        List<Line> said = lines == null ? null : lines.stream().filter(line -> !line.empty()).toList();
         if (!npcs.rehearse(player, id, said, () -> back.accept(player))) {
             note(player, "Не получилось показать. Подойди к NPC ближе 6 блоков, встань на землю и проверь, что текст не пустой.");
         }

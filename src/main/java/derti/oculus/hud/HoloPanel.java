@@ -86,6 +86,10 @@ public final class HoloPanel {
     /** Middle of the line with the name of an item. */
     public static final int ITEM_NAME_X = 88;
 
+    /** Plates of the answers in a conversation. */
+    public static final List<Integer> OPTION_WIDTHS = List.of(90, 120, 150, 180, 215);
+    public static final int OPTION_HEIGHT = 14;
+
     /** Every text block begins with a line of this width, so its left edge does not depend on the text. */
     public static final int BLOCK = 400;
 
@@ -164,6 +168,20 @@ public final class HoloPanel {
 
     public static Component board(TextColor color) {
         return glyph(0xE018, color);
+    }
+
+    /** @return number of the narrowest plate that is this wide, or of the widest one */
+    public static int optionSize(int width) {
+        int size = 0;
+        while (size < OPTION_WIDTHS.size() - 1 && OPTION_WIDTHS.get(size) < width) {
+            size++;
+        }
+        return size;
+    }
+
+    /** @param hot the player has chosen it */
+    public static Component option(TextColor color, int size, boolean hot) {
+        return glyph((hot ? 0xE028 : 0xE020) + size, color);
     }
 
     private static Component glyph(int code, TextColor color) {

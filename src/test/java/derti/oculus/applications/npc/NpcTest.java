@@ -10,6 +10,9 @@ import com.google.gson.JsonParser;
 import derti.oculus.applications.npc.NpcPose.Gesture;
 import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.config.NpcSettings;
+import derti.oculus.config.Text;
+import derti.oculus.config.ThemeSpec;
+import derti.oculus.hud.HoloPanel;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,6 +24,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.imageio.ImageIO;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -137,7 +144,7 @@ class NpcTest {
     void everythingHeSaysCanBeDrawnAndFits() throws Exception {
         YamlConfiguration yaml = config();
         Set<Integer> letters = new HashSet<>(Set.of((int) ' '));
-        JsonObject font = JsonParser.parseString(Files.readString(ASSETS.resolve("font/talk.json"))).getAsJsonObject();
+        JsonObject font = JsonParser.parseString(Files.readString(ASSETS.resolve("font/talk/panel_1.json"))).getAsJsonObject();
         for (JsonElement provider : font.getAsJsonArray("providers")) {
             if (provider.getAsJsonObject().has("chars")) {
                 provider.getAsJsonObject().getAsJsonArray("chars").forEach(row -> row.getAsString().chars().forEach(letters::add));
@@ -150,15 +157,21 @@ class NpcTest {
         for (String id : ids) {
             assertFalse(yaml.getStringList("npc.speech." + id).isEmpty(), id);
             for (String line : yaml.getStringList("npc.speech." + id)) {
-                List<String> pieces = NpcSettings.pieces(filled(line));
-                assertEquals(filled(line), String.join(" ", pieces));
-                assertTrue(pieces.stream().allMatch(piece -> piece.length() <= NpcSettings.LINE && (pieces.size() == 1 || piece.length() > 12)), pieces.toString());
-                texts.addAll(pieces);
+                for (int rows = 1; rows <= TalkText.ROWS; rows++) {
+                    List<String> pieces = NpcSettings.pieces(filled(line), rows);
+                    assertEquals(filled(line), String.join(" ", pieces));
+                    assertTrue(pieces.size() == 1 || pieces.stream().allMatch(piece -> piece.length() > 12), pieces.toString());
+                    for (String piece : pieces) {
+                        List<String> lines = Text.wrap(piece, NpcSettings.LINE);
+                        assertTrue(lines.size() <= rows, piece);
+                        texts.addAll(lines);
+                    }
+                }
             }
         }
         for (String text : texts) {
             assertTrue(text.chars().allMatch(letters::contains), text);
-            assertTrue(TalkText.width(name + ": " + text) <= 400, text);
+            assertTrue(TalkText.width(text) <= TalkText.ROOM, text);
         }
         for (String option : NpcSettings.OPTIONS) {
             assertTrue(TalkText.width(filled(yaml.getString("npc.options." + option))) <= 190, option);
@@ -188,11 +201,9 @@ class NpcTest {
     }
 
     private static void assertPlateFits(List<String> lines) {
-        List<String> plate = NpcSettings.wrap(lines, NpcSettings.Toast.LINE);
-        assertTrue(plate.size() <= 5, plate.toString());
-        for (String line : plate) { // from the first letter to the edge of the plate
-            assertTrue(TalkText.width(line) * 0.85 <= 207 - 84, line);
-        }
+        List<String> plate = TalkText.rows(lines);
+        assertFalse(plate.stream().anyMatch(line -> line.endsWith("…")), plate.toString());
+        assertTrue(plate.stream().allMatch(line -> TalkText.width(line) <= TalkText.PLATE_ROOM), plate.toString());
     }
 
     @Test
@@ -221,11 +232,13 @@ class NpcTest {
         assertTrue(hand(NpcPose.of(Gesture.START, 6, 0, 0, 0), Part.LEFT_ARM, 0).z > 0.3, "hands before him");
     }
 
-    /** The end of the bars must bring the text back to the pixel, or it is not in the middle. */
-    @Test
-    void barsTakeNoRoom() throws Exception {
-        JsonObject font = JsonParser.parseString(Files.readString(ASSETS.resolve("font/talk.json"))).getAsJsonObject();
+    private static final ThemeSpec THEME = new ThemeSpec("t", "t", Material.STONE, TextColor.color(0xD8CC90), TextColor.color(0xA79E6E),
+            TextColor.color(0x7A7250), Material.STONE, Material.STONE, 0, 1);
+
+    /** Widths of everything in a font that is no letter of the game. */
+    private static Map<Integer, Integer> widths(String name) throws Exception {
         Map<Integer, Integer> widths = new HashMap<>();
+        JsonObject font = JsonParser.parseString(Files.readString(ASSETS.resolve("font/" + name + ".json"))).getAsJsonObject();
         for (JsonElement element : font.getAsJsonArray("providers")) {
             JsonObject provider = element.getAsJsonObject();
             if (provider.has("advances")) {
@@ -234,13 +247,63 @@ class NpcTest {
             } else if (provider.get("file").getAsString().startsWith("oculus:")) {
                 var image = ImageIO.read(ASSETS.resolve("textures/" + provider.get("file").getAsString().substring(7)).toFile());
                 assertTrue(image.getWidth() <= 256 && image.getHeight() <= 256);
-                widths.put(provider.getAsJsonArray("chars").get(0).getAsString().codePointAt(0),
-                        image.getWidth() * provider.get("height").getAsInt() / image.getHeight() + 1);
+                assertEquals(image.getHeight(), provider.get("height").getAsInt());
+                widths.put(provider.getAsJsonArray("chars").get(0).getAsString().codePointAt(0), image.getWidth() + 1);
             }
         }
-        for (var bar : List.of(TalkText.upper(), TalkText.lower())) {
-            String glyphs = ((net.kyori.adventure.text.TextComponent) bar).content();
-            assertEquals(0, glyphs.codePoints().map(widths::get).sum());
+        return widths;
+    }
+
+    /** A text whose width is not zero would be moved from the middle, and everything on it with it. */
+    @Test
+    void panelsStayInTheMiddle() throws Exception {
+        List<String> rows = TalkText.rows(List.of("Новая прошивка уже установлена, <player>. Загляни в CORE и посмотри, что изменилось."));
+        List<Component> all = new ArrayList<>(List.of(TalkText.hint(THEME, "Борис", "Колесо", true),
+                TalkText.speech(THEME, "Борис", "слово ".repeat(17).strip(), 60, true, true),
+                TalkText.speech(THEME, "Борис", "Да.", 0, false, true)));
+        for (int step = 0; step <= TalkText.OPEN; step++) {
+            all.add(TalkText.panel(THEME, step));
         }
+        for (int visible = 0; visible <= rows.size(); visible++) {
+            all.add(TalkText.plate(THEME, visible % Catalog.SIGNS.size(), "ПРОШИВКА", rows, visible, visible / 7.0));
+        }
+        Map<Integer, Integer> glyphs = widths("talk");
+        for (Component text : all) {
+            int width = 0;
+            for (Component part : text.children()) {
+                String content = ((TextComponent) part).content();
+                String font = part.font().value();
+                assertTrue(Files.isRegularFile(ASSETS.resolve("font/" + font + ".json")), font);
+                width += font.equals("talk") ? content.codePoints().map(glyphs::get).sum() : TalkText.width(content);
+            }
+            assertEquals(0, width, text.toString());
+        }
+        assertTrue(glyphs.keySet().containsAll(List.of(0xE011 + TalkText.PLATE_ROWS - 1, 0xE020 + TalkText.PLATE_ROWS, 0xE040 + Catalog.SIGNS.size() - 1)));
+    }
+
+    @Test
+    void platesOfAnswersAreAsWideAsTheCodeThinks() throws Exception {
+        for (int i = 0; i < HoloPanel.OPTION_WIDTHS.size(); i++) {
+            for (String kind : List.of("", "_hot")) {
+                var image = ImageIO.read(ASSETS.resolve("textures/holo/option_" + i + kind + ".png").toFile());
+                assertEquals(HoloPanel.OPTION_WIDTHS.get(i), image.getWidth());
+                assertEquals(HoloPanel.OPTION_HEIGHT, image.getHeight());
+            }
+        }
+        assertEquals(0, HoloPanel.optionSize(10));
+        assertEquals(1, HoloPanel.optionSize(91));
+        assertEquals(4, HoloPanel.optionSize(999));
+    }
+
+    @Test
+    void anyTextFitsOnAPlate() {
+        assertEquals(List.of("Раз", "Два три"), TalkText.rows(List.of("Раз", "", "Два   три ")));
+        assertEquals(List.of(), TalkText.rows(List.of()));
+        for (String text : List.of("щ".repeat(150), "Ж ".repeat(300), "Длинный текст, который никак не помещается. ".repeat(9))) {
+            List<String> rows = TalkText.rows(List.of(text));
+            assertTrue(rows.size() <= TalkText.PLATE_ROWS && rows.stream().allMatch(row -> TalkText.width(row) <= TalkText.PLATE_ROOM), rows.toString());
+        }
+        assertTrue(TalkText.rows(List.of("слово ".repeat(80))).getLast().endsWith("…"));
+        assertTrue(TalkText.width(TalkText.cut("ОЧЕНЬ ДЛИННЫЙ ЗАГОЛОВОК", TalkText.TITLE_ROOM)) <= TalkText.TITLE_ROOM);
     }
 }

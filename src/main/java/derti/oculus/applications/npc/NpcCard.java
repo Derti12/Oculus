@@ -57,14 +57,66 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
     }
 
     /**
+     * What appears on the left during a line.
+     *
+     * @param text    line breaks are kept
+     * @param sign    id of the picture beside the title, see {@link Catalog#SIGNS}
+     */
+    public record Plate(String title, String text, int seconds, String sign) {
+
+        public static final int SECONDS_MIN = 2;
+        public static final int SECONDS_MAX = 60;
+        public static final int SECONDS_USUAL = 9;
+        /** About 17 usual letters fit, the rest is cut. */
+        public static final int TITLE_LENGTH = 24;
+        public static final int TEXT_LENGTH = 160;
+        public static final Plate EMPTY = new Plate("", "", SECONDS_USUAL, "info");
+
+        public Plate {
+            seconds = Math.clamp(seconds, SECONDS_MIN, SECONDS_MAX);
+        }
+
+        boolean blank() {
+            return title.isBlank() && text.isBlank();
+        }
+
+        public Plate withTitle(String other) {
+            return new Plate(other, text, seconds, sign);
+        }
+
+        public Plate withText(String other) {
+            return new Plate(title, other, seconds, sign);
+        }
+
+        public Plate withSeconds(int other) {
+            return new Plate(title, text, other, sign);
+        }
+
+        public Plate withSign(String other) {
+            return new Plate(title, text, seconds, other);
+        }
+    }
+
+    /**
      * @param emotion id of a gesture; empty: he just stands
      * @param zoom    percent, on top of the one of the NPC
      * @param player  the player says it
+     * @param plate   {@code null}: none. With it there may be no text
      */
-    public record Line(String text, String emotion, int zoom, boolean player) {
+    public record Line(String text, String emotion, int zoom, boolean player, @Nullable Plate plate) {
 
         public Line {
             zoom = Math.clamp(zoom, ZOOM_MIN, ZOOM_MAX);
+            plate = plate == null || plate.blank() ? null : plate;
+        }
+
+        public Line(String text, String emotion, int zoom, boolean player) {
+            this(text, emotion, zoom, player, null);
+        }
+
+        /** Whether nothing would happen. */
+        boolean empty() {
+            return text.isBlank() && plate == null;
         }
 
         public static Line of(String text) {
@@ -72,19 +124,23 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
 
         public Line withText(String other) {
-            return new Line(other, emotion, zoom, player);
+            return new Line(other, emotion, zoom, player, plate);
         }
 
         public Line withEmotion(String other) {
-            return new Line(text, other, zoom, player);
+            return new Line(text, other, zoom, player, plate);
         }
 
         public Line withZoom(int other) {
-            return new Line(text, emotion, other, player);
+            return new Line(text, emotion, other, player, plate);
         }
 
         public Line withPlayer(boolean other) {
-            return new Line(text, emotion, zoom, other);
+            return new Line(text, emotion, zoom, other, plate);
+        }
+
+        public Line withPlate(@Nullable Plate other) {
+            return new Line(text, emotion, zoom, player, other);
         }
     }
 
@@ -372,6 +428,15 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         if (line.player()) {
             one.put("player", true);
         }
+        if (line.plate() != null) {
+            Plate plate = line.plate();
+            Map<String, Object> side = new LinkedHashMap<>();
+            put(side, "title", plate.title());
+            put(side, "text", plate.text());
+            side.put("seconds", plate.seconds());
+            side.put("sign", plate.sign());
+            one.put("plate", side);
+        }
         return one;
     }
 
@@ -423,11 +488,16 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         if (from.get(key) instanceof List<?> list) {
             for (Object each : list) {
                 lines.add(each instanceof Map<?, ?> line
-                        ? new Line(text(line, "text"), text(line, "emotion"), (int) number(line, "zoom", ZOOM_USUAL), flag(line, "player", false))
+                        ? new Line(text(line, "text"), text(line, "emotion"), (int) number(line, "zoom", ZOOM_USUAL), flag(line, "player", false),
+                                line.get("plate") instanceof Map<?, ?> plate ? readPlate(plate) : null)
                         : Line.of(String.valueOf(each)));
             }
         }
         return lines;
+    }
+
+    private static Plate readPlate(Map<?, ?> plate) {
+        return new Plate(text(plate, "title"), text(plate, "text"), (int) number(plate, "seconds", Plate.SECONDS_USUAL), text(plate, "sign"));
     }
 
     private static List<Map<?, ?>> maps(Map<?, ?> from, String key) {

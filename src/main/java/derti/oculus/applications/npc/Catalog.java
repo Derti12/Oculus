@@ -22,6 +22,9 @@ final class Catalog {
     static final List<NpcOption> ACTION_OPTIONS = List.of(new NpcOption(IMPLANT, "Поставить имплант"),
             new NpcOption(CURE, "Вылечить имплант"), new NpcOption(UPGRADE, "Обновить прошивку"));
     static final List<NpcOption> TAG_OPTIONS;
+    /** What a plate is about. In the order of the pictures in tools/Npc.java. */
+    static final List<NpcOption> SIGNS = List.of(new NpcOption("info", "Сообщение"), new NpcOption("task", "Задание"),
+            new NpcOption("done", "Готово"), new NpcOption("alert", "Внимание"));
 
     static {
         List<NpcOption> gestures = new ArrayList<>();
@@ -73,6 +76,11 @@ final class Catalog {
     /** What an admin reads; an emotion of another version is shown as it is. */
     static String emotion(String id) {
         return GESTURE_OPTIONS.stream().filter(option -> option.id().equals(id)).map(NpcOption::name).findFirst().orElse(id);
+    }
+
+    /** @return number of the picture; the first one for an unknown id */
+    static int sign(String id) {
+        return Math.max(0, SIGNS.stream().map(NpcOption::id).toList().indexOf(id));
     }
 
     private static void gesture(List<NpcOption> options, String id, Gesture gesture, String name) {

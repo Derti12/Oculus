@@ -25,6 +25,15 @@ public final class NpcApi implements OculusNpcApi {
         this.npcs = npcs;
     }
 
+    /** The same as {@link #gestures()}, for commands. */
+    public static List<NpcOption> emotions() {
+        return Catalog.GESTURE_OPTIONS;
+    }
+
+    public static List<NpcOption> deeds() {
+        return Catalog.ACTION_OPTIONS;
+    }
+
     @Override
     public Collection<NpcInfo> npcs() {
         return npcs.infos();

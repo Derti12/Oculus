@@ -24,7 +24,9 @@ import derti.oculus.applications.map.MapChat;
 import derti.oculus.applications.map.MapManager;
 import derti.oculus.applications.map.RouteTracker;
 import derti.oculus.applications.npc.NpcApi;
+import derti.oculus.applications.npc.NpcEditor;
 import derti.oculus.applications.npc.NpcManager;
+import derti.oculus.applications.npc.Skins;
 import derti.oculus.applications.npc.SkinLibrary;
 import derti.oculus.applications.npc.Workshop;
 import derti.oculus.applications.radar.LocatorBarManager;
@@ -52,6 +54,7 @@ import derti.oculus.commands.NetherHeatCommand;
 import derti.oculus.commands.NotesSubCommand;
 import derti.oculus.commands.NpcSubCommand;
 import derti.oculus.commands.OculusCommand;
+import derti.oculus.commands.OwnNpcCommand;
 import derti.oculus.commands.PlayerTargets;
 import derti.oculus.commands.RadarCommand;
 import derti.oculus.commands.ReloadSubCommand;
@@ -228,6 +231,10 @@ public final class Oculus extends JavaPlugin {
         ));
         command.register(this);
         new RadarCommand(locatorBarManager, radarApp, messages, playerTargets).register(this);
+        Skins skinSearch = new Skins(this);
+        NpcEditor npcEditor = new NpcEditor(this, npcManager, skinSearch, messages);
+        npcManager.onEdit(npcEditor::open);
+        new OwnNpcCommand(npcManager, npcEditor, skinSearch, messages).register(this);
         new BankCommand(bankApp, messages, playerTargets, configManager).register(this);
 
         new NetherHeatCommand(heatManager, messages).register(this);

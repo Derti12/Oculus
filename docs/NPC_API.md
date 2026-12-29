@@ -136,6 +136,9 @@ public final class OculusBridge implements Listener {
 | `scratch` | Чешет затылок |
 | `look_around` | Оглядывается |
 | `hands` | Потирает руки |
+| `ponder` | Ждёт, притопывает |
+| `goodbye` | Коротко машет вслед |
+| `sleep` | Дремлет |
 
 ## Ракурсы — `shots()`
 

@@ -64,8 +64,9 @@ final class Conversation {
      *
      * @param first runs when he begins to say it
      * @param hold  ticks it stays longer than usual
+     * @param zoom  percent
      */
-    private record Line(Markup words, String speaker, Acting acting, @Nullable Runnable first, int hold) {
+    private record Line(Markup words, String speaker, Acting acting, @Nullable Runnable first, int hold, int zoom) {
 
         String text() {
             return words.text();
@@ -76,6 +77,10 @@ final class Conversation {
     private final Player player;
     private final NpcFigure figure;
     private final NpcSettings settings;
+    /** What was set up for this NPC when the conversation began. */
+    private final NpcCard card;
+    private final String name;
+    private final Director director = new Director(ThreadLocalRandom.current());
     private final Workshop workshop;
     /** Since the last visit. */
     private long daysAway;
@@ -140,12 +145,14 @@ final class Conversation {
     private boolean jump;
     private boolean sneak;
 
-    Conversation(JavaPlugin plugin, Player player, NpcFigure figure, Location npcFeet, NpcSettings settings,
+    Conversation(JavaPlugin plugin, Player player, NpcFigure figure, NpcCard card, Location npcFeet, NpcSettings settings,
                  Workshop workshop, ActionBar actionBar, CameraPackets packets, boolean pack) {
         this.plugin = plugin;
         this.player = player;
         this.figure = figure;
         this.settings = settings;
+        this.card = card;
+        name = card.name().isEmpty() ? settings.name() : card.name();
         this.workshop = workshop;
         this.actionBar = actionBar;
         this.pack = pack;
@@ -176,8 +183,12 @@ final class Conversation {
         quiet();
     }
 
-    /** His own dialogue, from the config. */
+    /** The dialogue an admin has written, or the one from the config. */
     void greet() {
+        if (card.speaks()) {
+            topic(NpcCard.START);
+            return;
+        }
         Workshop.Greeting greeting = workshop.greet(player);
         daysAway = greeting.days();
         if (woken) {
@@ -262,7 +273,7 @@ final class Conversation {
         for (int i = begin; i < (one ? begin + 1 : texts.size()); i++) {
             Acting acting = Acting.of(id, i, settings.cameraMoves());
             for (Markup piece : pieces(Markup.parse(fill(texts.get(i))))) {
-                lines.add(new Line(piece, settings.name(), acting, once, 0));
+                lines.add(new Line(piece, name, acting, once, 0, card.zoom()));
                 once = null;
             }
         }
@@ -295,18 +306,18 @@ final class Conversation {
             afterwards = () -> { };
             then.run();
         } else {
-            show(line.acting().shot());
+            show(line.acting().shot(), line.zoom());
         }
     }
 
     /** Whatever hangs in front of the camera is only right for the place it was made for. */
-    private void show(Shot shot) {
-        if (camera.shot() != shot) {
+    private void show(Shot shot, int zoom) {
+        if (camera.shot() != shot || shot != Shot.FACE && camera.zoom() != zoom) {
             clearScreen();
             if (choosing || line == null || shot == Shot.FACE || camera.shot() == Shot.EYES) {
                 quiet(); // otherwise the next words are there at once
             }
-            camera.go(shot, camera.shot() == Shot.EYES ? TO_WIDE : BETWEEN);
+            camera.go(shot, camera.shot() == Shot.EYES ? TO_WIDE : BETWEEN, zoom);
         }
     }
 
@@ -429,7 +440,7 @@ final class Conversation {
         }
         Acting listening = new Acting(Shot.FACE, Gesture.STAND);
         for (Markup piece : pieces(Markup.parse(OculusNpcApi.escape(words)))) {
-            lines.add(new Line(piece, player.getName(), listening, null, 0));
+            lines.add(new Line(piece, player.getName(), listening, null, 0, NpcCard.ZOOM_USUAL));
         }
         afterwards = then;
         next();
@@ -443,7 +454,7 @@ final class Conversation {
         plate = left;
         choosing = true;
         menuAge = 0;
-        show(Shot.FACE);
+        show(Shot.FACE, NpcCard.ZOOM_USUAL);
     }
 
     private void choose() {
@@ -455,7 +466,7 @@ final class Conversation {
         }
         if (menuAge % REFRESH == 0) {
             actionBar.held(player, prompt.isEmpty() ? TalkText.hint(settings.hint(), pack)
-                    : TalkText.speech(settings.name(), theme.primary(), prompt, prompt.length(), pack));
+                    : TalkText.speech(name, theme.primary(), prompt, prompt.length(), pack));
         }
         if (++menuAge > MENU_TIMEOUT) {
             closeMenu();
@@ -565,6 +576,84 @@ final class Conversation {
         return installed;
     }
 
+    // ── written by an admin ──────────────────────────────────────
+
+    private void topic(String id) {
+        NpcCard.Topic topic = card.topic(id);
+        if (topic.empty()) {
+            leave(CloseReason.FINISHED);
+        } else {
+            play(topic.lines(), () -> choose(id));
+        }
+    }
+
+    private void choose(String id) {
+        List<NpcCard.Answer> answers = card.topic(id).answers().stream().filter(answer -> !answer.text().isBlank()).toList();
+        if (answers.isEmpty()) {
+            leave(CloseReason.FINISHED);
+            return;
+        }
+        List<String> texts = answers.stream().map(answer -> Markup.parse(fill(answer.text())).text()).toList();
+        ask("", texts.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), null, index -> {
+            NpcCard.Answer answer = answers.get(index);
+            choice = 0;
+            aloud(texts.get(index), () -> play(answer.reply(), () -> act(answer, () -> {
+                switch (answer.then()) {
+                    case NpcCard.AGAIN -> choose(id);
+                    case NpcCard.END -> leave(CloseReason.FINISHED);
+                    default -> topic(answer.then());
+                }
+            })));
+        }, () -> leave(CloseReason.TIMEOUT));
+    }
+
+    /** What cannot be done he refuses with the words of the mechanic. */
+    private void act(NpcCard.Answer answer, Runnable then) {
+        if (Catalog.ACTION_OPTIONS.stream().noneMatch(option -> option.id().equals(answer.action()))) {
+            then.run();
+            return;
+        }
+        ActionResult possible = check(answer.action());
+        if (possible == ActionResult.SUCCESS) {
+            act(answer.action(), result -> then.run());
+            return;
+        }
+        director.away();
+        say(switch (answer.action()) {
+            case Catalog.IMPLANT -> "already";
+            case Catalog.CURE -> possible == ActionResult.CANCELLED ? "healthy" : "poor";
+            default -> "upgrade-poor";
+        }, then);
+    }
+
+    /** Only these lines, to see how they look. */
+    void rehearse(List<NpcCard.Line> written) {
+        play(written, () -> leave(CloseReason.FINISHED));
+    }
+
+    /** The camera is not written down: the {@link Director} chooses. */
+    private void play(List<NpcCard.Line> written, Runnable then) {
+        for (NpcCard.Line each : written) {
+            Gesture gesture = Catalog.GESTURES.getOrDefault(each.emotion(), Gesture.STAND);
+            int zoom = Math.clamp((long) card.zoom() * each.zoom() / NpcCard.ZOOM_USUAL, NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX);
+            for (Markup piece : pieces(Markup.parse(fill(each.text())))) {
+                if (piece.text().isEmpty() && piece.cues().isEmpty()) {
+                    continue;
+                }
+                if (each.player()) {
+                    lines.add(new Line(piece, player.getName(), new Acting(Shot.FACE, gesture), null, 0, NpcCard.ZOOM_USUAL));
+                    director.away();
+                } else {
+                    Shot shot = settings.cameraMoves() ? director.next(gesture, piece.text()) : Shot.WIDE;
+                    lines.add(new Line(piece, name, new Acting(shot, gesture), null, 0, zoom));
+                }
+                gesture = gesture.ticks > 0 ? Gesture.STAND : gesture; // a nod is not for every piece of the line
+            }
+        }
+        afterwards = then;
+        next();
+    }
+
     // ── led by another plugin ────────────────────────────────────
 
     void guide(TalkSession session) {
@@ -579,7 +668,7 @@ final class Conversation {
     void tell(Markup words, @Nullable String speaker, @Nullable Shot shot, @Nullable Gesture gesture, Runnable then) {
         Shot from = shot != null ? shot : camera.shot() == Shot.EYES ? Shot.WIDE : camera.shot();
         Acting acting = new Acting(settings.cameraMoves() || from == Shot.FACE ? from : Shot.WIDE, gesture == null ? Gesture.TALK : gesture);
-        pieces(words).forEach(piece -> lines.add(new Line(piece, speaker == null ? settings.name() : speaker, acting, null, 0)));
+        pieces(words).forEach(piece -> lines.add(new Line(piece, speaker == null ? name : speaker, acting, null, 0, card.zoom())));
         afterwards = then;
         next();
     }
@@ -642,7 +731,7 @@ final class Conversation {
     }
 
     private Line silent(Shot shot, Gesture gesture, @Nullable Runnable first, int hold) {
-        return new Line(new Markup("", List.of()), settings.name(), new Acting(shot, gesture), first, hold);
+        return new Line(new Markup("", List.of()), name, new Acting(shot, gesture), first, hold, card.zoom());
     }
 
     /** Whether the camera goes back already: nothing is said or asked any more. */
@@ -671,7 +760,7 @@ final class Conversation {
         }
         actionBar.held(player, Component.empty());
         figure.dismiss(player, settings);
-        camera.go(Shot.EYES, BACK);
+        camera.go(Shot.EYES, BACK, NpcCard.ZOOM_USUAL);
     }
 
     // ── time ─────────────────────────────────────────────────────
@@ -726,7 +815,7 @@ final class Conversation {
         } else if (++idle > MENU_TIMEOUT) {
             leave(CloseReason.TIMEOUT);
         } else if (idle > 1 && camera.shot() == Shot.EYES) {
-            show(Shot.WIDE); // the plugin has said nothing yet
+            show(Shot.WIDE, card.zoom()); // the plugin has said nothing yet
         }
     }
 

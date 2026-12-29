@@ -4,6 +4,7 @@ import derti.oculus.applications.npc.NpcPose.Gesture;
 import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.config.NpcSettings;
 import derti.oculus.hud.ResourcePackTracker;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -61,7 +62,9 @@ final class NpcFigure {
     private final @Nullable Mannequin host;
     private final Set<UUID> hidden = new HashSet<>();
     /** Folder of the item models. */
-    private final String models;
+    private String models;
+    /** Skin of the plain mannequin; {@code null}: the usual one. */
+    private @Nullable ResolvableProfile face;
     /** Where he is now, and the way he looks when he talks to nobody. */
     private double x;
     private double y;
@@ -142,6 +145,14 @@ final class NpcFigure {
 
     String models() {
         return models;
+    }
+
+    /** Other clothes; he appears in them at once. */
+    void wear(String folder, @Nullable ResolvableProfile profile) {
+        models = folder;
+        face = profile;
+        remove();
+        jumped = true;
     }
 
     // ── place ────────────────────────────────────────────────────
@@ -244,7 +255,7 @@ final class NpcFigure {
             plain = feet.getWorld().spawn(feet, Mannequin.class, created -> {
                 created.setVisibleByDefault(false);
                 created.setPersistent(false);
-                created.setProfile(Mannequin.defaultProfile());
+                created.setProfile(face == null ? Mannequin.defaultProfile() : face);
                 created.setDescription(null);
                 created.setImmovable(true);
                 created.setGravity(false);
@@ -381,6 +392,11 @@ final class NpcFigure {
         perform(wanted);
         preview = wanted.ticks > 0 ? wanted.ticks : PREVIEW;
         return true;
+    }
+
+    /** Whether somebody looks at an emotion of his. */
+    boolean previews() {
+        return preview > 0;
     }
 
     /** Whether he has a body now, which he has while somebody is near. */

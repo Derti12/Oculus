@@ -44,7 +44,15 @@ final class TalkCamera {
     private final Location npc;
     private final Location close;
     private final Location shoulder;
+    /** The nearest the camera may come to a head, and to the middle between two people compared with the usual. */
+    private static final double NEAREST = 0.95;
+    private static final double NEAREST_CLOSE = 0.72;
+    private static final double NEAREST_WIDE = 0.8;
+
     private Shot shot = Shot.EYES;
+    private int zoom = NpcCard.ZOOM_USUAL;
+    private final Location feet;
+    private final Location npcFeet;
     private Location from;
     private Location to;
     private int age;
@@ -60,6 +68,8 @@ final class TalkCamera {
      */
     TalkCamera(JavaPlugin plugin, Player viewer, Location feet, Location npc, CameraPackets packets) {
         this.viewer = viewer;
+        this.feet = feet;
+        npcFeet = npc;
         this.packets = packets;
         start = viewer.getEyeLocation();
         eyes = feet.clone().add(0, viewer.getEyeHeight(), 0);
@@ -186,16 +196,9 @@ final class TalkCamera {
         return place;
     }
 
-    // ── movement ─────────────────────────────────────────────────
-
-    void go(Shot next, int ticks) {
-        if (next == shot) {
-            return;
-        }
-        from = now();
-        fromEyes = shot == Shot.EYES;
-        shot = next;
-        to = switch (next) {
+    /** From the same side but nearer (more than 100 percent) or farther away, as far as there is room. */
+    private Location zoomed(Shot from, int percent) {
+        Location place = switch (from) {
             case EYES -> eyes;
             case WIDE -> wide;
             case FACE -> face;
@@ -203,6 +206,34 @@ final class TalkCamera {
             case CLOSE -> close;
             case SHOULDER -> shoulder;
         };
+        if (percent == NpcCard.ZOOM_USUAL || from == Shot.EYES || from == Shot.FACE) { // the menu fits only one place
+            return place;
+        }
+        boolean both = place == wide;
+        Location aim = both ? feet.clone().add(npcFeet).multiply(0.5) : npcFeet;
+        double distance = Math.hypot(aim.getX() - place.getX(), aim.getZ() - place.getZ());
+        double nearest = both ? distance * NEAREST_WIDE : from == Shot.CLOSE ? NEAREST_CLOSE : NEAREST;
+        double forward = distance - Math.max(Math.min(distance, nearest), distance * NpcCard.ZOOM_USUAL / percent);
+        Vector way = place.getDirection();
+        if (forward < 0) {
+            RayTraceResult hit = place.getWorld().rayTraceBlocks(place, way.clone().multiply(-1), 0.35 - forward, FluidCollisionMode.NEVER, true);
+            forward = hit == null ? forward : -Math.max(0, hit.getHitPosition().distance(place.toVector()) - 0.35);
+        }
+        return place.clone().add(way.multiply(forward));
+    }
+
+    // ── movement ─────────────────────────────────────────────────
+
+    /** @param percent {@link NpcCard#ZOOM_USUAL}: from where it is best */
+    void go(Shot next, int ticks, int percent) {
+        if (next == shot && percent == zoom) {
+            return;
+        }
+        zoom = percent;
+        from = now();
+        fromEyes = shot == Shot.EYES;
+        shot = next;
+        to = zoomed(next, percent);
         cut = next != Shot.EYES && !fromEyes && Math.abs(Location.normalizeYaw(to.getYaw() - from.getYaw())) > CUT;
         glideAge = 0;
         glideTicks = cut ? 2 : ticks;
@@ -266,6 +297,10 @@ final class TalkCamera {
         return shot;
     }
 
+    int zoom() {
+        return zoom;
+    }
+
     /** Where the camera stands or will stand when it arrives. */
     Location place() {
         return to.clone();
@@ -278,7 +313,11 @@ final class TalkCamera {
 
     /** Everything the player may see from; clicks are caught around these places. */
     List<Location> places() {
-        return new ArrayList<>(List.of(start, eyes, wide, face, npc, close, shoulder));
+        List<Location> places = new ArrayList<>(List.of(start, eyes, wide, face, npc, close, shoulder));
+        for (Shot each : Shot.values()) {
+            places.add(zoomed(each, NpcCard.ZOOM_MIN));
+        }
+        return places;
     }
 
     void remove() {

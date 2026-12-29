@@ -1586,6 +1586,8 @@ guards:
 # ── Механик, который ставит импланты ────────────────────────────
 # Поставить: встаньте на нужное место, повернитесь и введите /oculus npc add. Убрать ближайшего:
 # /oculus npc remove. Список: /oculus npc list.
+# Свои NPC с вашими диалогами, эмоциями и маршрутами: /onpc (см. docs/OWN_NPC.md). Настройки ниже
+# (дальность, скука, реакции, скорость речи, звуки) действуют и на них.
 # ПКМ по механику начинает разговор: камера отъезжает, ПКМ (или пробел) пролистывает реплики. Ответ
 # выбирают колесом мыши, клавишами W и S или 1–5, подтверждают ПКМ. Shift — сразу уйти.
 # Без ресурспака вместо механика виден обычный манекен без анимаций, а чёрных полос нет.
@@ -2278,6 +2280,23 @@ messages:
   npc-list-entry: "<dark_gray>  ›</dark_gray> <white><id></white> <gray><world> <x> <y> <z></gray>"
   npc-list-empty: "<prefix><gray>Механиков пока нет. Встаньте на нужное место и введите /oculus npc add.</gray>"
   npc-stand: "<gray>Сначала встаньте на землю</gray>"
+  npc-silent: "<gray>Диалога у него ещё нет. Присядьте и нажмите ПКМ, чтобы написать</gray>"
+  npc-note: "<prefix><gray><text></gray>"
+  onpc-list: "<prefix><white>NPC:</white>"
+  onpc-list-entry: "<dark_gray>  ›</dark_gray> <white><name></white> <gray><place></gray> <dark_gray><id></dark_gray>"
+  onpc-line: "<dark_gray><margin><n>.</dark_gray> <white><text></white> <aqua><emotion></aqua>"
+  onpc-answer: "<dark_gray>  ›</dark_gray> <aqua><n>. <text></aqua> <dark_gray>⁄⁄ потом: <then></dark_gray>"
+  onpc-emotion: "<dark_gray>  ›</dark_gray> <white><id></white> <gray><name></gray>"
+  onpc-help: |-
+    <prefix><white>Свои NPC</white> <gray>– всё это есть и в окнах: /onpc</gray>
+    <aqua>/onpc create</aqua> <gray>имя · </gray><aqua>edit · select · list · delete · here · play</aqua>
+    <aqua>/onpc name · skin · zoom</aqua> <gray>– имя, скин по нику, зум камеры 50–200</gray>
+    <aqua>/onpc dialog</aqua> <gray>– прочитать диалог с номерами</gray>
+    <aqua>/onpc line add</aqua> <gray>текст · </gray><aqua>line emotion</aqua> <gray>номер эмоция · </gray><aqua>line zoom · set · remove</aqua>
+    <aqua>/onpc answer add</aqua> <gray>текст · </gray><aqua>answer then</aqua> <gray>номер куда</gray>
+    <aqua>/onpc reply</aqua> <gray>номер_ответа </gray><aqua>add</aqua> <gray>что скажет NPC</gray>
+    <aqua>/onpc topic open</aqua> <gray>тема · </gray><aqua>/onpc emotions</aqua> <gray>– список эмоций</gray>
+    <aqua>/npcroute record</aqua> <gray>– пройди путь сам, затем </gray><aqua>/npcroute stop</aqua>
   # Резервные копии
   backup-started: "<prefix><gray>Делаю копию данных…</gray>"
   backup-busy: "<prefix><gray>Копия уже делается.</gray>"

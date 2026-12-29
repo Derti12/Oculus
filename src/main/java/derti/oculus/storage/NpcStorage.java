@@ -1,9 +1,8 @@
 package derti.oculus.storage;
 
 import derti.oculus.applications.npc.Npc;
+import derti.oculus.applications.npc.NpcCard;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +11,7 @@ import java.util.Set;
 import java.util.logging.Logger;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** npcs.yml: where the mechanics stand. */
+/** npcs.yml: where the NPCs stand and what was set up for them. */
 public final class NpcStorage {
 
     private final Path file;
@@ -26,8 +25,8 @@ public final class NpcStorage {
     }
 
     /** Those that were saved without an id, or twice with the same one, get one that stays. */
-    public List<Npc> load() {
-        List<Npc> npcs = new ArrayList<>();
+    public Map<Npc, NpcCard> load() {
+        Map<Npc, NpcCard> npcs = new LinkedHashMap<>();
         Set<String> ids = new HashSet<>();
         boolean changed = false;
         for (Map<?, ?> entry : YamlFiles.load(file, logger).getMapList("npcs")) {
@@ -39,7 +38,7 @@ public final class NpcStorage {
                     id = Npc.newId();
                 }
                 changed |= !id.equals(entry.get("id"));
-                npcs.add(new Npc(id, world, x.doubleValue(), y.doubleValue(), z.doubleValue(), yaw.floatValue()));
+                npcs.put(new Npc(id, world, x.doubleValue(), y.doubleValue(), z.doubleValue(), yaw.floatValue()), NpcCard.read(entry));
             } else {
                 logger.warning("npcs.yml: skipping invalid entry " + entry);
             }
@@ -50,9 +49,10 @@ public final class NpcStorage {
         return npcs;
     }
 
-    public void save(Collection<Npc> npcs) {
+    public void save(Map<Npc, NpcCard> npcs) {
         YamlConfiguration yaml = new YamlConfiguration();
-        yaml.set("npcs", npcs.stream().map(npc -> {
+        yaml.set("npcs", npcs.entrySet().stream().map(each -> {
+            Npc npc = each.getKey();
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("id", npc.id());
             entry.put("world", npc.world());
@@ -60,6 +60,7 @@ public final class NpcStorage {
             entry.put("y", npc.y());
             entry.put("z", npc.z());
             entry.put("yaw", (double) npc.yaw());
+            each.getValue().write(entry);
             return entry;
         }).toList());
         writer.write(file, yaml.saveToString());

@@ -47,6 +47,9 @@ final class Catalog {
         gesture(gestures, "scratch", Gesture.SCRATCH, "Чешет затылок");
         gesture(gestures, "look_around", Gesture.LOOK_AROUND, "Оглядывается");
         gesture(gestures, "hands", Gesture.HANDS, "Потирает руки");
+        gesture(gestures, "ponder", Gesture.PONDER, "Ждёт, притопывает");
+        gesture(gestures, "goodbye", Gesture.GOODBYE, "Коротко машет вслед");
+        gesture(gestures, "sleep", Gesture.SLEEP, "Дремлет");
         GESTURE_OPTIONS = List.copyOf(gestures);
 
         List<NpcOption> shots = new ArrayList<>();
@@ -65,6 +68,11 @@ final class Catalog {
     }
 
     private Catalog() {
+    }
+
+    /** What an admin reads; an emotion of another version is shown as it is. */
+    static String emotion(String id) {
+        return GESTURE_OPTIONS.stream().filter(option -> option.id().equals(id)).map(NpcOption::name).findFirst().orElse(id);
     }
 
     private static void gesture(List<NpcOption> options, String id, Gesture gesture, String name) {

@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import derti.oculus.applications.npc.Npc;
+import derti.oculus.applications.npc.NpcCard;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,7 +22,7 @@ class NpcStorageTest {
 
     private List<Npc> load() {
         try (AsyncFileWriter writer = new AsyncFileWriter(Logger.getAnonymousLogger())) {
-            return new NpcStorage(folder, writer, Logger.getAnonymousLogger()).load();
+            return List.copyOf(new NpcStorage(folder, writer, Logger.getAnonymousLogger()).load().keySet());
         }
     }
 
@@ -53,5 +56,28 @@ class NpcStorageTest {
         assertEquals("smith", first.get(1).id());
         assertNotEquals("smith", first.get(2).id());
         assertEquals(first, load());
+    }
+
+    /** Dialogue, emotions, route and skin are there again after a restart. */
+    @Test
+    void whatWasSetUpIsKept() {
+        NpcCard.Line line = new NpcCard.Line("Привет: <player> [nod]", "shrug", 150, false);
+        NpcCard.Answer answer = new NpcCard.Answer("Кто ты?", List.of(line, NpcCard.Line.of("Да так.").withPlayer(true)), "О работе. 2", "cure");
+        NpcCard card = new NpcCard(false, "Борис", new NpcCard.Look("nick", "dGV4", "sig", true), 80,
+                new NpcCard.Route(List.of(new NpcCard.Point(1.5, 64, -2.25, 90, 5), new NpcCard.Point(3, 64, 0, 0, 0)), true, true, 3.1),
+                Map.of(NpcCard.START, new NpcCard.Topic(List.of(line), List.of(answer)), "О работе. 2", new NpcCard.Topic(List.of(), List.of())));
+        Npc npc = new Npc("npc-1", "world", 1, 2, 3, 4);
+        Npc plain = new Npc("mechanic-1", "world", 5, 2, 3, 4);
+        Map<Npc, NpcCard> all = new LinkedHashMap<>();
+        all.put(npc, card);
+        all.put(plain, NpcCard.read(Map.of()));
+        try (AsyncFileWriter writer = new AsyncFileWriter(Logger.getAnonymousLogger())) {
+            new NpcStorage(folder, writer, Logger.getAnonymousLogger()).save(all);
+        }
+        try (AsyncFileWriter writer = new AsyncFileWriter(Logger.getAnonymousLogger())) {
+            Map<Npc, NpcCard> loaded = new NpcStorage(folder, writer, Logger.getAnonymousLogger()).load();
+            assertEquals(all, loaded);
+            assertTrue(loaded.get(plain).mechanic());
+        }
     }
 }

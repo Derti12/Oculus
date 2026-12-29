@@ -1,0 +1,693 @@
+package derti.oculus.applications.npc;
+
+import derti.oculus.Permissions;
+import derti.oculus.api.NpcOption;
+import derti.oculus.applications.npc.NpcCard.Answer;
+import derti.oculus.applications.npc.NpcCard.Line;
+import derti.oculus.applications.npc.NpcCard.Place;
+import derti.oculus.applications.npc.NpcCard.Route;
+import derti.oculus.applications.npc.NpcCard.Topic;
+import derti.oculus.config.Messages;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.dialog.DialogResponseView;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
+import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The settings of an NPC as windows of the game itself: there is room for long texts and they can be typed in place.
+ * Every button of a window with fields saves them first, so nothing that was typed is lost.
+ */
+public final class NpcEditor {
+
+    private static final int WIDE = 310;
+    private static final int HALF = 150;
+    private static final int THIRD = 118;
+    private static final int LABEL = 44;
+    private static final Duration LIFETIME = Duration.ofHours(1);
+
+    private static final String TEXT = "text";
+    private static final String WHO = "who";
+    private static final String ZOOM = "zoom";
+    private static final String NAME = "name";
+    private static final String SKIN = "skin";
+    private static final String SPEED = "speed";
+    private static final String STAY = "stay";
+
+    private final JavaPlugin plugin;
+    private final NpcManager npcs;
+    private final Skins skins;
+    private final Messages messages;
+
+    public NpcEditor(JavaPlugin plugin, NpcManager npcs, Skins skins, Messages messages) {
+        this.plugin = plugin;
+        this.npcs = npcs;
+        this.skins = skins;
+        this.messages = messages;
+    }
+
+    // ── window ───────────────────────────────────────────────────
+
+    /** One window while it is put together. */
+    private final class Window {
+
+        private final Player player;
+        private final TextColor accent;
+        private final Component title;
+        private final List<DialogBody> body = new ArrayList<>();
+        private final List<DialogInput> inputs = new ArrayList<>();
+        private final List<ActionButton> buttons = new ArrayList<>();
+        /** Keeps what was typed, before any button does its work. */
+        private Consumer<DialogResponseView> save = view -> { };
+
+        private Window(Player player, String title) {
+            this.player = player;
+            accent = npcs.theme(player).primary();
+            this.title = Component.text(title, NamedTextColor.WHITE);
+        }
+
+        private Window text(String text) {
+            return text(Component.text(text, NamedTextColor.GRAY));
+        }
+
+        private Window text(Component text) {
+            body.add(DialogBody.plainMessage(text, WIDE));
+            return this;
+        }
+
+        private Window input(DialogInput input) {
+            inputs.add(input);
+            return this;
+        }
+
+        private Window field(String key, String label, String value, int length) {
+            return input(DialogInput.text(key, Component.text(label, NamedTextColor.GRAY)).width(WIDE).maxLength(length)
+                    .initial(cut(value, length)).build());
+        }
+
+        private Window area(String key, String label, String value) {
+            return input(DialogInput.text(key, Component.text(label, NamedTextColor.GRAY)).width(WIDE).maxLength(NpcCard.TEXT_LENGTH)
+                    .initial(cut(value, NpcCard.TEXT_LENGTH)).multiline(TextDialogInput.MultilineOptions.create(8, 70)).build());
+        }
+
+        private Window range(String key, String label, float from, float to, float step, float value) {
+            return input(DialogInput.numberRange(key, Component.text(label), from, to).width(WIDE).step(step)
+                    .initial(Math.clamp(value, from, to)).build());
+        }
+
+        private Window button(Component label, String tip, int width, Consumer<Player> action) {
+            buttons.add(make(label, tip, width, action));
+            return this;
+        }
+
+        private Window button(String label, String tip, int width, Consumer<Player> action) {
+            return button(Component.text(label, NamedTextColor.WHITE), tip, width, action);
+        }
+
+        private Window accent(String label, String tip, int width, Consumer<Player> action) {
+            return button(Component.text(label, accent), tip, width, action);
+        }
+
+        private Window danger(String label, String tip, int width, Consumer<Player> action) {
+            return button(Component.text(label, NamedTextColor.RED), tip, width, action);
+        }
+
+        private ActionButton make(Component label, String tip, int width, Consumer<Player> action) {
+            Consumer<DialogResponseView> keep = view -> save.accept(view);
+            return ActionButton.builder(label).tooltip(tip.isEmpty() ? null : Component.text(tip, NamedTextColor.GRAY)).width(width)
+                    .action(DialogAction.customClick((view, audience) -> clicked(player, view, keep, action),
+                            ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).lifetime(LIFETIME).build())).build();
+        }
+
+        /** @param exit what the button at the bottom does; Escape only closes the window */
+        private void open(int columns, String exit, Consumer<Player> back) {
+            ActionButton last = make(Component.text(exit, NamedTextColor.GRAY), "", HALF, back);
+            Dialog dialog = Dialog.create(factory -> factory.empty()
+                    .base(DialogBase.builder(title).canCloseWithEscape(true).pause(false)
+                            .afterAction(DialogBase.DialogAfterAction.WAIT_FOR_RESPONSE).body(body).inputs(inputs).build())
+                    .type(buttons.isEmpty() ? DialogType.notice(last) : DialogType.multiAction(buttons, last, columns)));
+            player.showDialog(dialog);
+        }
+    }
+
+    /** The client waits for another window or for the end of this one, whatever happens. */
+    private void clicked(Player player, DialogResponseView view, Consumer<DialogResponseView> save, Consumer<Player> action) {
+        if (!plugin.getServer().isPrimaryThread()) {
+            plugin.getServer().getScheduler().runTask(plugin, () -> clicked(player, view, save, action));
+            return;
+        }
+        if (!player.isOnline()) {
+            return;
+        }
+        if (!player.hasPermission(Permissions.NPC_ADMIN)) {
+            player.closeDialog();
+            messages.send(player, "no-permission");
+            return;
+        }
+        save.accept(view);
+        action.accept(player);
+    }
+
+    private static String cut(String text, int length) {
+        return text.length() <= length ? text : text.substring(0, length);
+    }
+
+    private static String label(String text, int length) {
+        return text.length() <= length ? text : text.substring(0, length - 1).stripTrailing() + "…";
+    }
+
+    private void note(Player player, String text) {
+        messages.send(player, "npc-note", Placeholder.unparsed("text", text));
+    }
+
+    /** @return {@code false} when somebody removed him meanwhile; then the list is open */
+    private boolean gone(Player player, String id) {
+        if (npcs.find(id) != null) {
+            return false;
+        }
+        list(player);
+        return true;
+    }
+
+    private String name(String id) {
+        Npc npc = npcs.find(id);
+        return npc == null ? id : npcs.name(npc);
+    }
+
+    // ── NPCs ─────────────────────────────────────────────────────
+
+    public void list(Player player) {
+        Window window = new Window(player, "NPC");
+        window.text(npcs.npcs().isEmpty() ? "NPC пока нет. Встань туда, где он должен стоять, и создай первого."
+                : "Выбери, кого настроить. То же самое: присядь и нажми ПКМ по NPC.");
+        for (Npc npc : npcs.npcs()) {
+            NpcCard card = npcs.card(npc.id());
+            Location place = npcs.place(npc.id());
+            String far = place != null && place.getWorld().equals(player.getWorld())
+                    ? " · " + Math.round(place.distance(player.getLocation())) + " м" : " · " + npc.world();
+            window.button(npcs.name(npc) + far, (card.mechanic() ? "Механик: ставит импланты" : "Свой NPC") + "\n" + npc.id(), WIDE,
+                    p -> open(p, npc.id()));
+        }
+        window.accent("+ Создать NPC здесь", "Он встанет на твоё место и будет смотреть туда же", WIDE, this::create);
+        window.open(1, "Закрыть", Player::closeDialog);
+    }
+
+    private void create(Player player) {
+        Window window = new Window(player, "Новый NPC");
+        window.text("Он появится там, где ты стоишь, и будет смотреть туда же.");
+        window.field(NAME, "Имя", "", NpcCard.NAME_LENGTH);
+        String[] name = {""};
+        window.save = view -> name[0] = text(view, NAME, "");
+        window.accent("Создать", "", HALF, p -> {
+            if (name[0].isBlank()) {
+                create(p);
+            } else {
+                open(p, npcs.create(p.getLocation(), name[0].strip()).id());
+            }
+        });
+        window.open(1, "Назад", this::list);
+    }
+
+    public void open(Player player, String id) {
+        if (gone(player, id)) {
+            return;
+        }
+        NpcCard card = npcs.card(id);
+        Window window = new Window(player, name(id));
+        if (card.mechanic()) {
+            window.text(card.speaks() ? "Это механик со своим диалогом: вместо обычного разговора он говорит то, что ты написал."
+                    : "Это механик: пока диалог пуст, он говорит как обычно и ставит импланты.");
+        }
+        int lines = card.topics().values().stream().mapToInt(topic -> topic.lines().size()).sum();
+        int answers = card.topics().values().stream().mapToInt(topic -> topic.answers().size()).sum();
+        window.text("Реплик: " + lines + " · ответов: " + answers + " · тем: " + card.topicNames().size() + "\nМаршрут: "
+                + (card.route().points().isEmpty() ? "нет" : card.route().points().size() + " точек, " + (card.route().on() ? "ходит" : "стоит"))
+                + "\nСкин: " + Skins.label(card.look()) + " · зум камеры: " + card.zoom() + "%");
+        window.accent("Диалог", "Что он говорит и что ему отвечают", HALF, p -> topic(p, id, NpcCard.START));
+        window.accent("Маршрут", "Где он ходит", HALF, p -> route(p, id));
+        window.button("Имя, скин, камера", "", HALF, p -> look(p, id));
+        window.button("▶ Поговорить", "Как увидит игрок. Подойди к нему ближе 6 блоков", HALF, p -> rehearse(p, id, null, q -> open(q, id)));
+        window.button("Поставить сюда", "Новое место – там, где ты стоишь", HALF, p -> {
+            if (!npcs.settle(id, p.getLocation())) {
+                note(p, "Сейчас не получится: он с кем-то говорит.");
+            }
+            open(p, id);
+        });
+        window.button("Перейти к нему", "", HALF, p -> {
+            p.closeDialog();
+            Location place = npcs.place(id);
+            if (place != null) {
+                p.teleportAsync(place.add(0, 0.1, 0));
+            }
+        });
+        window.danger("Удалить", "", HALF, p -> delete(p, id));
+        window.button("Все NPC", "", HALF, this::list);
+        window.open(2, "Закрыть", Player::closeDialog);
+    }
+
+    private void delete(Player player, String id) {
+        Window window = new Window(player, "Удалить: " + name(id) + "?");
+        window.text("Вместе с ним пропадут диалог и маршрут. Вернуть их можно только из резервной копии.");
+        window.danger("Удалить", "", HALF, p -> {
+            Npc npc = npcs.find(id);
+            if (npc != null) {
+                npcs.remove(npc);
+            }
+            list(p);
+        });
+        window.open(1, "Назад", p -> open(p, id));
+    }
+
+    private void look(Player player, String id) {
+        if (gone(player, id)) {
+            return;
+        }
+        NpcCard card = npcs.card(id);
+        String skin = Skins.label(card.look());
+        Window window = new Window(player, "Имя, скин, камера");
+        window.field(NAME, "Имя", name(id), NpcCard.NAME_LENGTH);
+        window.field(SKIN, "Скин: ник игрока, «" + Skins.MECHANIC + "» или «" + Skins.USUAL + "»", skin, 16);
+        window.range(ZOOM, "Зум камеры, %", NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX, 10, card.zoom());
+        window.text("Зум: больше 100 – камера ближе к NPC, меньше – дальше. Ракурсы плагин выбирает сам.");
+        if (!npcs.skinsWork()) {
+            window.text("Скин по нику с анимациями видно, только если Oculus сам раздаёт ресурспак (resource-pack.host.enabled). Сейчас это "
+                    + "выключено: с таким скином NPC будет обычным манекеном.");
+        }
+        String[] wanted = {skin};
+        window.save = view -> {
+            String name = text(view, NAME, "").strip();
+            int zoom = number(view, ZOOM, card.zoom());
+            npcs.update(id, now -> (name.isEmpty() || name.equals(name(id)) ? now : now.withName(name)).withZoom(zoom));
+            wanted[0] = text(view, SKIN, skin).strip();
+        };
+        window.accent("Сохранить", "", HALF, p -> {
+            if (wanted[0].equalsIgnoreCase(skin)) {
+                open(p, id);
+                return;
+            }
+            skins.find(wanted[0], found -> {
+                if (found.problem() == null) {
+                    npcs.update(id, now -> now.withLook(found.look()));
+                } else {
+                    note(p, found.problem());
+                }
+                if (p.isOnline()) {
+                    open(p, id);
+                }
+            });
+        });
+        window.open(1, "Назад", p -> open(p, id));
+    }
+
+    // ── dialogue ─────────────────────────────────────────────────
+
+    static String topicLabel(String topic) {
+        return topic.equals(NpcCard.START) ? "Начало" : topic;
+    }
+
+    static String then(NpcCard card, Answer answer) {
+        return switch (answer.then()) {
+            case NpcCard.AGAIN -> "снова этот вопрос";
+            case NpcCard.END -> "конец разговора";
+            default -> "тема «" + topicLabel(answer.then()) + "»" + (card.topicNames().contains(answer.then()) ? "" : " (её нет!)");
+        };
+    }
+
+    private Component line(Window window, int number, Line line) {
+        Component text = Component.text(number + ". ", NamedTextColor.DARK_GRAY)
+                .append(Component.text((line.player() ? "Игрок: " : "") + label(line.text(), LABEL), NamedTextColor.WHITE));
+        return line.emotion().isEmpty() ? text : text.append(Component.text("  ☺", window.accent));
+    }
+
+    private static String tip(Line line) {
+        return line.text() + "\n\nЭмоция: " + (line.emotion().isEmpty() ? "нет, просто стоит" : Catalog.emotion(line.emotion()))
+                + (line.zoom() == NpcCard.ZOOM_USUAL ? "" : "\nЗум: " + line.zoom() + "%");
+    }
+
+    public void topic(Player player, String id, String topic) {
+        if (gone(player, id)) {
+            return;
+        }
+        NpcCard card = npcs.card(id);
+        Topic now = card.topic(topic);
+        Window window = new Window(player, name(id) + " · " + topicLabel(topic));
+        if (now.empty()) {
+            window.text("Здесь пусто. Добавь первую реплику.");
+        } else if (now.answers().isEmpty()) {
+            window.text("Ответов нет: после реплик разговор закончится.");
+        }
+        lines(window, id, new Place(topic, -1), now.lines());
+        for (int i = 0; i < now.answers().size(); i++) {
+            int index = i;
+            Answer answer = now.answers().get(i);
+            window.button(Component.text("› ", window.accent).append(Component.text(label(answer.text(), LABEL - 2), window.accent)),
+                    "Ответ игрока. Реплик после него: " + answer.reply().size() + "\nПотом: " + then(card, answer), WIDE, p -> answer(p, id, topic, index));
+        }
+        if (now.answers().size() < NpcCard.MAX_ANSWERS) {
+            window.button("+ Ответ игрока", "Что игрок сможет выбрать. Не больше " + NpcCard.MAX_ANSWERS, WIDE, p -> {
+                npcs.update(id, each -> each.editAnswers(topic, answers -> answers.add(Answer.of(""))));
+                answer(p, id, topic, now.answers().size());
+            });
+        }
+        window.button("Темы (" + card.topicNames().size() + ")", "Части диалога, между которыми ведут ответы", WIDE, p -> topics(p, id));
+        window.button("▶ Проверить с начала", "Подойди к нему ближе 6 блоков", WIDE, p -> rehearse(p, id, null, q -> topic(q, id, topic)));
+        window.open(1, "Назад", p -> open(p, id));
+    }
+
+    /** Buttons of the lines and the one for another line. */
+    private void lines(Window window, String id, Place place, List<Line> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            int index = i;
+            window.button(line(window, i + 1, lines.get(i)), tip(lines.get(i)), WIDE, p -> line(p, id, place, index));
+        }
+        if (lines.size() < NpcCard.MAX_LINES) {
+            window.button("+ Реплика", place.answer() < 0 ? "Что он скажет" : "Что он скажет на этот ответ", WIDE, p -> {
+                npcs.update(id, each -> each.editLines(place, all -> all.add(Line.of(""))));
+                line(p, id, place, npcs.card(id).lines(place).size() - 1);
+            });
+        }
+    }
+
+    private void parent(Player player, String id, Place place) {
+        // A line without words was only begun.
+        npcs.update(id, card -> card.editLines(place, all -> all.removeIf(line -> line.text().isBlank())));
+        if (place.answer() < 0) {
+            topic(player, id, place.topic());
+        } else {
+            answer(player, id, place.topic(), place.answer());
+        }
+    }
+
+    public void line(Player player, String id, Place place, int index) {
+        if (gone(player, id)) {
+            return;
+        }
+        List<Line> lines = npcs.card(id).lines(place);
+        if (index < 0 || index >= lines.size()) {
+            parent(player, id, place);
+            return;
+        }
+        Line line = lines.get(index);
+        Window window = new Window(player, "Реплика " + (index + 1));
+        window.area(TEXT, "Текст", line.text());
+        window.input(DialogInput.singleOption(WHO, Component.text("Говорит"), List.of(
+                SingleOptionDialogInput.OptionEntry.create("npc", Component.text(label(name(id), 20)), !line.player()),
+                SingleOptionDialogInput.OptionEntry.create("player", Component.text("Игрок"), line.player()))).width(WIDE).build());
+        window.range(ZOOM, "Зум камеры, %", NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX, 10, line.zoom());
+        window.save = view -> npcs.update(id, card -> card.editLine(place, index, now -> now.withText(oneLine(text(view, TEXT, now.text())))
+                .withPlayer("player".equals(text(view, WHO, now.player() ? "player" : "npc"))).withZoom(number(view, ZOOM, now.zoom()))));
+        window.accent("Эмоция: " + (line.emotion().isEmpty() ? "нет" : Catalog.emotion(line.emotion())),
+                "Без эмоции он просто стоит", WIDE, p -> emotions(p, id, place, index));
+        window.button("▶ Показать", "Эту реплику вместе с эмоцией и камерой. Подойди к нему ближе 6 блоков", WIDE, p -> {
+            List<Line> now = npcs.card(id).lines(place);
+            rehearse(p, id, index < now.size() ? List.of(now.get(index)) : List.of(), q -> line(q, id, place, index));
+        });
+        window.accent("+ Следующая реплика", "Сохранить эту и написать ещё одну", WIDE, p -> {
+            if (npcs.card(id).lines(place).size() >= NpcCard.MAX_LINES) {
+                parent(p, id, place);
+                return;
+            }
+            npcs.update(id, card -> card.editLines(place, all -> all.add(Math.min(index + 1, all.size()), Line.of(""))));
+            line(p, id, place, index + 1);
+        });
+        if (index > 0) {
+            window.button("↑ Выше", "", WIDE, p -> {
+                npcs.update(id, card -> card.editLines(place, all -> NpcCard.shift(all, index, -1)));
+                line(p, id, place, index - 1);
+            });
+        }
+        if (index < lines.size() - 1) {
+            window.button("↓ Ниже", "", WIDE, p -> {
+                npcs.update(id, card -> card.editLines(place, all -> NpcCard.shift(all, index, 1)));
+                line(p, id, place, index + 1);
+            });
+        }
+        window.danger("Удалить реплику", "", WIDE, p -> {
+            npcs.update(id, card -> card.editLines(place, all -> {
+                if (index < all.size()) {
+                    all.remove(index);
+                }
+            }));
+            parent(p, id, place);
+        });
+        window.open(1, "Готово", p -> parent(p, id, place));
+    }
+
+    private void emotions(Player player, String id, Place place, int index) {
+        List<Line> lines = npcs.card(id).lines(place);
+        if (gone(player, id) || index >= lines.size()) {
+            return;
+        }
+        String now = lines.get(index).emotion();
+        Window window = new Window(player, "Эмоция");
+        window.text("«" + label(lines.get(index).text(), 120) + "»");
+        BiConsumer<Player, String> pick = (p, emotion) -> {
+            npcs.update(id, card -> card.editLine(place, index, line -> line.withEmotion(emotion)));
+            line(p, id, place, index);
+        };
+        window.button(Component.text("Без эмоции", now.isEmpty() ? window.accent : NamedTextColor.WHITE), "Просто стоит", THIRD, p -> pick.accept(p, ""));
+        for (NpcOption option : Catalog.GESTURE_OPTIONS) {
+            if (!option.id().equals("stand")) { // the same as none
+                window.button(Component.text(option.name(), option.id().equals(now) ? window.accent : NamedTextColor.WHITE), option.id(), THIRD,
+                        p -> pick.accept(p, option.id()));
+            }
+        }
+        window.open(3, "Назад", p -> line(p, id, place, index));
+    }
+
+    public void answer(Player player, String id, String topic, int index) {
+        if (gone(player, id)) {
+            return;
+        }
+        NpcCard card = npcs.card(id);
+        List<Answer> answers = card.topic(topic).answers();
+        if (index < 0 || index >= answers.size()) {
+            topic(player, id, topic);
+            return;
+        }
+        Answer answer = answers.get(index);
+        Window window = new Window(player, "Ответ игрока " + (index + 1));
+        window.field(TEXT, "Текст ответа, до " + NpcCard.ANSWER_LENGTH + " букв", answer.text(), 60);
+        window.save = view -> npcs.update(id, each -> each.editAnswer(topic, index, now -> now.withText(oneLine(text(view, TEXT, now.text())))));
+        window.text("Игрок скажет это вслух, а NPC ответит:");
+        lines(window, id, new Place(topic, index), answer.reply());
+        window.accent("Потом: " + then(card, answer), "Куда ведёт этот ответ", WIDE, p -> after(p, id, topic, index));
+        window.button("Действие: " + action(answer.action()), "Что NPC сделает после своих слов", WIDE, p -> actions(p, id, topic, index));
+        if (index > 0) {
+            window.button("↑ Выше", "", WIDE, p -> {
+                npcs.update(id, each -> each.editAnswers(topic, all -> NpcCard.shift(all, index, -1)));
+                answer(p, id, topic, index - 1);
+            });
+        }
+        window.danger("Удалить ответ", "", WIDE, p -> {
+            npcs.update(id, each -> each.editAnswers(topic, all -> {
+                if (index < all.size()) {
+                    all.remove(index);
+                }
+            }));
+            topic(p, id, topic);
+        });
+        window.open(1, "Готово", p -> {
+            npcs.update(id, each -> each.editAnswers(topic, all -> all.removeIf(one -> one.text().isBlank() && one.reply().isEmpty())));
+            topic(p, id, topic);
+        });
+    }
+
+    static String action(String action) {
+        return Catalog.ACTION_OPTIONS.stream().filter(option -> option.id().equals(action)).map(NpcOption::name).findFirst().orElse("нет");
+    }
+
+    private void actions(Player player, String id, String topic, int index) {
+        Window window = new Window(player, "Действие");
+        window.text("Если сделать это нельзя (имплант уже стоит, не хватает денег), NPC откажет словами механика.");
+        Consumer<String> set = action -> npcs.update(id, card -> card.editAnswer(topic, index, answer -> answer.withAction(action)));
+        window.button("Ничего", "", WIDE, p -> {
+            set.accept("");
+            answer(p, id, topic, index);
+        });
+        for (NpcOption option : Catalog.ACTION_OPTIONS) {
+            window.button(option.name(), "", WIDE, p -> {
+                set.accept(option.id());
+                answer(p, id, topic, index);
+            });
+        }
+        window.open(1, "Назад", p -> answer(p, id, topic, index));
+    }
+
+    private void after(Player player, String id, String topic, int index) {
+        NpcCard card = npcs.card(id);
+        Window window = new Window(player, "Что потом?");
+        BiConsumer<Player, String> pick = (p, then) -> {
+            npcs.update(id, each -> each.editAnswer(topic, index, answer -> answer.withThen(then)));
+            answer(p, id, topic, index);
+        };
+        window.button("Снова этот вопрос", "Игрок опять увидит все ответы", WIDE, p -> pick.accept(p, NpcCard.AGAIN));
+        window.button("Конец разговора", "", WIDE, p -> pick.accept(p, NpcCard.END));
+        for (String each : card.topicNames()) {
+            window.button("Тема «" + topicLabel(each) + "»", "", WIDE, p -> pick.accept(p, each));
+        }
+        newTopic(window, id, (p, name) -> {
+            npcs.update(id, each -> each.editAnswer(topic, index, answer -> answer.withThen(name)));
+            topic(p, id, name);
+        }, p -> after(p, id, topic, index));
+        window.open(1, "Назад", p -> answer(p, id, topic, index));
+    }
+
+    /** A field for a name and the button that makes it a topic. */
+    private void newTopic(Window window, String id, BiConsumer<Player, String> then, Consumer<Player> wrong) {
+        window.field(NAME, "Название новой темы", "", NpcCard.NAME_LENGTH);
+        String[] typed = {""};
+        window.save = view -> typed[0] = text(view, NAME, "");
+        window.accent("+ Новая тема", "Сначала впиши название в поле", WIDE, p -> {
+            String name = NpcCard.topicName(typed[0]);
+            if (name == null) {
+                wrong.accept(p);
+                return;
+            }
+            npcs.update(id, card -> card.topics().containsKey(name) ? card : card.withTopic(name, card.topic(name)));
+            then.accept(p, name);
+        });
+    }
+
+    private void topics(Player player, String id) {
+        if (gone(player, id)) {
+            return;
+        }
+        NpcCard card = npcs.card(id);
+        Window window = new Window(player, name(id) + " · темы");
+        window.text("Разговор начинается с «Начала». В другие темы ведут ответы игрока.");
+        for (String each : card.topicNames()) {
+            window.button(topicLabel(each), "Реплик: " + card.topic(each).lines().size() + ", ответов: " + card.topic(each).answers().size(), WIDE,
+                    p -> topic(p, id, each));
+        }
+        newTopic(window, id, (p, name) -> topic(p, id, name), p -> topics(p, id));
+        for (String each : card.topicNames()) {
+            if (!each.equals(NpcCard.START)) {
+                window.danger("Удалить «" + each + "»", "Ответы, которые вели сюда, закончат разговор", WIDE, p -> {
+                    npcs.update(id, now -> now.withoutTopic(each));
+                    topics(p, id);
+                });
+            }
+        }
+        window.open(1, "Назад", p -> topic(p, id, NpcCard.START));
+    }
+
+    /** Closes the window, shows it, and opens the window again. */
+    private void rehearse(Player player, String id, @Nullable List<Line> lines, Consumer<Player> back) {
+        player.closeDialog();
+        List<Line> said = lines == null ? null : lines.stream().filter(line -> !line.text().isBlank()).toList();
+        if (!npcs.rehearse(player, id, said, () -> back.accept(player))) {
+            note(player, "Не получилось показать. Подойди к NPC ближе 6 блоков, встань на землю и проверь, что текст не пустой.");
+        }
+    }
+
+    // ── route ────────────────────────────────────────────────────
+
+    public void route(Player player, String id) {
+        if (gone(player, id)) {
+            return;
+        }
+        Route route = npcs.card(id).route();
+        int size = route.points().size();
+        Window window = new Window(player, name(id) + " · маршрут");
+        window.text(size == 0 ? "Маршрута нет. Проще всего записать: нажми кнопку, пройди путь сам и введи /npcroute stop."
+                : "Точек: " + size + (route.on() ? ". Он ходит." : ". Он стоит."));
+        window.range(SPEED, "Скорость, блоков в секунду", (float) Route.SPEED_MIN, (float) Route.SPEED_MAX, 0.1f, (float) route.speed());
+        if (size > 0) {
+            window.range(STAY, "Ждать на последней точке, секунд", 0, 60, 1, route.points().getLast().stay());
+        }
+        window.save = view -> npcs.update(id, card -> {
+            Route now = card.route();
+            double speed = Math.round(decimal(view, SPEED, (float) now.speed()) * 10) / 10.0;
+            now = now.withSpeed(speed);
+            if (now.points().size() == size && size > 0) {
+                List<NpcCard.Point> points = new ArrayList<>(now.points());
+                int stay = number(view, STAY, points.getLast().stay());
+                if (Math.min(60, points.getLast().stay()) != stay) { // a longer one that was typed stays
+                    points.set(size - 1, points.getLast().withStay(stay));
+                    now = now.withPoints(points);
+                }
+            }
+            return card.withRoute(now);
+        });
+        window.accent("● Записать, пройдя самому", "Где постоишь дольше двух секунд, там постоит и он", HALF, p -> {
+            p.closeDialog();
+            startRecording(p, id);
+        });
+        window.button("+ Точка здесь", "Добавить в конец место, где ты стоишь", HALF, p -> {
+            npcs.addPoint(p, id);
+            route(p, id);
+        });
+        if (size > 0) {
+            window.button(route.on() ? "Остановить" : "Пустить ходить", route.on() ? "Он вернётся на своё место" : "", HALF, p -> {
+                npcs.update(id, card -> card.withRoute(card.route().withOn(!card.route().on())));
+                route(p, id);
+            });
+            window.button(route.circle() ? "Порядок: по кругу" : "Порядок: туда и обратно", "", HALF, p -> {
+                npcs.update(id, card -> card.withRoute(card.route().withCircle(!card.route().circle())));
+                route(p, id);
+            });
+            window.button("Показать путь", "Точки в воздухе на 20 секунд, видишь только ты", HALF, p -> {
+                p.closeDialog();
+                npcs.showRoute(p, id);
+            });
+            window.button("Убрать последнюю", "", HALF, p -> {
+                npcs.update(id, card -> card.withRoute(card.route().withPoints(card.route().points().subList(0, Math.max(0, card.route().points().size() - 1)))));
+                route(p, id);
+            });
+            window.danger("Стереть маршрут", "", HALF, p -> {
+                npcs.update(id, card -> card.withRoute(card.route().withPoints(List.of())));
+                route(p, id);
+            });
+        }
+        window.open(2, "Назад", p -> open(p, id));
+    }
+
+    public void startRecording(Player player, String id) {
+        note(player, !npcs.record(player, id) ? "NPC стоит в другом мире." : "Запись пошла: иди тем путём, каким должен ходить NPC. Закончить: /npcroute stop, отменить: /npcroute cancel.");
+    }
+
+    // ── answers of the client ────────────────────────────────────
+
+    private static String oneLine(String text) {
+        return text.replaceAll("\\s+", " ").strip();
+    }
+
+    private static String text(DialogResponseView view, String key, String otherwise) {
+        String text = view.getText(key);
+        return text == null ? otherwise : text;
+    }
+
+    private static float decimal(DialogResponseView view, String key, float otherwise) {
+        Float value = view.getFloat(key);
+        return value == null || !Float.isFinite(value) ? otherwise : value;
+    }
+
+    private static int number(DialogResponseView view, String key, int otherwise) {
+        return Math.round(decimal(view, key, otherwise));
+    }
+
+    static String speed(double speed) {
+        return String.format(Locale.ROOT, "%.1f", speed);
+    }
+}

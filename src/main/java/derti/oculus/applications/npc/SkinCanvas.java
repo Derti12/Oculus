@@ -5,9 +5,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Colors for the blank body in the pack ({@code npc/any/}): each pixel of a skin is a white face of the model, and
@@ -21,12 +23,16 @@ final class SkinCanvas {
     /** The game does not draw what is more transparent. */
     private static final int VISIBLE = 26;
 
-    /** @param flags which tiles of the upper layer there are */
+    /** @param flags which pieces of the upper layer there are */
     record Paint(int[] colors, boolean[] flags) {
     }
 
-    /** @param base pixels of the lower layer; @param tiles pairs: a pixel of the upper layer and the one under it */
-    private record Limb(int[] base, List<int[]> tiles) {
+    /**
+     * @param base  pixels of the lower layer
+     * @param upper pairs: a pixel of the upper layer and the one under it
+     * @param flags first 1 when all pixels must be visible, 0 when one is enough; then their numbers among the pairs
+     */
+    private record Limb(int[] base, int[] upper, List<int[]> flags) {
     }
 
     private final Map<String, Limb> limbs = new HashMap<>();
@@ -36,7 +42,7 @@ final class SkinCanvas {
         for (Map.Entry<String, JsonElement> entry : JsonParser.parseString(map).getAsJsonObject().entrySet()) {
             JsonObject limb = entry.getValue().getAsJsonObject();
             limbs.put(entry.getKey(), new Limb(numbers(limb.getAsJsonArray("base")),
-                    limb.getAsJsonArray("tiles").asList().stream().map(tile -> numbers(tile.getAsJsonArray())).toList()));
+                    numbers(limb.getAsJsonArray("upper")), limb.getAsJsonArray("flags").asList().stream().map(flag -> numbers(flag.getAsJsonArray())).toList()));
         }
     }
 
@@ -53,19 +59,22 @@ final class SkinCanvas {
         if (parts == null) {
             throw new IllegalArgumentException("no such model: " + limb);
         }
-        int[] colors = new int[parts.base().length + parts.tiles().stream().mapToInt(tile -> tile.length / 2).sum()];
-        boolean[] flags = new boolean[parts.tiles().size()];
+        int[] colors = new int[parts.base().length + parts.upper().length / 2];
         int next = 0;
         for (int pixel : parts.base()) {
             colors[next++] = color(skin, pixel) & 0xFFFFFF;
         }
+        boolean[] visible = new boolean[parts.upper().length / 2];
+        for (int i = 0; i < visible.length; i++) {
+            int upper = color(skin, parts.upper()[2 * i]);
+            visible[i] = upper >>> 24 >= VISIBLE;
+            colors[next++] = over(upper, color(skin, parts.upper()[2 * i + 1]));
+        }
+        boolean[] flags = new boolean[parts.flags().size()];
         for (int i = 0; i < flags.length; i++) {
-            int[] tile = parts.tiles().get(i);
-            for (int at = 0; at < tile.length; at += 2) {
-                int upper = color(skin, tile[at]);
-                flags[i] |= upper >>> 24 >= VISIBLE;
-                colors[next++] = over(upper, color(skin, tile[at + 1]));
-            }
+            int[] flag = parts.flags().get(i);
+            IntStream pixels = Arrays.stream(flag, 1, flag.length);
+            flags[i] = flag[0] == 1 ? pixels.allMatch(pixel -> visible[pixel]) : pixels.anyMatch(pixel -> visible[pixel]);
         }
         return new Paint(colors, flags);
     }
@@ -74,7 +83,7 @@ final class SkinCanvas {
         return skin.getRGB(pixel % 64, pixel / 64);
     }
 
-    /** A model has no transparent colors, so a hole shows what is under it. */
+    /** A model has no half transparent colors, so they are mixed with what is under them. */
     private static int over(int upper, int lower) {
         int alpha = upper >>> 24 >= VISIBLE ? upper >>> 24 : 0;
         int mixed = 0;

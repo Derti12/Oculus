@@ -1,0 +1,1 @@
+{"textures":{"w":"oculus:item/npc/white","particle":"oculus:item/npc/white"},"elements":[{"from":[6.73,9.2025,5.73],"to":[6.73,10.27,6.865],"faces":{"west":{"uv":[0,0,16,16],"texture":"#w","tintindex":0}}}]}

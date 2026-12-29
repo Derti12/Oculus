@@ -43,27 +43,67 @@ class SkinCanvasTest {
         return skin;
     }
 
+    /** What the client draws of an item model with these flags: the models and where they are moved to. */
+    private static void drawn(JsonObject model, boolean[] flags, List<JsonObject> to) {
+        switch (model.get("type").getAsString()) {
+            case "minecraft:composite" -> model.getAsJsonArray("models").forEach(each -> drawn(each.getAsJsonObject(), flags, to));
+            case "minecraft:condition" -> drawn(model.getAsJsonObject(flags[model.get("index").getAsInt()] ? "on_true" : "on_false"), flags, to);
+            case "minecraft:model" -> to.add(model);
+            default -> assertEquals("minecraft:empty", model.get("type").getAsString());
+        }
+    }
+
+    /** Every pixel there is on the skin is drawn once and in its color, and no hole is filled. */
     @Test
-    void colorsFitTheModels() throws Exception {
+    void upperLayerIsAsOnTheSkin() throws Exception {
         SkinCanvas canvas = new SkinCanvas(Files.readString(ASSETS.resolve("skin_map.json")));
         List<String> limbs = new ArrayList<>(Part.USUAL.stream().map(Part::model).toList());
         limbs.addAll(List.of("wide/right_arm", "wide/left_arm", "wide/right_forearm", "wide/left_forearm"));
-        for (String limb : limbs) {
-            SkinCanvas.Paint paint = canvas.paint(skin(), limb);
-            JsonArray models = json("items/npc/any/" + limb + ".json").getAsJsonObject("model").getAsJsonArray("models");
-            assertEquals(models.size() - 1, paint.flags().length, limb);
-            int next = 0;
-            for (JsonElement each : models) {
-                JsonObject model = each.getAsJsonObject();
-                model = model.has("on_true") ? model.getAsJsonObject("on_true") : model;
-                JsonArray tints = model.getAsJsonArray("tints");
-                for (JsonElement tint : tints) {
-                    assertEquals(next++, tint.getAsJsonObject().get("index").getAsInt(), limb);
-                }
-                String file = model.get("model").getAsString().replace("oculus:", "models/") + ".json";
-                assertEquals(tints.size(), json(file).getAsJsonArray("elements").size(), file);
+        java.util.Random random = new java.util.Random(4);
+        for (double full : new double[] {0, 0.03, 0.5, 0.97, 1}) {
+            BufferedImage skin = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+            for (int i = 0; i < 64 * 64; i++) {
+                skin.setRGB(i % 64, i / 64, random.nextDouble() < full ? 0xFF000000 | i : 0);
             }
-            assertEquals(next, paint.colors().length, limb);
+            for (String limb : limbs) {
+                JsonObject entry = json("skin_map.json").getAsJsonObject(limb);
+                int[] base = entry.getAsJsonArray("base").asList().stream().mapToInt(JsonElement::getAsInt).toArray();
+                int[] upper = entry.getAsJsonArray("upper").asList().stream().mapToInt(JsonElement::getAsInt).toArray();
+                SkinCanvas.Paint paint = canvas.paint(skin, limb);
+                List<JsonObject> models = new ArrayList<>();
+                drawn(json("items/npc/any/" + limb + ".json").getAsJsonObject("model"), paint.flags(), models);
+                List<Integer> seen = new ArrayList<>();
+                java.util.Set<String> places = new java.util.HashSet<>();
+                int dots = 0;
+                for (JsonObject model : models) {
+                    JsonArray tints = model.getAsJsonArray("tints");
+                    JsonArray elements = json(model.get("model").getAsString().replace("oculus:", "models/") + ".json").getAsJsonArray("elements");
+                    assertEquals(tints.size(), elements.size(), limb);
+                    JsonArray moved = model.has("transformation") ? model.getAsJsonObject("transformation").getAsJsonArray("translation") : null;
+                    for (JsonElement each : elements) {
+                        JsonObject dot = each.getAsJsonObject();
+                        var face = dot.getAsJsonObject("faces").entrySet().iterator().next();
+                        StringBuilder place = new StringBuilder(face.getKey());
+                        for (int axis = 0; axis < 3; axis++) {
+                            place.append(' ').append(Math.round(20 * (dot.getAsJsonArray("from").get(axis).getAsDouble()
+                                    + (moved == null ? 0 : 16 * moved.get(axis).getAsDouble()))));
+                        }
+                        assertTrue(places.add(place.toString()), limb + ": two pixels at " + place);
+                        seen.add(tints.get(face.getValue().getAsJsonObject().get("tintindex").getAsInt()).getAsJsonObject().get("index").getAsInt());
+                        dots++;
+                    }
+                }
+                List<Integer> wanted = new ArrayList<>();
+                for (int i = 0; i < base.length + upper.length / 2; i++) {
+                    int pixel = i < base.length ? base[i] : upper[2 * (i - base.length)];
+                    if (i < base.length || skin.getRGB(pixel % 64, pixel / 64) != 0) {
+                        wanted.add(i);
+                        assertEquals(skin.getRGB(pixel % 64, pixel / 64) & 0xFFFFFF, paint.colors()[i]);
+                    }
+                }
+                assertEquals(wanted, seen.stream().sorted().toList(), limb + " " + full);
+                assertEquals(wanted.size(), dots);
+            }
         }
     }
 
@@ -86,15 +126,13 @@ class SkinCanvasTest {
     }
 
     @Test
-    void emptyTilesAreLeftOut() throws Exception {
+    void aSinglePixelIsDrawnAlone() throws Exception {
         SkinCanvas.Paint paint = new SkinCanvas(Files.readString(ASSETS.resolve("skin_map.json"))).paint(skin(), "head");
-        int shown = 0;
-        for (boolean flag : paint.flags()) {
-            shown += flag ? 1 : 0;
-        }
-        assertEquals(1, shown);
-        assertTrue(java.util.Arrays.stream(paint.colors()).anyMatch(color -> color == 0xABCDEF));
-        assertTrue(java.util.Arrays.stream(paint.colors()).filter(color -> color == 8 * 64 + 9).count() == 2, "a hole has the color under it");
+        List<JsonObject> models = new ArrayList<>();
+        drawn(json("items/npc/any/head.json").getAsJsonObject("model"), paint.flags(), models);
+        assertEquals(2, models.size());
+        assertEquals("oculus:item/npc/any/head_north_1x1", models.getLast().get("model").getAsString());
+        assertEquals(0xABCDEF, paint.colors()[models.getLast().getAsJsonArray("tints").get(0).getAsJsonObject().get("index").getAsInt()]);
     }
 
     private static final float PIXEL = Build.MERCHANT.scale / 16;

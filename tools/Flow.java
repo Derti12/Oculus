@@ -8,12 +8,12 @@ import java.io.IOException;
  */
 final class Flow {
 
-    private static final int CARD = 122;
-    private static final int BUTTON = 57;
+    private static final int CARD = 120;
+    private static final int BUTTON = 56;
     private static final int LINE = 9;
     private static final int EDGE = 3;
     private static final int CUT = 4;
-    /** 9x9. Again, back, end, to a card that is somewhere else, deeper, more, only this branch, walks, waits, a plate. */
+    /** 9x9. Again, back, end, to a card that is somewhere else, deeper, more, only this branch, walks, waits, a plate, to move it. */
     private static final String[] SIGNS = {
             "-/...x...../..xx...../.xxxxxx../..xx...x./...x...x./.......x./...xxxx../-",
             "-/..x..x.../.xx.xx.../xx.xx..../.xx.xx.../..x..x.../-/-/-",
@@ -24,7 +24,8 @@ final class Flow {
             "-/.xxx.xxx./.x.....x./.x.....x./-/.x.....x./.x.....x./.xxx.xxx./-",
             "-/....x..../.....x.../......x../.xxxxxxx./......x../.....x.../....x..../-",
             "-/..xxxxx../...x.x.../...xxx.../....x..../...xxx.../...x.x.../..xxxxx../-",
-            "-/.xxxxxxx./.x.....x./.x.xxx.x./.x.....x./.x.xx..x./.xxxxxxx./-/-"};
+            "-/.xxxxxxx./.x.....x./.x.xxx.x./.x.....x./.x.xx..x./.xxxxxxx./-/-",
+            "....x..../...xxx.../....x..../.x..x..x./xxxxxxxxx/.x..x..x./....x..../...xxx.../....x...."};
 
     private Flow() {
     }
@@ -38,6 +39,7 @@ final class Flow {
         glyph(font, "answer", answer(), 7, 0xE002);
         glyph(font, "foot", card(LINE + EDGE, false, true, 105), 7, 0xE003);
         glyph(font, "button", button(), 7, 0xE004);
+        glyph(font, "slot", slot(), 7, 0xE005);
         for (int i = 0; i < SIGNS.length; i++) {
             BufferedImage sign = Hud.empty(LINE, LINE);
             Hud.mask(sign, 0, SIGNS[i], LINE);
@@ -56,6 +58,9 @@ final class Flow {
         BufferedImage arrow = Hud.empty(4, LINE);
         Hud.mask(arrow, 0, "-/x.../xx../xxx./xxxx/xxx./xx../x.../-", 4);
         glyph(font, "arrow", arrow, 7, 0xE02C);
+        BufferedImage back = Hud.empty(4, LINE); // for a card further to the left
+        Hud.mask(back, 0, "-/...x/..xx/.xxx/xxxx/.xxx/..xx/...x/-", 4);
+        glyph(font, "arrow_back", back, 7, 0xE02D);
         PackGenerator.write("assets/oculus/font/map.json", font.append("\n  ]\n}\n").toString());
     }
 
@@ -99,6 +104,16 @@ final class Flow {
             fill(image, 4 + i, 2 + i, 4 + i, 6 - i, 235, 240);
         }
         fill(image, CARD - 2, 3, CARD - 1, 5, 255, 255);
+        return image;
+    }
+
+    /** An empty place, while a card is moved. */
+    private static BufferedImage slot() {
+        BufferedImage image = Hud.empty(CARD, LINE);
+        fill(image, 0, 0, CARD - 1, LINE - 1, 120, 40);
+        for (int x = 2; x < CARD; x += 5) {
+            fill(image, x, LINE - 1, x + 1, LINE - 1, 220, 130);
+        }
         return image;
     }
 

@@ -190,11 +190,17 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
      * @param reply  what is said when it was chosen
      * @param then   after that: {@link #AGAIN}, {@link #BACK}, {@link #END} or a topic
      * @param action id of what the NPC does between; empty: nothing
+     * @param spots  where an admin has put the card after it on the map; by the topic the map begins with
      */
-    public record Answer(String text, List<Line> reply, String then, String action) {
+    public record Answer(String text, List<Line> reply, String then, String action, Map<String, Spot> spots) {
 
         public Answer {
             reply = List.copyOf(reply);
+            spots = Map.copyOf(spots);
+        }
+
+        public Answer(String text, List<Line> reply, String then, String action) {
+            this(text, reply, then, action, Map.of());
         }
 
         public static Answer of(String text) {
@@ -202,25 +208,54 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
 
         public Answer withText(String other) {
-            return new Answer(other, reply, then, action);
+            return new Answer(other, reply, then, action, spots);
         }
 
         public Answer withThen(String other) {
-            return new Answer(text, reply, other, action);
+            return new Answer(text, reply, other, action, spots);
         }
 
         public Answer withAction(String other) {
-            return new Answer(text, reply, then, other);
+            return new Answer(text, reply, then, other, spots);
+        }
+
+        Answer withReply(List<Line> other) {
+            return new Answer(text, other, then, action, spots);
+        }
+
+        /** @param spot {@code null}: wherever there is room */
+        Answer withSpot(String root, @Nullable Spot spot) {
+            Map<String, Spot> changed = new LinkedHashMap<>(spots);
+            if (spot == null) {
+                changed.remove(root);
+            } else {
+                changed.put(root, spot);
+            }
+            return new Answer(text, reply, then, action, changed);
         }
     }
 
-    public record Topic(List<Line> lines, List<Answer> answers) {
+    /** A place on the map of the dialogue. @param row counted in lines of text */
+    public record Spot(int column, int row) {
+
+        public Spot {
+            column = Math.clamp(column, 0, DialogMap.COLUMNS - 1);
+            row = Math.clamp(row, 0, DialogMap.MAX_ROWS - 1);
+        }
+    }
+
+    /** @param spot where its card is on the map that begins with it; {@code null}: at the beginning */
+    public record Topic(List<Line> lines, List<Answer> answers, @Nullable Spot spot) {
 
         static final Topic EMPTY = new Topic(List.of(), List.of());
 
         public Topic {
             lines = List.copyOf(lines);
             answers = List.copyOf(answers);
+        }
+
+        public Topic(List<Line> lines, List<Answer> answers) {
+            this(lines, answers, null);
         }
 
         boolean empty() {
@@ -331,7 +366,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         topics.forEach((name, topic) -> {
             if (!name.equals(id)) {
                 left.put(name, new Topic(topic.lines(), topic.answers().stream()
-                        .map(answer -> answer.then().equals(id) ? answer.withThen(END) : answer).toList()));
+                        .map(answer -> answer.then().equals(id) ? answer.withThen(END) : answer).map(answer -> answer.withSpot(id, null)).toList(), topic.spot()));
             }
         });
         return withTopics(left);
@@ -433,14 +468,14 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                     Answer answer = answers.get(place.answer());
                     List<Line> lines = new ArrayList<>(answer.reply());
                     edit.accept(lines);
-                    answers.set(place.answer(), new Answer(answer.text(), lines, answer.then(), answer.action()));
+                    answers.set(place.answer(), answer.withReply(lines));
                 }
             });
         }
         Topic topic = topic(place.topic());
         List<Line> lines = new ArrayList<>(topic.lines());
         edit.accept(lines);
-        return withTopic(place.topic(), new Topic(lines, topic.answers()));
+        return withTopic(place.topic(), new Topic(lines, topic.answers(), topic.spot()));
     }
 
     public NpcCard editLine(Place place, int index, UnaryOperator<Line> edit) {
@@ -455,7 +490,31 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         Topic topic = topic(id);
         List<Answer> answers = new ArrayList<>(topic.answers());
         edit.accept(answers);
-        return withTopic(id, new Topic(topic.lines(), answers));
+        return withTopic(id, new Topic(topic.lines(), answers, topic.spot()));
+    }
+
+    /**
+     * Where the cards are on one map.
+     *
+     * @param root  the topic it begins with
+     * @param spots by the answer a card belongs to; the first card by the topic itself. Others find a place on their own
+     */
+    public NpcCard withSpots(String root, Map<Place, Spot> spots) {
+        Map<String, Topic> changed = new LinkedHashMap<>();
+        topics.forEach((name, topic) -> {
+            List<Answer> answers = new ArrayList<>();
+            for (int i = 0; i < topic.answers().size(); i++) {
+                answers.add(topic.answers().get(i).withSpot(root, spots.get(new Place(name, i))));
+            }
+            changed.put(name, new Topic(topic.lines(), answers, name.equals(root) ? spots.get(new Place(name, -1)) : topic.spot()));
+        });
+        return withTopics(changed);
+    }
+
+    /** Whether somebody has arranged the map that begins with this topic. */
+    public boolean arranged(String root) {
+        return topic(root).spot() != null || topics.values().stream().anyMatch(topic -> topic.answers().stream()
+                .anyMatch(answer -> answer.spots().containsKey(root)));
     }
 
     public NpcCard editAnswer(String id, int index, UnaryOperator<Answer> edit) {
@@ -515,10 +574,18 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                     putLines(one, "reply", answer.reply());
                     put(one, "action", answer.action());
                     one.put("then", answer.then());
+                    if (!answer.spots().isEmpty()) {
+                        Map<String, Object> spots = new LinkedHashMap<>();
+                        new java.util.TreeMap<>(answer.spots()).forEach((root, spot) -> spots.put(root, List.of(spot.column(), spot.row())));
+                        one.put("map", spots);
+                    }
                     return one;
                 }).toList();
                 if (!answers.isEmpty()) {
                     each.put("answers", answers);
+                }
+                if (topic.spot() != null) {
+                    each.put("map", List.of(topic.spot().column(), topic.spot().row()));
                 }
                 dialogue.put(id, each);
             });
@@ -616,13 +683,31 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                     topics.put(String.valueOf(id), new Topic(readLines(topic, "lines"), maps(topic, "answers").stream()
                             .limit(MAX_ANSWERS).map(answer -> {
                                 String then = text(answer, "then");
-                                return new Answer(text(answer, "text"), readLines(answer, "reply"), then.isEmpty() ? AGAIN : then, text(answer, "action"));
-                            }).toList()));
+                                return new Answer(text(answer, "text"), readLines(answer, "reply"), then.isEmpty() ? AGAIN : then, text(answer, "action"), readSpots(answer));
+                            }).toList(), readSpot(topic.get("map"))));
                 }
             });
         }
         return new NpcCard(flag(entry, "mechanic", true), text(entry, "name"), look, (int) number(entry, "zoom", ZOOM_USUAL), route, topics,
                 TalkStyle.of(text(entry, "style")));
+    }
+
+    private static @Nullable Spot readSpot(@Nullable Object value) {
+        return value instanceof List<?> spot && spot.size() == 2 && spot.get(0) instanceof Number column && spot.get(1) instanceof Number row
+                ? new Spot(column.intValue(), row.intValue()) : null;
+    }
+
+    private static Map<String, Spot> readSpots(Map<?, ?> answer) {
+        Map<String, Spot> spots = new LinkedHashMap<>();
+        if (answer.get("map") instanceof Map<?, ?> all) {
+            all.forEach((root, value) -> {
+                Spot spot = readSpot(value);
+                if (spot != null) {
+                    spots.put(String.valueOf(root), spot);
+                }
+            });
+        }
+        return spots;
     }
 
     private static List<Line> readLines(Map<?, ?> from, String key) {

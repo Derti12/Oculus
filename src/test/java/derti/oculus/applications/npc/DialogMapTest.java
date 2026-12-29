@@ -110,7 +110,7 @@ class DialogMapTest {
             cut |= map.cut;
             for (int gap = 0; gap < DialogMap.COLUMNS - 1; gap++) {
                 int number = gap;
-                List<Wire> wires = map.wires.stream().filter(wire -> wire.gap() == number).sorted(java.util.Comparator.comparingInt(Wire::from)).toList();
+                List<Wire> wires = map.wires.stream().filter(wire -> wire.column() == number).sorted(java.util.Comparator.comparingInt(Wire::from)).toList();
                 int[] lanes = DialogMap.lanes(wires);
                 for (int i = 0; i < wires.size(); i++) {
                     for (int j = i + 1; j < wires.size(); j++) {
@@ -134,6 +134,94 @@ class DialogMapTest {
             assertEquals(DialogMap.WIDTH, row[0]);
         }
         assertTrue(cut, "one of them was too long");
+    }
+
+    private static Card card(DialogMap map, String topic, int answer) {
+        return map.cards.stream().filter(card -> card.from().equals(new Place(topic, answer))).findFirst().orElseThrow();
+    }
+
+    /** A card goes where it is put, and nothing else moves unless it is in the way. */
+    @Test
+    void cardsCanBeMoved() {
+        String town = "Расскажи о городе";
+        NpcCard talk = talk();
+        DialogMap before = new DialogMap(talk, NpcCard.START);
+        assertFalse(talk.arranged(NpcCard.START));
+        assertEquals(Map.of(), before.moved(new Place("нет", 0), 0, 0));
+
+        NpcCard far = talk.withSpots(NpcCard.START, before.moved(new Place(NpcCard.START, 0), 0, 20));
+        DialogMap after = new DialogMap(far, NpcCard.START);
+        assertTrue(far.arranged(NpcCard.START) && !far.arranged(town));
+        assertEquals(List.of(0, 20), List.of(card(after, NpcCard.START, 0).column(), card(after, NpcCard.START, 0).top()));
+        for (Card each : before.cards) {
+            if (!each.from().equals(new Place(NpcCard.START, 0))) {
+                Card now = card(after, each.from().topic(), each.from().answer());
+                assertEquals(List.of(each.column(), each.top()), List.of(now.column(), now.top()));
+            }
+        }
+        // On another one: that one goes below.
+        Card other = card(after, NpcCard.START, 1);
+        DialogMap pushed = new DialogMap(far.withSpots(NpcCard.START, after.moved(new Place(NpcCard.START, 0), 1, other.top() + 2)), NpcCard.START);
+        Card first = card(pushed, NpcCard.START, 0);
+        assertEquals(other.top(), first.top());
+        assertEquals(first.top() + first.rows().size() + 1, card(pushed, NpcCard.START, 1).top());
+
+        // What is new finds a place, also after a card in the last column that was put to the left.
+        far = far.withSpots(NpcCard.START, after.moved(new Place(town, 0), 1, 30));
+        NpcCard more = far.withQuestion(town, 0, "И что?").withAnswer("Какой завод?", "Правда?", "Да.", NpcCard.END, false);
+        assertEquals(before.cards.size() + 1, new DialogMap(more, NpcCard.START).cards.size());
+        NpcCard read = NpcCard.read(written(more));
+        assertEquals(more.topics(), read.topics());
+        assertFalse(more.withSpots(NpcCard.START, Map.of()).arranged(NpcCard.START));
+        assertEquals("x", NpcCard.read(Map.of("dialogue", Map.of(NpcCard.START, Map.of("map", List.of(1), "answers", List.of(Map.of("text", "x", "map", "y"))))))
+                .topic(NpcCard.START).answers().getFirst().text());
+    }
+
+    private static Map<String, Object> written(NpcCard card) {
+        Map<String, Object> entry = new HashMap<>();
+        card.write(entry);
+        return entry;
+    }
+
+    /** However they are put, they never lie on each other, and lines of the text are equally wide. */
+    @Test
+    void anyPlaceIsAllowed() throws Exception {
+        Map<Integer, Integer> widths = widths();
+        Random random = new Random(3);
+        NpcCard card = talk();
+        for (int i = 0; i < 3; i++) {
+            card = card.withQuestion(NpcCard.START, 1, "Вопрос " + i).withAnswer("Какой завод?", "Ответ " + i, "Слова", NpcCard.AGAIN, i == 1);
+        }
+        for (int i = 0; i < 300; i++) {
+            DialogMap map = new DialogMap(card, NpcCard.START);
+            Card any = map.cards.get(random.nextInt(map.cards.size()));
+            int column = random.nextInt(DialogMap.COLUMNS);
+            int row = random.nextInt(i % 2 == 0 ? 30 : DialogMap.MAX_ROWS);
+            card = card.withSpots(NpcCard.START, map.moved(any.from(), column, row));
+            DialogMap now = new DialogMap(card, NpcCard.START);
+            assertEquals(map.cards.size(), now.cards.size(), "none is lost");
+            Card moved = card(now, any.from().topic(), any.from().answer());
+            assertEquals(column, moved.column());
+            for (Card one : now.cards) {
+                for (Card two : now.cards) {
+                    assertTrue(one == two || one.column() != two.column() || one.top() > two.top() + two.rows().size() || two.top() > one.top() + one.rows().size());
+                }
+            }
+            for (int each = 0; each < DialogMap.COLUMNS; each++) {
+                int number = each;
+                List<Wire> wires = now.wires.stream().filter(wire -> wire.column() == number).sorted(java.util.Comparator.comparingInt(Wire::from)).toList();
+                int[] lanes = DialogMap.lanes(wires);
+                for (int a = 0; a < lanes.length; a++) {
+                    for (int b = 0; b < a; b++) {
+                        assertTrue(lanes[a] != lanes[b] || Math.max(wires.get(a).from(), wires.get(a).to()) < Math.min(wires.get(b).from(), wires.get(b).to())
+                                || Math.max(wires.get(b).from(), wires.get(b).to()) < Math.min(wires.get(a).from(), wires.get(a).to()), "wires lie on each other");
+                    }
+                }
+            }
+            int[] width = {0};
+            measure(new DialogMap(card, NpcCard.START, any.from()).draw(THEME, target -> ClickEvent.runCommand("x")), widths, width);
+            assertEquals(DialogMap.WIDTH, width[0]);
+        }
     }
 
     /** Whether a horizontal part of {@code a} meets the vertical one of {@code b}. */

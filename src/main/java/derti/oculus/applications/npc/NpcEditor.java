@@ -420,6 +420,11 @@ public final class NpcEditor {
 
     /** All branches at once. @param root the topic on the left; what follows it is to the right */
     public void map(Player player, String id, String root) {
+        map(player, id, root, null);
+    }
+
+    /** @param moving a card that is taken: the next click puts it somewhere */
+    private void map(Player player, String id, String root, @Nullable Place moving) {
         if (gone(player, id)) {
             return;
         }
@@ -432,12 +437,17 @@ public final class NpcEditor {
         NpcCard card = npcs.card(id);
         String start = card.topicNames().contains(root) || card.parent(root) != null ? root : NpcCard.START;
         views.put(player, new View(start, false));
-        DialogMap map = new DialogMap(card, start);
+        DialogMap map = new DialogMap(card, start, moving);
         List<String> lost = DialogMap.lost(card);
         Window window = new Window(player, name(id) + " · карта");
-        window.text("Нажми на то, что хочешь изменить. Наведи, чтобы прочитать целиком.");
+        window.text(moving == null ? "Нажми на то, что хочешь изменить. Наведи, чтобы прочитать целиком."
+                : "Куда поставить карточку «" + label(title(card, moving), LABEL) + "»? Нажми на место: туда встанет её верх.");
         window.map(map.draw(npcs.theme(player), target -> ClickEvent.callback(audience -> clicked(player, p -> pick(p, id, target)),
                 ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).lifetime(LIFETIME).build())));
+        if (moving != null) {
+            window.open(1, "Не двигать", p -> map(p, id, start));
+            return;
+        }
         if (map.cut) {
             window.text("Поместилось не всё: у ответов со стрелкой ветка открывается отдельно.");
         }
@@ -452,8 +462,19 @@ public final class NpcEditor {
             }
         }
         window.button("Темы (" + card.topicNames().size() + ")", "Части диалога по именам: открыть, создать, удалить", THIRD, p -> topics(p, id));
+        if (card.arranged(start)) {
+            window.button("Разложить заново", "Плагин снова сам разложит карточки. Как ты их поставил, забудется", THIRD, p -> {
+                npcs.update(id, now -> now.withSpots(start, Map.of()));
+                map(p, id, start);
+            });
+        }
         window.button("▶ Проверить", "Разговор с начала. Подойди к нему ближе 6 блоков", THIRD, p -> rehearse(p, id, null, q -> map(q, id, start)));
         window.open(3, "Назад", p -> open(p, id));
+    }
+
+    private static String title(NpcCard card, Place place) {
+        List<Answer> answers = card.topic(place.topic()).answers();
+        return place.answer() < 0 || place.answer() >= answers.size() ? topicLabel(place.topic()) : answers.get(place.answer()).text();
     }
 
     /** Something on the map was clicked. */
@@ -462,6 +483,15 @@ public final class NpcEditor {
         String root = view == null ? NpcCard.START : view.root();
         switch (target.kind()) {
             case SHOW -> map(player, id, target.topic());
+            case GRAB -> map(player, id, root, target.place());
+            case DROP -> {
+                npcs.update(id, card -> {
+                    Map<Place, NpcCard.Spot> spots = new DialogMap(card, root).moved(target.place(), target.line() / DialogMap.MAX_ROWS,
+                            target.line() % DialogMap.MAX_ROWS);
+                    return spots.isEmpty() ? card : card.withSpots(root, spots);
+                });
+                map(player, id, root);
+            }
             case TOPIC -> topic(player, id, target.topic());
             case ANSWER -> answer(player, id, target.topic(), target.answer());
             case AFTER -> after(player, id, target.topic(), target.answer(), p -> map(p, id, root));

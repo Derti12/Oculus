@@ -9,9 +9,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 
 /**
- * The carved panel of the bank, drawn over the whole glass of the terminal from inside a window
- * title with the {@code oculus:bank} font. Only for players with the pack. The sizes and code points
- * come from {@code tools/Bank.java}.
+ * The screen of the bank, drawn from inside a window title with the {@code oculus:bank} font. Only for
+ * players with the pack. With an implant it is a carved panel over the whole glass of the terminal;
+ * without one it is the counter of a bank office, whose panel is part of the window background. The
+ * sizes and code points come from {@code tools/Bank.java} and {@code tools/Office.java}.
  */
 public final class BankPanel {
 
@@ -30,8 +31,8 @@ public final class BankPanel {
             return treasury;
         }
 
-        private TextColor ink() {
-            return TextColor.color(treasury ? 0x15302A : 0x431F1B);
+        private TextColor ink(boolean office) {
+            return TextColor.color(office ? treasury ? 0x14304F : 0x6B2410 : treasury ? 0x15302A : 0x431F1B);
         }
     }
 
@@ -62,6 +63,8 @@ public final class BankPanel {
     private static final int SOCKET = 0xE010;
     /** Wires to the four upper buttons, copper and malachite. */
     private static final int WIRE = 0xE014;
+    /** Buttons of the office: two rows of the account, two of the treasury, then the fine and the officer. */
+    private static final int OFFICE = 0xE020;
     /** The outer wires pass under the inner ones. */
     private static final List<Integer> WIRES = List.of(0, 3, 1, 2);
     private static final int DIGITS = 0xE100;
@@ -85,28 +88,34 @@ public final class BankPanel {
     private BankPanel() {
     }
 
-    /** @param sockets indexes in {@link #SOCKETS} of the buttons that are really there */
-    public static Component title(Kind kind, List<Integer> sockets, Extras extras, String caption, long amount, TextColor digits) {
-        StringBuilder panel = new StringBuilder(HudPlates.shift(-TITLE_X))
-                .append((char) (0xE000 + kind.ordinal())).append(HudPlates.shift(-PANEL));
-        for (int button : WIRES) {
-            if (sockets.contains(button)) {
-                place(panel, SLOTS_X, 7 * SLOT, (char) (WIRE + (kind.treasury() ? 4 : 0) + button));
+    /**
+     * @param office  the window of a player without an implant
+     * @param sockets indexes in {@link #SOCKETS} of the buttons that are really there
+     */
+    public static Component title(boolean office, Kind kind, List<Integer> sockets, Extras extras, String caption, long amount,
+                                  TextColor digits) {
+        StringBuilder panel = new StringBuilder(HudPlates.shift(-TITLE_X));
+        if (!office) {
+            panel.append((char) (0xE000 + kind.ordinal())).append(HudPlates.shift(-PANEL));
+            for (int button : WIRES) {
+                if (sockets.contains(button)) {
+                    place(panel, SLOTS_X, 7 * SLOT, (char) (WIRE + (kind.treasury() ? 4 : 0) + button));
+                }
             }
         }
         for (int index : sockets) {
-            socket(panel, SOCKETS.get(index), (char) (SOCKET + (kind.treasury() ? 2 : 0) + index / 4));
+            socket(panel, SOCKETS.get(index), (char) ((office ? OFFICE : SOCKET) + (kind.treasury() ? 2 : 0) + index / 4));
         }
         if (extras.fine()) {
-            socket(panel, FINE_SLOT, FINE);
+            socket(panel, FINE_SLOT, office ? (char) (OFFICE + 4) : FINE);
         }
         if (extras.officer()) {
-            socket(panel, OFFICER_SLOT, OFFICER);
+            socket(panel, OFFICER_SLOT, office ? (char) (OFFICE + 5) : OFFICER);
         }
         String text = letters(caption);
         return Component.text()
                 .append(glyphs(panel.toString(), NamedTextColor.WHITE))
-                .append(centered(text, text.length() * LETTER - 1, kind.ink()))
+                .append(centered(text, text.length() * LETTER - 1, kind.ink(office)))
                 .append(amount(Math.clamp(amount, 0, LARGEST), digits))
                 .append(glyphs(HudPlates.shift(TITLE_X), digits))
                 .build();

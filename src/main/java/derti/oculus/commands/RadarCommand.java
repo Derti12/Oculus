@@ -8,6 +8,7 @@ import derti.oculus.Permissions;
 import derti.oculus.applications.radar.LocatorBarManager;
 import derti.oculus.applications.radar.RadarApp;
 import derti.oculus.config.Messages;
+import derti.oculus.implant.AccessGuard;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -20,7 +21,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** {@code /radar [on|off|add <player>|remove <player>]}: radar settings for everyone, no implant needed. */
+/** {@code /radar [on|off|add <player>|remove <player>]}: radar settings of a player with an implant. */
 public final class RadarCommand {
 
     private static final String TARGET = "player";
@@ -29,12 +30,15 @@ public final class RadarCommand {
     private final RadarApp app;
     private final Messages messages;
     private final PlayerTargets targets;
+    private final AccessGuard access;
 
-    public RadarCommand(LocatorBarManager locatorBar, RadarApp app, Messages messages, PlayerTargets targets) {
+    public RadarCommand(LocatorBarManager locatorBar, RadarApp app, Messages messages, PlayerTargets targets,
+                        AccessGuard access) {
         this.locatorBar = locatorBar;
         this.app = app;
         this.messages = messages;
         this.targets = targets;
+        this.access = access;
     }
 
     public void register(JavaPlugin plugin) {
@@ -102,6 +106,9 @@ public final class RadarCommand {
     private int withPlayer(CommandContext<CommandSourceStack> context, java.util.function.Consumer<Player> action) {
         if (!(context.getSource().getExecutor() instanceof Player player)) {
             messages.send(context.getSource().getSender(), "players-only");
+            return 0;
+        }
+        if (!access.ensure(player)) {
             return 0;
         }
         action.accept(player);

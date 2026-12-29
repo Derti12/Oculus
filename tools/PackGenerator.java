@@ -13,7 +13,7 @@ import javax.imageio.ImageIO;
 
 /**
  * Draws the Oculus resource pack: pixel icons, the terminal behind every menu ({@link Terminal}),
- * the bank ({@link Vault}, {@link Bank}), HUD plates ({@link Hud}), the hologram ({@link Holo}), the mechanic ({@link Npc}) and the two post effects.
+ * the bank ({@link Vault}, {@link Bank}, {@link Office}), HUD plates ({@link Hud}), the hologram ({@link Holo}), the mechanic ({@link Npc}) and the two post effects.
  *
  * <pre>java tools/PackGenerator.java resourcepack [preview-folder]</pre>
  *
@@ -38,8 +38,7 @@ public final class PackGenerator {
     private static final Map<String, String> ICONS = new LinkedHashMap<>();
 
     static {
-        ICONS.put("key/home", "M4:.......1/......11/.....111/....1111/.....111/.....11./.....11.");
-        ICONS.put("key/theme", "F4:....rrr.yyy/....rrr.yyy/....rrr.yyy/./....ggg.bbb/....ggg.bbb/....ggg.bbb");
+        // Lumi keeps her own minimalist look whatever happens to the other icons.
         ICONS.put("key/lumi", "M3:......yy/.....yyy/....yydy/....yydy/....yyyy/.....yyy/......22/......22");
         // Lumi is a plain little bulb everywhere except for her face in chat (see Hud).
         ICONS.put("core/lumi", "M1:.....yyy/....yyyy/...yyyyy/...yyyyy/...yyyyy/...yyyyy/...yyyyy/....yyyy/....yyyy/.....yyy/.....222/.....333/.....222/......33+F3:.....ww/....ww/....w");
@@ -103,6 +102,13 @@ public final class PackGenerator {
                         .append(", \"chars\": [\"").append(Hud.code(0xE000 + 0x100 * screen.ordinal() + i)).append("\"] }");
             }
         }
+        for (Bank.Panel panel : Bank.Panel.values()) { // the bank without an implant has no themes
+            String name = "office_" + panel.name().toLowerCase(Locale.ROOT);
+            image("assets/oculus/textures/gui/" + name + ".png", Office.window(panel));
+            font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:gui/").append(name)
+                    .append(".png\", \"height\": ").append(Vault.HEIGHT).append(", \"ascent\": ").append(13 + Vault.TOP)
+                    .append(", \"chars\": [\"").append(Hud.code(Office.BACKGROUNDS + panel.ordinal())).append("\"] }");
+        }
         write("assets/oculus/font/gui.json", font.append("\n  ]\n}\n").toString());
         Hud.write();
         Heat.write();
@@ -147,7 +153,8 @@ public final class PackGenerator {
                     "type": "minecraft:model",
                     "model": "oculus:item/%s",
                     "tints": [
-                      { "type": "minecraft:custom_model_data", "index": 0, "default": -1 }
+                      { "type": "minecraft:custom_model_data", "index": 0, "default": -1 },
+                      { "type": "minecraft:custom_model_data", "index": 1, "default": -1 }
                     ]
                   }
                 }

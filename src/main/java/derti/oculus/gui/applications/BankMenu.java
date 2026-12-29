@@ -70,9 +70,9 @@ public final class BankMenu extends BankScreen {
         if (viewer.hasPermission(Permissions.BANK_FINE)) {
             single(BankPanel.OFFICER_SLOT, lockable("fine-player", app::askFine));
         }
-        if (gui.access().check(viewer) == null) {
+        if (!office()) {
             drawExit(() -> gui.openMainMenu(viewer));
-        } else { // opened with /bank and without an implant: there is nowhere to go back to
+        } else { // there is nowhere to go back to
             drawExit(gui.items().build(gui.settings().mainMenu().closeIcon().withText(layout().close(), List.of())),
                     () -> gui.close(viewer));
         }

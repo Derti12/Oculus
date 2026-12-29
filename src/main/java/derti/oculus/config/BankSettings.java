@@ -38,6 +38,7 @@ public record BankSettings(
 
     /**
      * @param title    window title without the pack; {@code <caption>} is one of {@code captions}
+     * @param office   the look of the bank for players without an implant
      * @param captions name of each screen, also written on the tab of the panel
      * @param icons    buttons and list entries by id
      * @param actions  what a click on an amount does, by the kind of operation
@@ -45,7 +46,7 @@ public record BankSettings(
      */
     public record Gui(String title, Map<String, String> captions, Map<String, IconSpec> icons,
                       Map<String, String> actions, Map<String, String> kinds, Palette account, Palette treasury,
-                      String locked, String close) {
+                      Office office, String locked, String close) {
 
         public Gui {
             captions = Map.copyOf(captions);
@@ -57,6 +58,10 @@ public record BankSettings(
         public IconSpec icon(String id) {
             return Objects.requireNonNull(icons.get(id), () -> "bank.gui.icons." + id);
         }
+    }
+
+    /** An ordinary bank office instead of the terminal: no implant, no Oculus. */
+    public record Office(String title, Palette account, Palette treasury) {
     }
 
     /** Text colors of the bank, instead of the player's theme. */
@@ -102,6 +107,9 @@ public record BankSettings(
                         texts(reader, "bank.gui.captions"), icons,
                         texts(reader, "bank.gui.actions"), texts(reader, "bank.gui.history"),
                         Palette.parse(reader, "bank.gui.colors.account"), Palette.parse(reader, "bank.gui.colors.treasury"),
+                        new Office(reader.string("bank.gui.office.title", "<caption>"),
+                                Palette.parse(reader, "bank.gui.office.colors.account"),
+                                Palette.parse(reader, "bank.gui.office.colors.treasury")),
                         reader.string("bank.gui.locked", ""), reader.string("bank.gui.close", "")));
     }
 

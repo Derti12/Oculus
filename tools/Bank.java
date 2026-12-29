@@ -87,11 +87,12 @@ final class Bank {
         glyph(font, "caption", caption, CAPTION_TOP, CAPTION);
         glyph(font, "digits", digits(), DIGITS_TOP, Hud.range(0xE100, DIGITS.length));
         glyph(font, "currency", currency(), DIGITS_TOP, Hud.range(0xE10A, 1));
+        Office.glyphs(font);
         PackGenerator.write("assets/oculus/font/bank.json", font.append("\n  ]\n}\n").toString());
     }
 
     /** @param top window row of the glyph's first pixel; the text baseline of a title is row 13 */
-    private static void glyph(StringBuilder font, String name, BufferedImage image, int top, String chars) throws IOException {
+    static void glyph(StringBuilder font, String name, BufferedImage image, int top, String chars) throws IOException {
         PackGenerator.image("assets/oculus/textures/bank/" + name + ".png", image);
         font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:bank/").append(name).append(".png\", \"height\": ")
                 .append(image.getHeight()).append(", \"ascent\": ").append(13 - top).append(", \"chars\": [\"");

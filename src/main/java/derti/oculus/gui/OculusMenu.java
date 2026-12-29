@@ -84,7 +84,10 @@ public abstract class OculusMenu implements InventoryHolder {
         return Themes.recolor(title, colors);
     }
 
-    /** Whether the buttons on the right edge of the terminal are drawn. */
+    /**
+     * Whether the buttons on the right edge of the terminal are drawn. They belong to the implant, so
+     * a viewer without one never gets them, whatever the window.
+     */
     protected boolean hasSideButtons() {
         return true;
     }
@@ -102,10 +105,14 @@ public abstract class OculusMenu implements InventoryHolder {
         inventory.clear();
         actions.clear();
         draw(viewer);
-        if (hasSideButtons() && rows() == 6) {
+        if (hasSideButtons() && rows() == 6 && gui.access().check(viewer) == null) {
             gui.settings().sideButtons().forEach((id, button) -> {
                 ItemStack icon = gui.items().build(button.icon());
                 set(button.slot(), icon, click -> {
+                    if (!gui.access().ensure(click.player())) { // the implant was removed meanwhile
+                        gui.close(click.player());
+                        return;
+                    }
                     gui.play(click.player(), gui.settings().gui().clickSound());
                     gui.sideAction(id, click.player());
                 });

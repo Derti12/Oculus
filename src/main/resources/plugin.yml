@@ -13,7 +13,7 @@ permissions:
     description: Access to the Oculus interface (an implant is still required).
     default: true
   oculus.radar:
-    description: The /radar command (no implant required).
+    description: The /radar command (an implant is required).
     default: true
   oculus.radar.invisible:
     description: Temporarily hide from other players' locator bars.

@@ -21,6 +21,12 @@
     { "type": "bitmap", "file": "oculus:bank/wire3_malachite.png", "height": 15, "ascent": -25, "chars": ["\uE01B"] },
     { "type": "bitmap", "file": "oculus:bank/caption.png", "height": 19, "ascent": 18, "chars": ["\u0410\u0411\u0412\u0413\u0414\u0415\u0401\u0416\u0417\u0418\u0419\u041A\u041B\u041C\u041D\u041E\u041F\u0420\u0421\u0422\u0423\u0424\u0425\u0426\u0427\u0428\u0429\u042A\u042B\u042C\u042D\u042E\u042F"] },
     { "type": "bitmap", "file": "oculus:bank/digits.png", "height": 15, "ascent": -4, "chars": ["\uE100\uE101\uE102\uE103\uE104\uE105\uE106\uE107\uE108\uE109"] },
-    { "type": "bitmap", "file": "oculus:bank/currency.png", "height": 15, "ascent": -4, "chars": ["\uE10A"] }
+    { "type": "bitmap", "file": "oculus:bank/currency.png", "height": 15, "ascent": -4, "chars": ["\uE10A"] },
+    { "type": "bitmap", "file": "oculus:bank/office_account.png", "height": 18, "ascent": -40, "chars": ["\uE020"] },
+    { "type": "bitmap", "file": "oculus:bank/office_account_low.png", "height": 18, "ascent": -76, "chars": ["\uE021"] },
+    { "type": "bitmap", "file": "oculus:bank/office_treasury.png", "height": 18, "ascent": -40, "chars": ["\uE022"] },
+    { "type": "bitmap", "file": "oculus:bank/office_treasury_low.png", "height": 18, "ascent": -76, "chars": ["\uE023"] },
+    { "type": "bitmap", "file": "oculus:bank/office_fine.png", "height": 18, "ascent": -94, "chars": ["\uE024"] },
+    { "type": "bitmap", "file": "oculus:bank/office_officer.png", "height": 18, "ascent": -94, "chars": ["\uE025"] }
   ]
 }

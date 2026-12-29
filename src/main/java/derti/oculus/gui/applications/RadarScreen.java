@@ -6,7 +6,7 @@ import derti.oculus.gui.FramedMenu;
 import derti.oculus.gui.GuiManager;
 import org.bukkit.entity.Player;
 
-/** Shared base of the radar screens. They are open to players without an implant. */
+/** Shared base of the radar screens. */
 abstract class RadarScreen extends FramedMenu {
 
     protected final LocatorBarManager locatorBar;
@@ -14,11 +14,6 @@ abstract class RadarScreen extends FramedMenu {
     RadarScreen(GuiManager gui, Player viewer, LocatorBarManager locatorBar) {
         super(gui, viewer);
         this.locatorBar = locatorBar;
-    }
-
-    @Override
-    protected final boolean requiresAccess() {
-        return false;
     }
 
     protected final LocatorBarSettings settings() {

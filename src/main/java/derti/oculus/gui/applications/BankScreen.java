@@ -22,9 +22,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Base of the bank screens. Players with the pack see a carved panel with its own colors in the
- * casing of their theme; for the others the same buttons are in the common frame, whose left column
- * is taken, so there everything is one slot further right.
+ * Base of the bank screens. There are two interfaces with the same buttons in the same slots: a player
+ * with a working implant sees the bank as an application of the Oculus terminal, everyone else comes to
+ * an ordinary bank office, from which nothing of Oculus can be reached.
+ * <p>
+ * Without the pack the buttons are in the common frame, whose left column is taken, so there everything
+ * is one slot further right.
  */
 abstract class BankScreen extends FramedMenu {
 
@@ -32,13 +35,32 @@ abstract class BankScreen extends FramedMenu {
     /** On the strip of the bank's casing; without the pack the button is where every window has it. */
     private static final int BACK = 53;
 
+    /** Glass panes around the office without the pack. */
+    private static final Material OFFICE_FRAME = Material.ORANGE_STAINED_GLASS_PANE;
+    private static final Material OFFICE_FILL = Material.WHITE_STAINED_GLASS_PANE;
+    /** Darkens the parts of an icon that have their own colors. */
+    private static final Color LOCKED = Color.fromRGB(0x6E6A66);
+
     protected final BankApp app;
+    /** The viewer has no working implant. Every screen is a new window, so this cannot become outdated for long. */
+    private final boolean office;
     /** Sum of the viewer's unpaid fines as of the last render. */
     private long owed;
 
     BankScreen(GuiManager gui, Player viewer, BankApp app) {
         super(gui, viewer);
         this.app = app;
+        this.office = gui.access().check(viewer) != null;
+    }
+
+    protected final boolean office() {
+        return office;
+    }
+
+    /** Home, themes and Lumi are parts of the implant. */
+    @Override
+    protected final boolean hasSideButtons() {
+        return !office;
     }
 
     /** Id of the caption in {@code bank.gui.captions}. */
@@ -65,25 +87,35 @@ abstract class BankScreen extends FramedMenu {
 
     @Override
     protected final Themes.Screen screen() {
-        return Themes.Screen.BANK;
+        return office ? Themes.Screen.OFFICE : Themes.Screen.BANK;
     }
 
     @Override
     protected final ThemeSpec theme(Player viewer) {
         ThemeSpec casing = gui.theme(viewer);
-        BankSettings.Palette colors = panel().treasury() ? layout().treasury() : layout().account();
+        BankSettings.Palette colors = palette();
+        if (office) { // the number of the background is the kind of the panel
+            return new ThemeSpec(casing.id(), casing.name(), casing.icon(), colors.primary(), colors.secondary(), colors.muted(),
+                    OFFICE_FRAME, OFFICE_FILL, panel().ordinal(), casing.firmware());
+        }
         return new ThemeSpec(casing.id(), casing.name(), casing.icon(), colors.primary(), colors.secondary(), colors.muted(),
                 Material.BLACK_STAINED_GLASS_PANE, Material.BROWN_STAINED_GLASS_PANE, casing.background(), casing.firmware());
     }
 
+    private BankSettings.Palette palette() {
+        BankSettings.Gui layout = layout();
+        return office ? panel().treasury() ? layout.office().treasury() : layout.office().account()
+                : panel().treasury() ? layout.treasury() : layout.account();
+    }
+
     @Override
     protected final Component title(Player viewer) {
-        return Text.parse(layout().title(), Placeholder.unparsed("caption", captionText()));
+        return Text.parse(office ? layout().office().title() : layout().title(), Placeholder.unparsed("caption", captionText()));
     }
 
     @Override
     protected final Component packTitle(Player viewer, Component title, ThemeSpec colors) {
-        return BankPanel.title(panel(), sockets(viewer), extras(viewer), captionText(), amount(viewer), colors.primary());
+        return BankPanel.title(office, panel(), sockets(viewer), extras(viewer), captionText(), amount(viewer), colors.primary());
     }
 
     private String captionText() {
@@ -124,7 +156,7 @@ abstract class BankScreen extends FramedMenu {
         ItemStack item = item(icon, List.of(layout().locked()), tags);
         if (viewerHasPack()) {
             item.setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData()
-                    .addColor(Color.fromRGB(layout().account().muted().value())).build());
+                    .addColor(Color.fromRGB(palette().muted().value())).addColor(LOCKED).build());
         }
         return new Button(item, click -> {
             gui.play(click.player(), gui.settings().gui().denySound());

@@ -40,6 +40,10 @@
     { "type": "bitmap", "file": "oculus:gui/bank_6.png", "height": 246, "ascent": 37, "chars": ["\uE306"] },
     { "type": "bitmap", "file": "oculus:gui/bank_7.png", "height": 246, "ascent": 37, "chars": ["\uE307"] },
     { "type": "bitmap", "file": "oculus:gui/bank_8.png", "height": 246, "ascent": 37, "chars": ["\uE308"] },
-    { "type": "bitmap", "file": "oculus:gui/bank_9.png", "height": 246, "ascent": 37, "chars": ["\uE309"] }
+    { "type": "bitmap", "file": "oculus:gui/bank_9.png", "height": 246, "ascent": 37, "chars": ["\uE309"] },
+    { "type": "bitmap", "file": "oculus:gui/office_account.png", "height": 246, "ascent": 37, "chars": ["\uE400"] },
+    { "type": "bitmap", "file": "oculus:gui/office_list.png", "height": 246, "ascent": 37, "chars": ["\uE401"] },
+    { "type": "bitmap", "file": "oculus:gui/office_treasury.png", "height": 246, "ascent": 37, "chars": ["\uE402"] },
+    { "type": "bitmap", "file": "oculus:gui/office_treasury_list.png", "height": 246, "ascent": 37, "chars": ["\uE403"] }
   ]
 }

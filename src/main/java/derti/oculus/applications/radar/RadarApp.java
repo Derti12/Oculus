@@ -6,7 +6,7 @@ import derti.oculus.gui.GuiManager;
 import derti.oculus.gui.applications.RadarMenu;
 import org.bukkit.entity.Player;
 
-/** PULSE: the player's own locator bar settings. Also opened by {@code /radar}, without an implant. */
+/** PULSE: the player's own locator bar settings. Also opened by {@code /radar}; needs an implant either way. */
 public final class RadarApp implements OculusApp {
 
     public static final String ID = "radar";
@@ -30,6 +30,9 @@ public final class RadarApp implements OculusApp {
     }
 
     public void open(Player player) {
+        if (!gui.access().ensure(player)) {
+            return;
+        }
         RadarMenu menu = new RadarMenu(gui, player, locatorBar);
         menu.render(player);
         gui.open(player, menu);

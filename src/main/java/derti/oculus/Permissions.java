@@ -6,7 +6,7 @@ import java.util.List;
 public final class Permissions {
 
     public static final String USE = "oculus.use";
-    /** {@code /radar}; needs no implant. */
+    /** {@code /radar}; an implant is needed as well. */
     public static final String RADAR = "oculus.radar";
     public static final String RADAR_INVISIBLE = "oculus.radar.invisible";
     public static final String ADMIN = "oculus.admin";

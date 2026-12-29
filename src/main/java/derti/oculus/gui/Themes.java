@@ -19,8 +19,11 @@ public final class Themes {
     /** The first theme of the first screen; every kind of screen has 256 code points. */
     private static final int BACKGROUNDS = 0xE000;
 
-    /** Kinds of window backgrounds, in the order of the font. */
-    public enum Screen { MAIN, APP, CORE, BANK }
+    /**
+     * Kinds of window backgrounds, in the order of the font. {@code OFFICE} is the bank for players
+     * without an implant: it has no themes, its number is the kind of the panel.
+     */
+    public enum Screen { MAIN, APP, CORE, BANK, OFFICE }
 
     private Themes() {
     }
@@ -41,7 +44,7 @@ public final class Themes {
 
     /** Puts the window background of the theme under the content; only for clients with the pack. */
     public static Component title(Component content, ThemeSpec theme, Screen screen) {
-        boolean bank = screen == Screen.BANK;
+        boolean bank = screen == Screen.BANK || screen == Screen.OFFICE;
         char background = (char) (BACKGROUNDS + 0x100 * screen.ordinal() + theme.background());
         return Component.text()
                 .append(Component.text("" + (bank ? TO_BANK_EDGE : TO_EDGE) + background + (bank ? BANK_TO_TEXT : TO_TEXT), NamedTextColor.WHITE).font(FONT))

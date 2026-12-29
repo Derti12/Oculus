@@ -120,8 +120,10 @@ class HudPlatesTest {
                     for (int i = 0; i < 4; i++) {
                         List<Integer> sockets = List.of(List.<Integer>of(), List.of(0, 7), List.of(0, 1, 2, 3, 4, 5, 6, 7), List.of(5)).get(i);
                         var extras = new BankPanel.Extras(i % 2 == 1, i >= 2);
-                        assertEquals(0, width(BankPanel.title(kind, sockets, extras, caption, amount, NamedTextColor.GOLD), advances),
-                                kind + " " + caption + " " + amount);
+                        for (boolean office : new boolean[] {false, true}) {
+                            assertEquals(0, width(BankPanel.title(office, kind, sockets, extras, caption, amount, NamedTextColor.GOLD),
+                                    advances), office + " " + kind + " " + caption + " " + amount);
+                        }
                     }
                 }
             }
@@ -193,8 +195,9 @@ class HudPlatesTest {
     void windowBackgroundsReturnToTheTitle() throws Exception {
         Map<Integer, Integer> advances = advances("gui");
         for (Themes.Screen screen : Themes.Screen.values()) {
-            int moves = screen == Themes.Screen.BANK ? 0xF003 : 0xF001;
-            for (int theme = 0; theme < 10; theme++) {
+            boolean office = screen == Themes.Screen.OFFICE; // one background for every kind of panel, no themes
+            int moves = screen == Themes.Screen.BANK || office ? 0xF003 : 0xF001;
+            for (int theme = 0; theme < (office ? BankPanel.Kind.values().length : 10); theme++) {
                 assertEquals(0, advances.get(moves) + advances.get(0xE000 + 0x100 * screen.ordinal() + theme) + advances.get(moves + 1));
             }
             assertEquals(0, width(Themes.title(Component.empty(), THEME, screen), advances));

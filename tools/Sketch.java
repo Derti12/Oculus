@@ -1,34 +1,56 @@
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.util.function.DoublePredicate;
 
 /**
- * A 32x32 icon made of simple parts. Every part gets its own light from the top left and shade at
- * the bottom right, so icons look alike without shading each of them by hand.
+ * A 32x32 icon made of simple parts, shaded like a glossy toy: a dark line of its own color around it,
+ * a bright rim at the top left, shadows that shift in hue (yellow to brown, green to teal, blue to
+ * indigo) and a thick lower edge, as if it was cut out of a slab. This is the standard look of
+ * everything new in the pack.
  *
  * <p>Paint: 1 (light) to 5 (deep) are shades tinted with the theme color, 0 is a dark hole,
- * anything bigger is a fixed 0xRRGGBB accent.
+ * anything bigger is a fixed 0xRRGGBB color.
  */
 final class Sketch {
 
     static final int SIZE = 32;
-    static final int RED = 0xFF5468;
-    static final int GOLD = 0xFFD35A;
-    static final int GREEN = 0x4BE38A;
-    static final int BLUE = 0x4DA3FF;
-    static final int PINK = 0xFF9EC4;
-    static final int VIOLET = 0xB48CFF;
-    static final int CYAN = 0x6FE3E8;
+    static final int RED = 0xF23B3B;
+    static final int ORANGE = 0xFF8F2E;
+    static final int GOLD = 0xFFC62E;
+    static final int GREEN = 0x5FD42F;
+    static final int TEAL = 0x27C4A4;
+    static final int BLUE = 0x3F8CFF;
+    static final int PINK = 0xFF72B4;
+    static final int VIOLET = 0xA066FF;
+    static final int CYAN = 0x4FE0F0;
+    static final int STEEL = 0xAEBACB;
+    static final int IRON = 0x66728A;
+    static final int PAPER = 0xFBEBC8;
+    static final int INK = 0xB98F62;
+    static final int WOOD = 0xB9713C;
+    static final int SKIN = 0xF3B98A;
+    static final int WHITE = 0xFFFFFF;
 
-    private static final int HOLE = 0x14161C;
-    private static final int[] SHADES = {255, 214, 168, 118, 78, 52};
+    private static final int HOLE = 0x1B1D2B;
+    /** Brightness of the tinted paints; 255 is left for their highlights. */
+    private static final int[] SHADES = {228, 188, 146, 106, 74};
+    /** How thick the slab is. */
+    private static final int EDGE = 2;
+    private static final double OUTLINE = 3;
 
     interface Shape {
         boolean contains(double x, double y);
     }
 
-    private final int[][] tinted = new int[SIZE][SIZE];
-    private final int[][] fixed = new int[SIZE][SIZE];
-    private boolean framed;
+    /** What every dot is made of, -1 for nothing, and how dark it is: -2 a highlight, 0 plain, 3 the outline. */
+    private final int[][] paints = new int[SIZE][SIZE];
+    private final double[][] tones = new double[SIZE][SIZE];
+
+    Sketch() {
+        for (int[] row : paints) {
+            java.util.Arrays.fill(row, -1);
+        }
+    }
 
     // ── parts ────────────────────────────────────────────────────
 
@@ -88,31 +110,19 @@ final class Sketch {
     Sketch erase(int x0, int y0, int x1, int y1) {
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
-                tinted[y][x] = 0;
-                fixed[y][x] = 0;
+                paints[y][x] = -1;
             }
         }
         return this;
     }
 
-    /** The square of an application tile, like a node of a skill tree. */
+    /** The square of an application tile: a thick bezel in the color of the theme around a dark screen. */
     Sketch frame() {
-        framed = true;
-        plate(1, 1, 30, 30, 1, 3);
-        for (int y = 3; y <= 28; y++) {
-            for (int x = 3; x <= 28; x++) {
-                tinted[y][x] = 0;
-                fixed[y][x] = 0xFF000000 | (y % 2 == 0 ? 0x191B22 : 0x15171D);
-            }
-        }
-        for (int[] corner : new int[][] {{1, 1, 1, 1}, {30, 1, -1, 1}, {1, 30, 1, -1}, {30, 30, -1, -1}}) {
-            for (int i = 0; i < 8; i++) { // bright brackets on the corners
-                for (int w = 0; w < 2; w++) {
-                    if (i + w > 0) {
-                        grey(corner[0] + i * corner[2], corner[1] + w * corner[3], 1);
-                        grey(corner[0] + w * corner[2], corner[1] + i * corner[3], 1);
-                    }
-                }
+        plate(1, 1, 30, 29, 2, 2);
+        part((x, y) -> x >= 5 && x <= 26 && y >= 5 && y <= 25, 0);
+        for (int y = 5; y <= 25; y++) {
+            for (int x = 5; x <= 26; x++) {
+                tones[y][x] = y == 5 || x == 5 ? 1 : y % 2 == 0 ? 0 : 0.4;
             }
         }
         return this;
@@ -122,59 +132,73 @@ final class Sketch {
 
     /** Any shape at all; the other methods are shortcuts for this one. */
     Sketch part(Shape shape, int paint) {
-        boolean[][] mask = new boolean[SIZE + 4][SIZE + 4];
+        boolean[][] mask = new boolean[SIZE][SIZE];
+        int top = SIZE;
+        int bottom = 0;
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
-                mask[y + 2][x + 2] = shape.contains(x, y);
-            }
-        }
-        if (framed) { // the part throws a shadow on the tile
-            for (int y = 3; y <= 28; y++) {
-                for (int x = 3; x <= 28; x++) {
-                    if (!mask[y + 2][x + 2] && mask[y + 1][x + 1] && tinted[y][x] == 0) {
-                        fixed[y][x] = 0xFF07080B;
-                    }
+                mask[y][x] = shape.contains(x, y);
+                if (mask[y][x]) {
+                    top = Math.min(top, y);
+                    bottom = y;
                 }
             }
         }
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
-                if (!mask[y + 2][x + 2]) {
+                if (!mask[y][x]) { // a shadow on what is already there
+                    if (paints[y][x] >= 0 && (at(mask, x - 1, y) || at(mask, x, y - 1) || at(mask, x - 1, y - 1))) {
+                        tones[y][x] = Math.max(tones[y][x], 1.7);
+                    }
                     continue;
                 }
-                boolean lit = !mask[y + 1][x + 2] || !mask[y + 2][x + 1];
-                boolean dark = !mask[y + 3][x + 2] || !mask[y + 2][x + 3];
-                boolean near = !mask[y + 4][x + 2] || !mask[y + 2][x + 4] || !mask[y + 3][x + 3];
-                double step = lit == dark ? 0 : lit ? -0.9 : 0.95;
-                if (step == 0 && !lit && near) {
-                    step = 0.4;
-                }
-                if (paint == 0) {
-                    tinted[y][x] = 0;
-                    fixed[y][x] = 0xFF000000 | (lit ? 0x0A0B0E : HOLE);
-                } else if (paint <= 5) {
-                    fixed[y][x] = 0;
-                    grey(x, y, paint + step);
-                } else {
-                    tinted[y][x] = 0;
-                    fixed[y][x] = 0xFF000000 | (step < 0 ? PackGenerator.mix(paint, 0xFFFFFF, 0.38)
-                            : PackGenerator.mix(paint, 0x101018, step * 0.42));
-                }
+                int lit = Math.min(depth(mask, x, y, -1, 0), depth(mask, x, y, 0, -1));
+                int dark = Math.min(depth(mask, x, y, 1, 0), depth(mask, x, y, 0, 1));
+                boolean thick = lit + dark > 5;
+                double low = bottom - top > 7 && y > top + (bottom - top) * 0.62 ? 0.45 : 0;
+                double tone = lit == 1 && dark == 1 ? 0
+                        : thick ? lit == 1 ? -0.9 : dark == 1 ? 1.7 : lit == 2 ? -1.8 : dark == 2 ? 0.9 : low
+                        : lit == 1 ? -1.2 : dark == 1 ? 1.1 : 0;
+                paints[y][x] = paint;
+                tones[y][x] = paint == 0 ? lit == 1 ? 1 : 0 : tone;
             }
         }
         return this;
     }
 
-    private void grey(int x, int y, double tone) {
-        double at = Math.clamp(tone - 1, 0.0, SHADES.length - 1.0);
-        int low = (int) at;
-        int high = Math.min(low + 1, SHADES.length - 1);
-        int v = (int) Math.round(SHADES[low] + (SHADES[high] - SHADES[low]) * (at - low));
-        fixed[y][x] = 0;
-        tinted[y][x] = 0xFF000000 | v << 16 | v << 8 | v;
+    private static boolean at(boolean[][] mask, int x, int y) {
+        return x >= 0 && y >= 0 && x < SIZE && y < SIZE && mask[y][x];
     }
 
-    private static boolean inside(double[] points, double x, double y) {
+    /** How many dots of the shape there are from here to its border, up to 4. */
+    private static int depth(boolean[][] mask, int x, int y, int dx, int dy) {
+        int steps = 1;
+        while (steps < 4 && at(mask, x + dx * steps, y + dy * steps)) {
+            steps++;
+        }
+        return steps;
+    }
+
+    /** A color of the ramp that starts at {@code rgb}. */
+    static int shade(int rgb, double tone) {
+        if (tone < 0) {
+            return PackGenerator.mix(PackGenerator.mix(rgb, 0xFFF6B0, -tone * 0.12), WHITE, -tone * 0.30);
+        }
+        float[] hsb = Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null);
+        double hue = hsb[0] * 360;
+        double cold = hue < 20 ? -14 : hue < 75 ? -24 : hue < 200 ? 32 : hue < 300 ? 22 : 14; // for tone 3
+        double part = tone / OUTLINE;
+        double saturation = hsb[1] < 0.12 ? hsb[1] + part * 0.12 : Math.min(1, hsb[1] * (1 + part * 0.35));
+        double brightness = hsb[2] * (1 - part * 0.72);
+        return Color.HSBtoRGB((float) ((hue + cold * part + 360) % 360 / 360), (float) saturation, (float) brightness) & 0xFFFFFF;
+    }
+
+    private static int grey(int paint, double tone) {
+        int base = SHADES[paint - 1];
+        return (int) Math.round(tone < 0 ? base + (255 - base) * Math.min(1, -tone * 0.5) : base * (1 - tone / OUTLINE * 0.76));
+    }
+
+    static boolean inside(double[] points, double x, double y) {
         boolean inside = false;
         int count = points.length / 2;
         for (int i = 0, j = count - 1; i < count; j = i++) {
@@ -193,13 +217,69 @@ final class Sketch {
     BufferedImage[] layers() {
         BufferedImage first = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
         BufferedImage second = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+        extrude();
+        outline();
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
-                first.setRGB(x, y, tinted[y][x]);
-                second.setRGB(x, y, fixed[y][x]);
+                int paint = paints[y][x];
+                if (paint < 0) {
+                    continue;
+                }
+                if (paint >= 1 && paint <= SHADES.length) {
+                    int v = grey(paint, tones[y][x]);
+                    first.setRGB(x, y, 0xFF000000 | v << 16 | v << 8 | v);
+                } else {
+                    second.setRGB(x, y, 0xFF000000 | shade(paint == 0 ? HOLE : paint, tones[y][x]));
+                }
             }
         }
-        PackGenerator.outline(first, second);
         return new BufferedImage[] {first, second};
+    }
+
+    /** The lower side of the slab, one dot up so that it fits. */
+    private void extrude() {
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                paints[y][x] = y + 1 < SIZE ? paints[y + 1][x] : -1;
+                tones[y][x] = y + 1 < SIZE ? tones[y + 1][x] : 0;
+            }
+        }
+        for (int x = 0; x < SIZE; x++) {
+            int left = 0;
+            int paint = -1;
+            for (int y = 0; y < SIZE; y++) {
+                if (paints[y][x] >= 0) {
+                    paint = paints[y][x];
+                    left = EDGE;
+                } else if (left > 0) {
+                    paints[y][x] = paint;
+                    tones[y][x] = left == EDGE ? 1.9 : 2.2;
+                    left--;
+                }
+            }
+        }
+    }
+
+    /** A line around everything, in the darkest shade of what it surrounds. */
+    private void outline() {
+        int[][] around = new int[SIZE][SIZE];
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                around[y][x] = paints[y][x] >= 0 ? -1 : Math.max(Math.max(paint(x - 1, y), paint(x + 1, y)),
+                        Math.max(paint(x, y - 1), paint(x, y + 1)));
+            }
+        }
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (around[y][x] >= 0) {
+                    paints[y][x] = around[y][x];
+                    tones[y][x] = OUTLINE;
+                }
+            }
+        }
+    }
+
+    private int paint(int x, int y) {
+        return x < 0 || y < 0 || x >= SIZE || y >= SIZE ? -1 : paints[y][x];
     }
 }

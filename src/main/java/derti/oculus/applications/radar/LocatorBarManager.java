@@ -6,6 +6,7 @@ import derti.oculus.applications.map.RouteTracker;
 import derti.oculus.config.ConfigManager;
 import derti.oculus.config.LocatorBarSettings;
 import derti.oculus.config.Messages;
+import derti.oculus.implant.AccessGuard;
 import derti.oculus.storage.PlayerData;
 import derti.oculus.storage.PlayerStorage;
 import derti.oculus.storage.RadarPrefs;
@@ -55,6 +56,9 @@ import org.jspecify.annotations.Nullable;
  * A tiny non-zero range is no alternative: it lets through a player at the very same position,
  * e.g. right after teleporting to them.
  * <p>
+ * All of this belongs to the implant: without a working one the saved choices wait and the bar is the
+ * plain vanilla one. {@link #tick} notices when an implant starts to work or is gone.
+ * <p>
  * Modifiers are never saved with the player: without Oculus the bar is back to normal.
  */
 public final class LocatorBarManager implements Listener {
@@ -82,10 +86,14 @@ public final class LocatorBarManager implements Listener {
     private final Map<UUID, Map<UUID, Marker>> shown = new HashMap<>();
     /** Viewers whose receive range is passing through zero; the server may still remove markers. */
     private final Set<UUID> settling = new HashSet<>();
+    /** Online players whose choices are in effect, i.e. those with a working implant. */
+    private final Set<UUID> active = new HashSet<>();
+    private final AccessGuard access;
     private @Nullable BukkitTask task;
 
     public LocatorBarManager(JavaPlugin plugin, ConfigManager config, PlayerStorage storage, Messages messages,
-                             RouteTracker routes) {
+                             RouteTracker routes, AccessGuard access) {
+        this.access = access;
         this.plugin = plugin;
         this.config = config;
         this.storage = storage;
@@ -218,6 +226,7 @@ public final class LocatorBarManager implements Listener {
         }
         shown.clear();
         settling.clear();
+        active.clear();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -231,6 +240,7 @@ public final class LocatorBarManager implements Listener {
         resetColor(event.getPlayer());
         shown.remove(event.getPlayer().getUniqueId());
         settling.remove(event.getPlayer().getUniqueId());
+        active.remove(event.getPlayer().getUniqueId());
     }
 
     /** Transient modifiers and the color do not survive death. */
@@ -250,10 +260,18 @@ public final class LocatorBarManager implements Listener {
     }
 
     private void applyAll(Player player) {
+        boolean works = access.check(player) == null;
+        if (works) {
+            active.add(player.getUniqueId());
+        } else {
+            active.remove(player.getUniqueId());
+        }
         refresh(player);
         syncInvisible(player);
         Integer color = prefs(player.getUniqueId()).color();
-        if (color != null) {
+        if (!works) {
+            resetColor(player);
+        } else if (color != null) {
             player.setWaypointColor(Color.fromRGB(color));
         }
     }
@@ -268,7 +286,7 @@ public final class LocatorBarManager implements Listener {
 
     private boolean isServerBarOff(UUID playerId) {
         RadarPrefs prefs = prefs(playerId);
-        return prefs.hidden() || (prefs.friendsOnly() && sender != null);
+        return active.contains(playerId) && (prefs.hidden() || (prefs.friendsOnly() && sender != null));
     }
 
     /** Brings the player's bar in line with their saved choice, if it is not already. */
@@ -314,7 +332,7 @@ public final class LocatorBarManager implements Listener {
     }
 
     private void syncInvisible(Player player) {
-        if (isInvisible(player.getUniqueId())) {
+        if (active.contains(player.getUniqueId()) && isInvisible(player.getUniqueId())) {
             setModifier(player, Attribute.WAYPOINT_TRANSMIT_RANGE, transmitKey, ZERO);
         } else {
             removeModifier(player, Attribute.WAYPOINT_TRANSMIT_RANGE, transmitKey);
@@ -341,6 +359,9 @@ public final class LocatorBarManager implements Listener {
     private void tick() {
         LocatorBarSettings settings = settings();
         for (Player player : List.copyOf(plugin.getServer().getOnlinePlayers())) {
+            if (active.contains(player.getUniqueId()) != (access.check(player) == null)) {
+                applyAll(player);
+            }
             endInvisibility(player);
             if (sender != null && !settling.contains(player.getUniqueId())) {
                 updateMarkers(player, settings, sender);
@@ -348,13 +369,14 @@ public final class LocatorBarManager implements Listener {
         }
     }
 
-    /** Ends invisibility when its time is up or the permission is gone. */
+    /** Ends invisibility when its time is up, or the permission or the implant is gone. */
     private void endInvisibility(Player player) {
         RadarPrefs prefs = prefs(player.getUniqueId());
         if (prefs.invisibleUntil() == 0L) {
             return;
         }
-        if (prefs.invisibleUntil() <= System.currentTimeMillis() || !player.hasPermission(Permissions.RADAR_INVISIBLE)) {
+        if (prefs.invisibleUntil() <= System.currentTimeMillis() || !active.contains(player.getUniqueId())
+                || !player.hasPermission(Permissions.RADAR_INVISIBLE)) {
             storage.setRadar(player.getUniqueId(), prefs.withInvisible(0L, prefs.invisibleReadyAt()));
             syncInvisible(player);
             messages.send(player, "radar-invisible-ended");
@@ -388,7 +410,7 @@ public final class LocatorBarManager implements Listener {
     private Map<UUID, Marker> wantedMarkers(Player viewer, LocatorBarSettings settings, PacketMarkerSender sender) {
         Map<UUID, Marker> markers = new HashMap<>();
         RadarPrefs prefs = prefs(viewer.getUniqueId());
-        if (prefs.hidden() || !isEnabledInWorld(viewer)) {
+        if (!active.contains(viewer.getUniqueId()) || prefs.hidden() || !isEnabledInWorld(viewer)) {
             return markers;
         }
         if (settings.routePointColor() != null) {

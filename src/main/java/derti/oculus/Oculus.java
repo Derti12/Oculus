@@ -187,7 +187,7 @@ public final class Oculus extends JavaPlugin {
         boardManager = new BoardManager(this, configManager, new BoardStorage(getDataPath(), fileWriter, getLogger()),
                 contractManager, contractsApp, packTracker);
         MapApp mapApp = new MapApp(mapManager, routeTracker, guiManager);
-        locatorBarManager = new LocatorBarManager(this, configManager, playerStorage, messages, routeTracker);
+        locatorBarManager = new LocatorBarManager(this, configManager, playerStorage, messages, routeTracker, accessGuard);
 
         backupManager = new BackupManager(this, configManager, playerStorage, fileWriter);
 
@@ -230,7 +230,7 @@ public final class Oculus extends JavaPlugin {
                 new RouteSubCommand(mapManager, routeTracker, mapApp, new MapChat(messages), accessGuard, messages, configManager)
         ));
         command.register(this);
-        new RadarCommand(locatorBarManager, radarApp, messages, playerTargets).register(this);
+        new RadarCommand(locatorBarManager, radarApp, messages, playerTargets, accessGuard).register(this);
         Skins skinSearch = new Skins(this, skins);
         NpcEditor npcEditor = new NpcEditor(this, npcManager, skinSearch, messages);
         npcManager.onEdit(npcEditor::open);

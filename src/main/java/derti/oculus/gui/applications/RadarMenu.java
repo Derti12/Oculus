@@ -65,9 +65,7 @@ public final class RadarMenu extends RadarScreen {
 
         drawInvisible(viewer.getUniqueId(), prefs, layout);
 
-        if (gui.access().check(viewer) == null) {
-            drawBack(() -> gui.openMainMenu(viewer));
-        }
+        drawBack(() -> gui.openMainMenu(viewer));
     }
 
     private void drawInvisible(UUID viewerId, RadarPrefs prefs, LocatorBarSettings.Gui layout) {

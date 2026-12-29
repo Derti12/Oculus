@@ -74,15 +74,43 @@ class ResourcePackTest {
         for (String theme : themes.getKeys(false)) {
             int background = themes.getInt(theme + ".background");
             for (Themes.Screen screen : Themes.Screen.values()) {
+                if (screen == Themes.Screen.OFFICE) {
+                    continue; // it has no themes
+                }
                 assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * screen.ordinal() + background)), theme + " " + screen);
             }
+        }
+        for (BankPanel.Kind kind : BankPanel.Kind.values()) {
+            assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * Themes.Screen.OFFICE.ordinal() + kind.ordinal())), kind.name());
         }
         Matcher files = Pattern.compile("oculus:(gui/\\w+\\.png)").matcher(font);
         while (files.find()) {
             var image = ImageIO.read(ASSETS.resolve("textures/" + files.group(1)).toFile());
-            boolean bank = files.group(1).startsWith("gui/bank_"); // the only window with the bigger casing
+            boolean bank = files.group(1).matches("gui/(bank|office)_.*"); // the only windows with the bigger casing
             assertEquals(bank ? 224 : 206, image.getWidth(), files.group(1));
             assertEquals(bank ? 246 : 234, image.getHeight(), files.group(1));
+        }
+    }
+
+    /**
+     * Only these windows work without an implant: the bank office, a note shown by an admin and the
+     * mechanic's repair. The buttons of the terminal must not appear in any of them.
+     */
+    @Test
+    void nothingElseOpensWithoutAnImplant() throws Exception {
+        Set<String> open = new java.util.TreeSet<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java/derti/oculus/gui/applications"))) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                if (Files.readString(file).contains("boolean requiresAccess()")) {
+                    open.add(file.getFileName().toString());
+                }
+            }
+        }
+        assertEquals(Set.of("BankScreen.java", "NoteViewMenu.java", "RepairMenu.java"), open);
+        String menu = Files.readString(Path.of("src/main/java/derti/oculus/gui/OculusMenu.java"));
+        assertTrue(menu.contains("hasSideButtons() && rows() == 6 && gui.access().check(viewer) == null"));
+        for (String entry : List.of("applications/radar/RadarApp", "commands/RadarCommand")) {
+            assertTrue(Files.readString(Path.of("src/main/java/derti/oculus/" + entry + ".java")).contains(".ensure(player)"), entry);
         }
     }
 

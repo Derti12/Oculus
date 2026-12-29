@@ -44,7 +44,7 @@ git clone https://github.com/Stormgrizli/StormCorePlugin
 ```
 
 Gradle подключит его сам: `runServer` запустит оба плагина, появятся команды `gradlew :StormCorePlugin:build` и
-`gradlew buildAll`. Git-репозитории остаются раздельными.
+`gradlew buildAll` (оба jar лежат в `build/plugins`). Git-репозитории остаются раздельными.
 
 ## Основные команды
 

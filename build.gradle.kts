@@ -104,9 +104,12 @@ tasks {
         inputs.dir("resourcepack") // the tests measure its pictures
     }
 
-    register("buildAll") {
+    // A folder of its own: Sync deletes everything else in it, so jars of old versions do not stay.
+    register<Sync>("buildAll") {
         group = "build"
-        description = "Builds Oculus and, if it is there, StormCorePlugin."
+        description = "Builds Oculus and, if it is there, StormCorePlugin, and puts both jars into build/plugins."
+        from(jar, stormCore)
+        into(layout.buildDirectory.dir("plugins"))
         dependsOn("build")
         if (withStormCore) {
             dependsOn(gradle.includedBuild("StormCorePlugin").task(":build"))

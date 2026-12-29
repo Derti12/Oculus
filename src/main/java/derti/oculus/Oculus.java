@@ -25,6 +25,7 @@ import derti.oculus.applications.map.MapManager;
 import derti.oculus.applications.map.RouteTracker;
 import derti.oculus.applications.npc.NpcApi;
 import derti.oculus.applications.npc.NpcManager;
+import derti.oculus.applications.npc.SkinLibrary;
 import derti.oculus.applications.npc.Workshop;
 import derti.oculus.applications.radar.LocatorBarManager;
 import derti.oculus.applications.radar.RadarApp;
@@ -156,10 +157,12 @@ public final class Oculus extends JavaPlugin {
         virusManager.onCured(player -> npcManager.afterTalk(player, () -> noticeManager.show(player, "cured")));
         HeatManager heatManager = new HeatManager(this, configManager, messages, accessGuard, guiManager, noticeManager,
                 actionBar, new HeatStorage(getDataPath(), fileWriter, getLogger()));
+        packHost = new PackHost(this, configManager);
+        SkinLibrary skins = new SkinLibrary(this, packHost);
         guardManager = new GuardManager(this, configManager, messages, new GuardItems(this, configManager));
         npcManager = new NpcManager(this, configManager, messages, new NpcStorage(getDataPath(), fileWriter, getLogger()),
                 new Workshop(configManager, playerStorage, implantManager, virusManager, firmwareManager, bankManager),
-                implantActivation, packTracker, actionBar, guardManager);
+                implantActivation, packTracker, skins, actionBar, guardManager);
         CoreApp coreApp = new CoreApp(guiManager, firmwareManager, virusManager, mechanicManager, playerStorage, lumyApp,
                 dossierManager);
         // CORE always starts: that is where an infected player reads the diagnosis and calls for help.
@@ -169,7 +172,6 @@ public final class Oculus extends JavaPlugin {
         guiManager.onSideButton("lumy", player -> lumyApp.launch(new AppContext(player, guiManager)));
         LumyMoods lumyMoods = new LumyMoods(this, configManager, playerStorage, lumyApp);
         UnreadNotifier unreadNotifier = new UnreadNotifier(this, configManager, messages, accessGuard, notesApp);
-        packHost = new PackHost(this, configManager);
         MapManager mapManager = new MapManager(new RouteStorage(getDataFolder(), fileWriter, getLogger()));
         mapManager.load();
         routeTracker = new RouteTracker(this, configManager, messages, mapManager, playerStorage, accessGuard,
@@ -244,6 +246,7 @@ public final class Oculus extends JavaPlugin {
         mechanicManager.start();
         lumyMoods.start();
         unreadNotifier.start();
+        skins.start();
         packHost.start();
         bankManager.start();
         dossierManager.start();

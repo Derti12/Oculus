@@ -24,13 +24,14 @@ import org.jspecify.annotations.Nullable;
  * @param itemNames    names of materials for that plate
  * @param lettersPerSecond how fast he speaks
  * @param cameraMoves  the camera changes its place during the conversation; otherwise it shows both from the side
+ * @param playerSpeaks the answer that was chosen is said by the player before he goes on
  * @param options      texts of the answers of the player by id
  * @param speech       what he says by id; {@code harm-2}, {@code harm-3} and so on are for those who keep asking
  */
 public record NpcSettings(boolean enabled, String name, int range, int lookRange,
                           boolean idle, int idleAfter, int idlePause, boolean reactions, boolean sleep,
                           boolean cure, int curePrice, boolean upgrade, String levelsName, Map<String, String> itemNames,
-                          int lettersPerSecond, boolean cameraMoves, String hint,
+                          int lettersPerSecond, boolean cameraMoves, boolean playerSpeaks, String hint,
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
                           @Nullable SoundSpec work, @Nullable SoundSpec installed) {
@@ -90,6 +91,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 Map.copyOf(itemNames),
                 reader.intIn(base + ".letters-per-second", 32, 5, 200),
                 reader.config().getBoolean(base + ".camera-moves", true),
+                reader.config().getBoolean(base + ".player-speaks", true),
                 reader.string(base + ".hint", ""),
                 Map.copyOf(options), Map.copyOf(speech),
                 Map.copyOf(toasts),

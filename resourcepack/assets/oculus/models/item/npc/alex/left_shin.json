@@ -1,0 +1,4 @@
+{
+  "parent": "oculus:item/npc/left_shin",
+  "textures": { "skin": "minecraft:entity/player/slim/alex", "particle": "minecraft:entity/player/slim/alex" }
+}

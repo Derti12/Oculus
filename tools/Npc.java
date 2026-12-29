@@ -6,14 +6,19 @@ import java.util.Locale;
 import javax.imageio.ImageIO;
 
 /**
- * The mechanic who gives implants: his body as eight models cut from an ordinary player skin
- * ({@code tools/npc/mechanic.png}, slim arms) and the {@code oculus:talk} font of the conversation:
+ * The mechanic who gives implants: his body as ten models cut from an ordinary player skin
+ * ({@code tools/npc/mechanic.png}, slim arms), the same with broad arms and with the skin of Alex for
+ * NPCs of other plugins, and the {@code oculus:talk} font of the conversation:
  * black bars and letters that lie on the lower one. Joints are repeated in NpcPose.java, sizes of the
  * font in TalkText.java.
  */
 final class Npc {
 
     private static final Path SKIN = Path.of("tools/npc/mechanic.png");
+
+    private static final String ALEX = "minecraft:entity/player/slim/alex";
+    private static final String[] PARTS = {"head", "body", "right_arm", "left_arm", "right_forearm", "left_forearm",
+            "right_leg", "left_leg", "right_shin", "left_shin"};
 
     /** Width of the picture of a bar; on the screen it is six (upper) and five (lower) times bigger. */
     private static final int BAR = 240;
@@ -30,10 +35,26 @@ final class Npc {
         part("head", 4, 8, 4, 8, 8, 8, 0, 0, 32, 0, 0.5);
         part("body", 4, 8, 6, 8, 12, 4, 16, 16, 16, 32, 0.25);
         // The forearm goes on into the upper arm: when it is bent, that end fills the corner of the elbow.
-        arm("right", 7, 40, 16, 40, 32);
-        arm("left", 6, 32, 48, 48, 48);
-        part("right_leg", 6, -4, 6, 4, 12, 4, 0, 16, 0, 32, 0.22);
-        part("left_leg", 6, -4, 6, 4, 12, 4, 16, 48, 0, 48, 0.21);
+        arm("", "right", 7, 3, 40, 16, 40, 32);
+        arm("", "left", 6, 3, 32, 48, 48, 48);
+        arm("wide/", "right", 7, 4, 40, 16, 40, 32);
+        arm("wide/", "left", 5, 4, 32, 48, 48, 48);
+        leg("right", 0, 16, 0, 32, 0.22);
+        leg("left", 16, 48, 0, 48, 0.21);
+        for (String part : PARTS) { // a mannequin without a skin of its own
+            PackGenerator.write("assets/oculus/models/item/npc/alex/" + part + ".json", """
+                    {
+                      "parent": "oculus:item/npc/%s",
+                      "textures": { "skin": "%s", "particle": "%s" }
+                    }
+                    """.formatted(part, ALEX, ALEX));
+            item("alex/" + part);
+        }
+        PackGenerator.write("assets/minecraft/atlases/items.json", """
+                {
+                  "sources": [ { "type": "minecraft:single", "resource": "%s" } ]
+                }
+                """.formatted(ALEX));
         font();
     }
 
@@ -68,20 +89,30 @@ final class Npc {
     }
 
     // ── boxes ────────────────────────────────────────────────────
-    private static void arm(String side, double x, int u, int v, int u2, int v2) throws IOException {
-        model(side + "_arm", sleeve(x, 4, 6, u, v, 0, 0), sleeve(x, 4, 6, u2, v2, 0, 0.27));
-        model(side + "_forearm", sleeve(x, 2, 8, u, v, 4, 0), sleeve(x, 2, 8, u2, v2, 4, 0.27));
-        item(side + "_arm");
-        item(side + "_forearm");
+    private static void arm(String folder, String side, double x, int w, int u, int v, int u2, int v2) throws IOException {
+        model(folder + side + "_arm", limb(x, 4, w, 6, u, v, 0, 0), limb(x, 4, w, 6, u2, v2, 0, 0.27));
+        model(folder + side + "_forearm", limb(x, 2, w, 8, u, v, 4, 0), limb(x, 2, w, 8, u2, v2, 4, 0.27));
+        if (folder.isEmpty()) {
+            item(side + "_arm");
+            item(side + "_forearm");
+        }
     }
 
-    /** A piece of an arm. @param first row of the arm on the skin where it begins, @param h rows */
-    private static String sleeve(double x, double y, int h, int u, int v, int first, double grow) {
+    /** The knee is six pixels below the hip; the shin goes on into the thigh like the forearm into the arm. */
+    private static void leg(String side, int u, int v, int u2, int v2, double grow) throws IOException {
+        model(side + "_leg", limb(6, 2, 4, 6, u, v, 0, 0), limb(6, 2, 4, 6, u2, v2, 0, grow));
+        model(side + "_shin", limb(6, 2, 4, 8, u, v, 4, 0), limb(6, 2, 4, 8, u2, v2, 4, grow));
+        item(side + "_leg");
+        item(side + "_shin");
+    }
+
+    /** A piece of an arm or a leg. @param first row of it on the skin where the piece begins, @param h rows */
+    private static String limb(double x, double y, int w, int h, int u, int v, int first, double grow) {
         int side = v + 4 + first;
-        String cap = face(u + 4, side, u + 7, side + 4);
-        return cube(x, y, 6, 3, h, 4, grow, face(u, side, u + 4, side + h), face(u + 4, side, u + 7, side + h),
-                face(u + 7, side, u + 11, side + h), face(u + 11, side, u + 14, side + h),
-                first == 0 ? face(u + 7, side, u + 4, v) : cap, first == 0 ? cap : face(u + 10, v, u + 7, v + 4));
+        String cap = face(u + 4, side, u + 4 + w, side + 4);
+        return cube(x, y, 6, w, h, 4, grow, face(u, side, u + 4, side + h), face(u + 4, side, u + 4 + w, side + h),
+                face(u + 4 + w, side, u + 8 + w, side + h), face(u + 8 + w, side, u + 8 + 2 * w, side + h),
+                first == 0 ? face(u + 4 + w, side, u + 4, v) : cap, first == 0 ? cap : face(u + 4 + 2 * w, v, u + 4 + w, v + 4));
     }
 
     private static String box(double x, double y, double z, int w, int h, int d, int u, int v, double grow) {

@@ -32,9 +32,9 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One mechanic in the world. Players with the resource pack see a body of eight models that can move
- * its head and arms; the others see an ordinary mannequin in the same place. The entities are never
- * saved: they appear when somebody comes near.
+ * One mechanic in the world, or the body of an NPC of another plugin. Players with the resource pack see ten
+ * models that can move like limbs; the others see an ordinary mannequin in the same place. The entities are
+ * never saved: they appear when somebody comes near.
  */
 final class NpcFigure {
 
@@ -48,9 +48,32 @@ final class NpcFigure {
     private static final int PREVIEW = 3 * SECOND;
     private static final float TOOL = 0.62f;
     private static final float TURN = 0.2f;
+    /** The same as {@link #GLIDE} for steps: they are quick, and body and feet must come at the same time. */
+    private static final int STEP_GLIDE = 2;
+    /** Blocks in a tick that are more than running. */
+    private static final double JUMP = 1.5;
+    private static final double STANDS = 0.004;
 
     private final JavaPlugin plugin;
-    private final Npc npc;
+    /** {@code null} for the body of an NPC of another plugin. */
+    private @Nullable Npc npc;
+    /** The mannequin of another plugin that is hidden from those who see the body. */
+    private final @Nullable Mannequin host;
+    private final Set<UUID> hidden = new HashSet<>();
+    /** Folder of the item models. */
+    private final String models;
+    /** Where he is now, and the way he looks when he talks to nobody. */
+    private double x;
+    private double y;
+    private double z;
+    private float ahead;
+    /** Where the entities are. */
+    private @Nullable Location shown;
+    private boolean jumped;
+    /** Part of the cycle of steps, how much he walks (1) or stands (0), and blocks per tick. */
+    private double stride;
+    private double walking;
+    private double speed;
     private final Map<Part, ItemDisplay> parts = new EnumMap<>(Part.class);
     private final List<Entity> entities = new ArrayList<>();
     private final Set<UUID> watchers = new HashSet<>();
@@ -86,15 +109,117 @@ final class NpcFigure {
     private final List<Player> partners = new ArrayList<>();
 
     NpcFigure(JavaPlugin plugin, Npc npc, NpcSettings settings) {
-        this.plugin = plugin;
+        this(plugin, null, SkinLibrary.MECHANIC, settings);
         this.npc = npc;
-        yaw = npc.yaw();
-        patience = settings.idleAfter() * 20;
-        awake = patience;
+        x = npc.x();
+        y = npc.y();
+        z = npc.z();
+        ahead = npc.yaw();
+        yaw = ahead;
     }
 
+    /** The body of a mannequin of another plugin. */
+    NpcFigure(JavaPlugin plugin, @Nullable Mannequin host, String models, NpcSettings settings) {
+        this.plugin = plugin;
+        this.host = host;
+        this.models = models;
+        patience = settings.idleAfter() * 20;
+        awake = patience;
+        if (host != null) {
+            follow(host);
+            yaw = ahead;
+        }
+    }
+
+    /** Only for a mechanic. */
     Npc npc() {
-        return npc;
+        return java.util.Objects.requireNonNull(npc);
+    }
+
+    @Nullable Mannequin host() {
+        return host;
+    }
+
+    String models() {
+        return models;
+    }
+
+    // ── place ────────────────────────────────────────────────────
+
+    /** {@code null} while it is not loaded. */
+    @Nullable World world() {
+        return host != null ? host.getWorld() : plugin.getServer().getWorld(npc().world());
+    }
+
+    /** Where his feet are now; the direction is always south, he is turned by the pose. */
+    Location feet(World in) {
+        return new Location(in, x, y, z);
+    }
+
+    /** The way he looks when he talks to nobody. */
+    float ahead() {
+        return ahead;
+    }
+
+    boolean busy() {
+        return !partners.isEmpty();
+    }
+
+    void move(Location to) {
+        x = to.getX();
+        y = to.getY();
+        z = to.getZ();
+        ahead = Location.normalizeYaw(to.getYaw());
+    }
+
+    void settle(Npc home) {
+        npc = home;
+        x = home.x();
+        y = home.y();
+        z = home.z();
+        ahead = home.yaw();
+    }
+
+    private void follow(Mannequin host) {
+        move(host.getLocation());
+    }
+
+    /** Whether he is somewhere else at once, so a new body has to appear; tells it only one time. */
+    boolean jumped() {
+        boolean was = jumped;
+        jumped = false;
+        return was;
+    }
+
+    /** Brings the entities to him and counts his steps. */
+    private void travel() {
+        Location from = shown;
+        if (from == null) {
+            return;
+        }
+        double way = Math.hypot(x - from.getX(), z - from.getZ());
+        if (way > JUMP || Math.abs(y - from.getY()) > JUMP) {
+            remove();
+            speed = 0;
+            walking = 0;
+            yaw = ahead;
+            jumped = true;
+            return;
+        }
+        boolean goes = way > STANDS;
+        speed = goes ? speed + (way - speed) * (walking < 0.05 ? 1 : 0.3) : speed;
+        walking += ((goes ? 1 : 0) - walking) * 0.3;
+        if (goes) {
+            stride = (stride + way / NpcPose.cycle(speed * SECOND)) % 1;
+        }
+        if (goes || y != from.getY()) {
+            shown = feet(from.getWorld());
+            entities.forEach(entity -> entity.teleport(shown));
+        }
+    }
+
+    private boolean walks() {
+        return walking > 0.02;
     }
 
     boolean owns(Entity entity) {
@@ -109,23 +234,26 @@ final class NpcFigure {
             return;
         }
         remove();
+        shown = feet;
         for (Part part : Part.values()) {
-            parts.put(part, model(feet, part.model(), part == Part.BODY));
+            parts.put(part, model(feet, models + part.model(), part == Part.BODY));
         }
         tool = model(feet, "tool/repair", false);
         tool.setItemStack(null); // in the pocket
-        plain = feet.getWorld().spawn(feet, Mannequin.class, created -> {
-            created.setVisibleByDefault(false);
-            created.setPersistent(false);
-            created.setProfile(Mannequin.defaultProfile());
-            created.setDescription(null);
-            created.setImmovable(true);
-            created.setGravity(false);
-            created.setInvulnerable(true);
-            created.setCollidable(false);
-            created.setSilent(true);
-        });
-        entities.add(plain);
+        if (host == null) {
+            plain = feet.getWorld().spawn(feet, Mannequin.class, created -> {
+                created.setVisibleByDefault(false);
+                created.setPersistent(false);
+                created.setProfile(Mannequin.defaultProfile());
+                created.setDescription(null);
+                created.setImmovable(true);
+                created.setGravity(false);
+                created.setInvulnerable(true);
+                created.setCollidable(false);
+                created.setSilent(true);
+            });
+            entities.add(plain);
+        }
         box = feet.getWorld().spawn(feet, Interaction.class, created -> {
             created.setPersistent(false);
             created.setInteractionWidth(0.9f);
@@ -150,6 +278,7 @@ final class NpcFigure {
             created.setPersistent(false);
             created.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             created.setItemStack(item(name));
+            created.setTeleportDuration(STEP_GLIDE);
             if (shadow) {
                 created.setShadowRadius(0.5f);
                 created.setShadowStrength(1);
@@ -160,6 +289,12 @@ final class NpcFigure {
     }
 
     void remove() {
+        if (host != null) {
+            hidden.stream().map(plugin.getServer()::getPlayer).filter(java.util.Objects::nonNull)
+                    .forEach(player -> see(player, host, true));
+            hidden.clear();
+        }
+        shown = null;
         entities.forEach(Entity::remove);
         entities.clear();
         parts.clear();
@@ -174,16 +309,22 @@ final class NpcFigure {
     }
 
     /** Shows every player near the body their client can draw. */
-    void showTo(Collection<Player> near, ResourcePackTracker packs) {
+    void showTo(Collection<Player> near, SkinLibrary skins, ResourcePackTracker packs) {
         Set<UUID> present = new HashSet<>();
         for (Player player : near) {
             present.add(player.getUniqueId());
-            boolean pack = packs.hasOculusPack(player);
+            boolean pack = skins.seenBy(player, models, packs);
             for (ItemDisplay display : parts.values()) {
                 see(player, display, pack);
             }
             see(player, tool, pack);
             see(player, plain, !pack);
+            if (host != null) {
+                see(player, host, !pack);
+                if (pack) {
+                    hidden.add(player.getUniqueId());
+                }
+            }
         }
         watchers.retainAll(present);
         watchers.addAll(present);
@@ -203,6 +344,9 @@ final class NpcFigure {
     // ── behaviour ────────────────────────────────────────────────
 
     void attend(Player player) {
+        if (partners.contains(player)) {
+            return;
+        }
         partners.add(player);
         preview = 0;
         if (partners.size() == 1) {
@@ -262,6 +406,14 @@ final class NpcFigure {
         }
     }
 
+    /** From the beginning, also when it is the same one. */
+    void again(Gesture wanted) {
+        if (gesture == wanted && wanted.ticks > 0) {
+            age = 0;
+        }
+        perform(wanted);
+    }
+
     private void perform(Gesture wanted) {
         next = wanted;
         if (gesture == wanted || gesture == Gesture.STOW) {
@@ -273,9 +425,14 @@ final class NpcFigure {
 
     /** Called every tick. */
     void tick(NpcSettings settings) {
+        if (host != null && host.isValid()) {
+            follow(host);
+        }
+        travel();
         if (watchers.isEmpty() || entities.isEmpty()) {
             return;
         }
+        partners.removeIf(player -> !player.isOnline());
         time++;
         age++;
         if (gesture.ticks > 0 && age >= gesture.ticks) {
@@ -283,6 +440,13 @@ final class NpcFigure {
             age = 0;
         }
         Player partner = partners.isEmpty() ? null : partners.getFirst();
+        if (partner == null && walks()) {
+            patience = settings.idleAfter() * SECOND;
+            awake = patience;
+            if (preview == 0 && (gesture == Gesture.SLEEP || gesture.ticks > 0 && !gesture.looks && gesture != Gesture.STOW)) {
+                perform(Gesture.STAND); // no stretching on the way
+            }
+        }
         if (time % 5 == 0) {
             notice(settings);
         }
@@ -311,7 +475,7 @@ final class NpcFigure {
         if (seen == null && (gesture == Gesture.STAND || gesture.looks || preview > 0)) {
             seen = (gesture.looks || preview > 0) && focus != null && focus.isOnline() ? focus : nearest(settings.lookRange());
         }
-        look(seen, partner != null);
+        look(seen, partner != null && host == null);
         draw(GLIDE);
     }
 
@@ -351,7 +515,7 @@ final class NpcFigure {
 
     /** With his whole body at the one he talks to, only with his head at others. */
     private void look(@Nullable Player at, boolean talking) {
-        float wantedBody = npc.yaw();
+        float wantedBody = ahead;
         float wantedYaw = 0;
         float wantedPitch = 0;
         Location feet = parts.get(Part.BODY).getLocation();
@@ -363,7 +527,8 @@ final class NpcFigure {
             }
             float side = Location.normalizeYaw(way.getYaw() - (talking ? wantedBody : yaw));
             if (Math.abs(side) <= 100) { // he does not feel who is behind him
-                wantedYaw = Math.clamp(side, -65f, 65f);
+                float most = walks() ? 45 : 65;
+                wantedYaw = Math.clamp(side, -most, most);
                 wantedPitch = Math.clamp(way.getPitch(), -35f, 40f);
             }
         }
@@ -389,7 +554,9 @@ final class NpcFigure {
 
     private void draw(int ticks) {
         pose.approach(NpcPose.of(gesture, age, time, headYaw, headPitch));
-        parts.forEach((part, display) -> put(display, pose.place(part, yaw), NpcPose.SCALE, ticks));
+        NpcPose now = walks() ? pose.walking(stride, walking, speed * SECOND, gesture == Gesture.STAND || gesture == Gesture.NOD) : pose;
+        int glide = walks() && ticks > 0 ? STEP_GLIDE : ticks;
+        parts.forEach((part, display) -> put(display, now.place(part, yaw), NpcPose.SCALE, glide));
         float out = (float) NpcPose.toolOut(gesture, age) * TOOL;
         if (tool != null && out > 0) {
             boolean hidden = tool.getItemStack().isEmpty();

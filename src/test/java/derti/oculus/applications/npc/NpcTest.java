@@ -88,8 +88,13 @@ class NpcTest {
     @Test
     void everyPartHasAModel() throws Exception {
         for (Part part : Part.values()) {
-            assertTrue(Files.isRegularFile(ASSETS.resolve("items/" + part.model() + ".json")), part.model());
-            assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/" + part.model() + ".json")), part.model());
+            for (String folder : List.of(SkinLibrary.MECHANIC, SkinLibrary.USUAL)) {
+                assertTrue(Files.isRegularFile(ASSETS.resolve("items/" + folder + part.model() + ".json")), folder + part.model());
+                assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/" + folder + part.model() + ".json")), folder + part.model());
+            }
+            if (part.name().endsWith("ARM")) {
+                assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/npc/wide/" + part.model() + ".json")), part.model());
+            }
         }
         assertEquals(64, ImageIO.read(ASSETS.resolve("textures/item/npc/mechanic.png").toFile()).getHeight());
     }

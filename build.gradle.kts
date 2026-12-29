@@ -52,7 +52,7 @@ val resourcePack = tasks.register<Zip>("resourcePack") {
     isReproducibleFileOrder = true
 }
 
-val apiVersion = "1"
+val apiVersion = "2"
 
 // What other plugins compile against; on the server the classes come from Oculus itself.
 val apiJar = tasks.register<Jar>("apiJar") {

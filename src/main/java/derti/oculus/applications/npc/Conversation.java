@@ -417,7 +417,22 @@ final class Conversation {
 
     /** @param left shown on the left meanwhile */
     private void ask(List<String> answers, @Nullable Runnable left) {
-        ask("", answers.stream().map(this::label).toList(), left, index -> answer(answers.get(index)), () -> answer("bye"));
+        List<String> labels = answers.stream().map(this::label).toList();
+        ask("", labels, left, index -> aloud(labels.get(index), () -> answer(answers.get(index))), () -> answer("bye"));
+    }
+
+    /** What the player has chosen, in their own voice. */
+    private void aloud(String words, Runnable then) {
+        if (!settings.playerSpeaks()) {
+            then.run();
+            return;
+        }
+        Acting listening = new Acting(Shot.FACE, Gesture.STAND);
+        for (Markup piece : pieces(Markup.parse(OculusNpcApi.escape(words)))) {
+            lines.add(new Line(piece, player.getName(), listening, null, 0));
+        }
+        afterwards = then;
+        next();
     }
 
     private void ask(String question, List<String> labels, @Nullable Runnable left, IntConsumer then, Runnable unanswered) {

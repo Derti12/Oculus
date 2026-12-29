@@ -13,11 +13,11 @@ import org.joml.Vector3f;
 final class NpcPose {
 
     enum Part {
-        BODY, HEAD, RIGHT_ARM, LEFT_ARM, RIGHT_FOREARM, LEFT_FOREARM, RIGHT_LEG, LEFT_LEG;
+        BODY, HEAD, RIGHT_ARM, LEFT_ARM, RIGHT_FOREARM, LEFT_FOREARM, RIGHT_LEG, LEFT_LEG, RIGHT_SHIN, LEFT_SHIN;
 
-        /** Name of the item model. */
+        /** Name of the item model in the folder of a skin. */
         String model() {
-            return "npc/" + name().toLowerCase(java.util.Locale.ROOT);
+            return name().toLowerCase(java.util.Locale.ROOT);
         }
     }
 
@@ -64,6 +64,9 @@ final class NpcPose {
     private static final int NAP = 170;
 
     private final float[][] angles = new float[Part.values().length][3];
+    /** The hips are out of their place while he walks, in pixels: to his left and up. */
+    private double aside;
+    private double lift;
 
     float[] of(Part part) {
         return angles[part.ordinal()];
@@ -270,6 +273,92 @@ final class NpcPose {
         return pose;
     }
 
+    // ── walking ──────────────────────────────────────────────────
+
+    /** Pixels from the hip to the knee and from the knee to the sole. */
+    private static final double SHANK = 6;
+    /** From the ankle to the toes and to the heel. */
+    private static final double SOLE = 2;
+
+    /** How far a foot goes while it is on the ground, in pixels. @param speed blocks per second */
+    private static double step(double speed) {
+        return Math.clamp(5 + 2 * speed, 5.5, 12.5);
+    }
+
+    /** The part of the time a foot is on the ground; less than half of it is running. */
+    private static double ground(double speed) {
+        return Math.clamp(0.62 - 0.065 * speed, 0.3, 0.58);
+    }
+
+    /** Blocks he comes forward with a step of each foot. */
+    static double cycle(double speed) {
+        return step(speed) / ground(speed) * PIXEL;
+    }
+
+    /**
+     * This pose while he walks. A foot on the ground stays where it is, because it goes back under him exactly as
+     * fast as he comes forward; the knees follow from that.
+     *
+     * @param phase  part of the cycle, from 0 to 1; at 0 the right foot comes down
+     * @param much   0 stands, 1 walks
+     * @param speed  blocks per second
+     * @param arms   whether they swing; otherwise they do what the gesture wants
+     */
+    NpcPose walking(double phase, double much, double speed, boolean arms) {
+        NpcPose pose = new NpcPose();
+        for (int part = 0; part < angles.length; part++) {
+            pose.angles[part] = angles[part].clone();
+        }
+        double fast = Math.clamp((speed - 1.5) / 4, 0, 1);
+        double swing = Math.cos(phase * Math.PI * 2);
+        double reach = step(speed) / 2;
+        // Low enough for the step, highest when the other foot passes.
+        double hips = Math.min(11.8, Math.sqrt(144 - reach * reach) + 0.1 - 0.45 * Math.cos(phase * Math.PI * 4));
+        pose.lift = (hips - 2 * SHANK) * much;
+        pose.aside = -0.45 * Math.sin(phase * Math.PI * 2) * much;
+        pose.leg(Part.RIGHT_LEG, Part.RIGHT_SHIN, phase, hips, much, speed);
+        pose.leg(Part.LEFT_LEG, Part.LEFT_SHIN, (phase + 0.5) % 1, hips, much, speed);
+
+        double lean = (3 + 7 * fast) * much;
+        double twist = 7 * swing * much; // the right shoulder goes back when the right foot is in front
+        pose.add(Part.BODY, lean, -twist, 1.6 * Math.sin(phase * Math.PI * 2) * much);
+        pose.add(Part.HEAD, -lean * 0.8 + 1.2 * Math.cos(phase * Math.PI * 4 + 0.8) * much, twist, 0);
+        if (arms) {
+            double wide = 24 + 14 * fast;
+            double bend = 16 + 46 * fast;
+            pose.mix(Part.RIGHT_ARM, much, 4 + wide * swing - lean, 0, -5);
+            pose.mix(Part.LEFT_ARM, much, 4 - wide * swing - lean, 0, 5);
+            pose.mix(Part.RIGHT_FOREARM, much, -bend + 11 * swing, 10, 0);
+            pose.mix(Part.LEFT_FOREARM, much, -bend - 11 * swing, -10, 0);
+        }
+        return pose;
+    }
+
+    private void leg(Part thigh, Part shin, double phase, double hips, double much, double speed) {
+        double ground = ground(speed);
+        double step = step(speed);
+        double forward;
+        double up = 0;
+        if (phase < ground) {
+            forward = step / 2 - step * phase / ground;
+        } else {
+            double air = (phase - ground) / (1 - ground);
+            forward = -step / 2 + step * smooth(air);
+            up = (1.3 + 0.4 * speed) * Math.sin(Math.PI * Math.pow(air, 0.8));
+        }
+        double tilt = 0; // of the shin: whichever of heel and toes is lower stands on the ground
+        double way = 0;
+        double bend = 0;
+        for (int i = 0; i < 4; i++) {
+            double down = hips - up - SOLE * Math.abs(Math.sin(tilt));
+            way = Math.atan2(forward, down);
+            bend = 2 * Math.acos(Math.min(1, Math.hypot(forward, down) / (2 * SHANK)));
+            tilt = way - bend / 2;
+        }
+        mix(thigh, much, -Math.toDegrees(way + bend / 2), 0, 0);
+        mix(shin, much, Math.toDegrees(bend), 0, 0);
+    }
+
     // Arms as one thinks of them: in and across are to the middle of the body, out is away from it.
 
     private void right(double x, double in, double out, double bend, double across) {
@@ -359,16 +448,19 @@ final class NpcPose {
     Placed place(Part part, float yaw) {
         Quaternionf root = new Quaternionf().rotationY((float) Math.toRadians(-yaw));
         if (part == Part.RIGHT_LEG || part == Part.LEFT_LEG) {
-            return new Placed(root.transform(new Vector3f(part == Part.RIGHT_LEG ? -2 : 2, 12, 0)).mul(PIXEL), root.mul(turn(part)));
+            Vector3f joint = new Vector3f((float) aside + (part == Part.RIGHT_LEG ? -2 : 2), 12 + (float) lift, 0);
+            return new Placed(root.transform(joint).mul(PIXEL), root.mul(turn(part)));
         }
-        Vector3f hip = root.transform(new Vector3f(0, 12, 0));
+        if (part == Part.RIGHT_SHIN || part == Part.LEFT_SHIN) {
+            return below(place(part == Part.RIGHT_SHIN ? Part.RIGHT_LEG : Part.LEFT_LEG, yaw), (float) SHANK, part);
+        }
+        Vector3f hip = root.transform(new Vector3f((float) aside, 12 + (float) lift, 0));
         Quaternionf body = root.mul(turn(Part.BODY));
         if (part == Part.BODY) {
             return new Placed(hip.mul(PIXEL), body);
         }
         if (part == Part.RIGHT_FOREARM || part == Part.LEFT_FOREARM) {
-            Placed arm = place(part == Part.RIGHT_FOREARM ? Part.RIGHT_ARM : Part.LEFT_ARM, yaw);
-            return new Placed(arm.turn().transform(new Vector3f(0, -4, 0)).mul(PIXEL).add(arm.at()), new Quaternionf(arm.turn()).mul(turn(part)));
+            return below(place(part == Part.RIGHT_FOREARM ? Part.RIGHT_ARM : Part.LEFT_ARM, yaw), 4, part);
         }
         Vector3f joint = switch (part) {
             case RIGHT_ARM -> new Vector3f(-5, 10, 0);
@@ -377,6 +469,12 @@ final class NpcPose {
         };
         Vector3f at = body.transform(joint).add(hip).mul(PIXEL);
         return new Placed(at, body.mul(turn(part)));
+    }
+
+    /** An elbow or a knee. */
+    private Placed below(Placed upper, float pixels, Part part) {
+        return new Placed(upper.turn().transform(new Vector3f(0, -pixels, 0)).mul(PIXEL).add(upper.at()),
+                new Quaternionf(upper.turn()).mul(turn(part)));
     }
 
     /** The tool in the left hand: its picture is upright, the handle in the lower left corner. */

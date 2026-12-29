@@ -76,7 +76,10 @@ public final class ResourcePackTracker implements Listener {
             packs.statuses.remove(event.getID());
         } else {
             // ACCEPTED/DOWNLOADED are intermediate and failures are final: only SUCCESSFULLY_LOADED counts.
-            packs.statuses.put(event.getID(), event.getStatus());
+            // A new version of a pack has the same id: the client keeps the old one until it has the new.
+            boolean intermediate = event.getStatus() == Status.ACCEPTED || event.getStatus() == Status.DOWNLOADED;
+            packs.statuses.merge(event.getID(), event.getStatus(),
+                    (before, now) -> intermediate && before == Status.SUCCESSFULLY_LOADED ? before : now);
         }
     }
 

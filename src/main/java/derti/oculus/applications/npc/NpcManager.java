@@ -1,7 +1,9 @@
 package derti.oculus.applications.npc;
 
+import derti.oculus.api.NpcBody;
 import derti.oculus.api.NpcInfo;
 import derti.oculus.api.NpcSession;
+import derti.oculus.api.NpcSkin;
 import derti.oculus.api.OculusNpcInteractEvent;
 import derti.oculus.applications.guard.GuardManager;
 import derti.oculus.config.ConfigManager;
@@ -12,7 +14,9 @@ import derti.oculus.hud.ResourcePackTracker;
 import derti.oculus.implant.ImplantActivation;
 import derti.oculus.storage.NpcStorage;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,6 +28,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
@@ -52,7 +57,10 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
-/** The mechanics who give implants ({@code /oculus npc}) and everybody who talks to them. */
+/**
+ * The mechanics who give implants ({@code /oculus npc}), everybody who talks to them, and the bodies of NPCs of
+ * other plugins.
+ */
 public final class NpcManager implements Listener {
 
     private static final int CHECK_TICKS = 20;
@@ -75,7 +83,10 @@ public final class NpcManager implements Listener {
     private final ActionBar actionBar;
     private final GuardManager guards;
     private final @Nullable CameraPackets packets = CameraPackets.create();
+    private final SkinLibrary skins;
     private final Map<Npc, NpcFigure> npcs = new LinkedHashMap<>();
+    /** By the mannequins they are drawn for. */
+    private final Map<UUID, Body> bodies = new LinkedHashMap<>();
     private final Map<UUID, Conversation> conversations = new HashMap<>();
     /** Conversations that something interrupted; they end with the next tick. */
     private final Set<UUID> interrupted = new HashSet<>();
@@ -84,7 +95,7 @@ public final class NpcManager implements Listener {
     private int ticks;
 
     public NpcManager(JavaPlugin plugin, ConfigManager config, Messages messages, NpcStorage storage, Workshop workshop,
-                      ImplantActivation activation, ResourcePackTracker packs, ActionBar actionBar, GuardManager guards) {
+                      ImplantActivation activation, ResourcePackTracker packs, SkinLibrary skins, ActionBar actionBar, GuardManager guards) {
         this.plugin = plugin;
         this.config = config;
         this.messages = messages;
@@ -92,6 +103,7 @@ public final class NpcManager implements Listener {
         this.workshop = workshop;
         this.activation = activation;
         this.packs = packs;
+        this.skins = skins;
         this.actionBar = actionBar;
         this.guards = guards;
     }
@@ -112,7 +124,14 @@ public final class NpcManager implements Listener {
     /** Ends all conversations and removes the bodies; with the next check they are back, with the new settings. */
     public void clear() {
         List.copyOf(conversations.values()).forEach(talk -> end(talk, true));
-        npcs.values().forEach(NpcFigure::remove);
+        figures().forEach(NpcFigure::remove);
+    }
+
+    /** All of them; a copy. */
+    private List<NpcFigure> figures() {
+        List<NpcFigure> all = new ArrayList<>(npcs.values());
+        bodies.values().forEach(body -> all.add(body.figure()));
+        return all;
     }
 
     private void tick() {
@@ -123,24 +142,35 @@ public final class NpcManager implements Listener {
                 end(talk, true);
             }
         }
-        if (ticks % CHECK_TICKS == 0) {
-            npcs.values().forEach(this::check);
+        for (NpcFigure figure : figures()) {
+            figure.tick(settings());
+            if (figure.jumped() || ticks % CHECK_TICKS == 0) {
+                check(figure);
+            }
         }
-        npcs.values().forEach(figure -> figure.tick(settings()));
     }
 
     private void check(NpcFigure figure) {
-        Npc npc = figure.npc();
-        World world = plugin.getServer().getWorld(npc.world());
-        Collection<Player> near = !settings().enabled() || world == null
-                || !world.isChunkLoaded((int) Math.floor(npc.x()) >> 4, (int) Math.floor(npc.z()) >> 4)
-                ? List.of() : world.getNearbyPlayers(npc.feet(world), settings().range());
+        Mannequin host = figure.host();
+        if (host != null && !host.isValid()) {
+            figure.remove();
+            bodies.remove(host.getUniqueId());
+            return;
+        }
+        World world = figure.world();
+        Location feet = world == null ? null : figure.feet(world);
+        Collection<Player> near = host == null && !settings().enabled() || feet == null
+                || !world.isChunkLoaded(feet.getBlockX() >> 4, feet.getBlockZ() >> 4)
+                ? List.of() : world.getNearbyPlayers(feet, settings().range());
+        if (host != null) { // for a body that nobody can see there need not be one
+            near = near.stream().filter(player -> skins.seenBy(player, figure.models(), packs)).toList();
+        }
         if (near.isEmpty()) {
             figure.remove();
             return;
         }
-        figure.appear(npc.feet(world), settings());
-        figure.showTo(near, packs);
+        figure.appear(feet, settings());
+        figure.showTo(near, skins, packs);
     }
 
     // ── admin ────────────────────────────────────────────────────
@@ -158,6 +188,14 @@ public final class NpcManager implements Listener {
         storage.save(npcs.keySet());
         check(npcs.get(npc));
         return true;
+    }
+
+    /** The nearest one where he is now, not where he lives. */
+    public @Nullable Npc nearest(Location place, double reach) {
+        return npcs.values().stream()
+                .filter(figure -> place.getWorld().equals(figure.world()) && figure.feet(place.getWorld()).distance(place) <= reach)
+                .min(Comparator.comparingDouble(figure -> figure.feet(place.getWorld()).distance(place)))
+                .map(NpcFigure::npc).orElse(null);
     }
 
     /** @return false when there is none */
@@ -187,7 +225,10 @@ public final class NpcManager implements Listener {
             return;
         }
         NpcFigure figure = figure(event.getRightClicked());
-        if (figure != null) {
+        if (figure != null && figure.host() != null) {
+            event.setCancelled(true);
+            new PlayerInteractEntityEvent(player, figure.host(), event.getHand()).callEvent();
+        } else if (figure != null) {
             event.setCancelled(true);
             if (event.getHand() == EquipmentSlot.HAND) {
                 meet(player, figure);
@@ -196,12 +237,7 @@ public final class NpcManager implements Listener {
     }
 
     private @Nullable NpcFigure figure(Entity entity) {
-        for (NpcFigure figure : npcs.values()) {
-            if (figure.owns(entity)) {
-                return figure;
-            }
-        }
-        return null;
+        return figures().stream().filter(figure -> figure.owns(entity)).findFirst().orElse(null);
     }
 
     /** Another plugin may want to lead the conversation. */
@@ -225,7 +261,7 @@ public final class NpcManager implements Listener {
             messages.actionBar(player, "npc-stand");
             return null;
         }
-        Conversation talk = new Conversation(plugin, player, figure, figure.npc().feet(player.getWorld()),
+        Conversation talk = new Conversation(plugin, player, figure, figure.feet(player.getWorld()),
                 settings(), workshop, actionBar, packets, packs.hasOculusPack(player));
         conversations.put(player.getUniqueId(), talk);
         return talk;
@@ -234,10 +270,78 @@ public final class NpcManager implements Listener {
     // ── for other plugins ────────────────────────────────────────
 
     List<NpcInfo> infos() {
-        return npcs.keySet().stream().map(npc -> {
+        return npcs.entrySet().stream().map(entry -> {
+            Npc npc = entry.getKey();
             World world = plugin.getServer().getWorld(npc.world());
-            return new NpcInfo(npc.id(), settings().name(), world == null ? null : npc.feet(world));
+            if (world == null) {
+                return new NpcInfo(npc.id(), settings().name(), null, null);
+            }
+            Location place = entry.getValue().feet(world);
+            place.setYaw(entry.getValue().ahead());
+            Location home = npc.feet(world);
+            home.setYaw(npc.yaw());
+            return new NpcInfo(npc.id(), settings().name(), place, home);
         }).toList();
+    }
+
+    boolean talking(String id) {
+        NpcFigure figure = figure(id);
+        return figure != null && figure.busy();
+    }
+
+    boolean move(String id, Location to) {
+        NpcFigure figure = figure(id);
+        if (figure == null || figure.busy() || to.getWorld() == null || !to.getWorld().getName().equals(figure.npc().world())) {
+            return false;
+        }
+        figure.move(to);
+        return true;
+    }
+
+    boolean settle(String id, Location home) {
+        NpcFigure figure = figure(id);
+        if (figure == null || figure.busy() || home.getWorld() == null) {
+            return false;
+        }
+        Npc moved = Npc.at(home).withId(id);
+        if (!moved.world().equals(figure.npc().world())) {
+            figure.remove();
+        }
+        figure.settle(moved);
+        Map<Npc, NpcFigure> before = new LinkedHashMap<>(npcs);
+        npcs.clear(); // in the same order as before
+        before.values().forEach(each -> npcs.put(each.npc(), each));
+        storage.save(npcs.keySet());
+        return true;
+    }
+
+    NpcBody dress(Plugin owner, Mannequin host, NpcSkin skin) {
+        Body old = bodies.get(host.getUniqueId());
+        if (old != null) {
+            undress(old);
+        }
+        Body body = new Body(this, new NpcFigure(plugin, host, skins.wear(skin), settings()), owner);
+        if (owner.isEnabled() && host.isValid()) {
+            bodies.put(host.getUniqueId(), body);
+            check(body.figure());
+        }
+        return body;
+    }
+
+    boolean wears(Body body) {
+        Mannequin host = body.figure().host();
+        return host != null && host.isValid() && bodies.get(host.getUniqueId()) == body;
+    }
+
+    void undress(Body body) {
+        Mannequin host = body.figure().host();
+        if (host != null && bodies.remove(host.getUniqueId(), body)) {
+            body.figure().remove();
+        }
+    }
+
+    void dismiss(NpcFigure figure, Player player) {
+        figure.dismiss(player, settings());
     }
 
     private @Nullable NpcFigure figure(String id) {
@@ -254,7 +358,7 @@ public final class NpcManager implements Listener {
         if (!owner.isEnabled() || !player.isOnline() || figure == null || !figure.present()
                 || conversations.containsKey(player.getUniqueId())
                 || !figure.npc().world().equals(player.getWorld().getName())
-                || figure.npc().feet(player.getWorld()).distance(player.getLocation()) > REACH) {
+                || figure.feet(player.getWorld()).distance(player.getLocation()) > REACH) {
             return null;
         }
         Conversation talk = begin(player, figure);
@@ -264,6 +368,7 @@ public final class NpcManager implements Listener {
     /** Nobody would answer the player any more. */
     @EventHandler
     public void onDisable(PluginDisableEvent event) {
+        bodies.values().stream().filter(body -> body.owner() == event.getPlugin()).toList().forEach(this::undress);
         for (Conversation talk : List.copyOf(conversations.values())) {
             if (talk.guide() != null && talk.guide().owner() == event.getPlugin()) {
                 end(talk, true);
@@ -376,11 +481,11 @@ public final class NpcManager implements Listener {
     }
 
     private void bang(Location place) {
-        npcs.forEach((npc, figure) -> {
-            if (npc.world().equals(place.getWorld().getName()) && npc.feet(place.getWorld()).distance(place) <= EARSHOT) {
+        for (NpcFigure figure : figures()) {
+            if (place.getWorld().equals(figure.world()) && figure.feet(place.getWorld()).distance(place) <= EARSHOT) {
                 figure.startle(null, settings());
             }
-        });
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

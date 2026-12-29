@@ -9,14 +9,12 @@ import derti.oculus.applications.npc.NpcManager;
 import derti.oculus.config.Messages;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import java.util.Comparator;
 import java.util.Locale;
 import java.util.Optional;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.util.Vector;
 import org.jspecify.annotations.Nullable;
 
 /** {@code /oculus npc add|remove|list}: the mechanic stands where the admin stands and looks the same way. */
@@ -57,17 +55,11 @@ public final class NpcSubCommand implements SubCommand {
         if (player == null) {
             return 0;
         }
-        Optional<Npc> nearest = npcs.npcs().stream()
-                .filter(npc -> npc.world().equals(player.getWorld().getName()) && distance(player, npc) <= REACH * REACH)
-                .min(Comparator.comparingDouble(npc -> distance(player, npc)));
+        Optional<Npc> nearest = Optional.ofNullable(npcs.nearest(player.getLocation(), REACH));
         nearest.ifPresent(npcs::remove);
         messages.send(player, nearest.isPresent() ? "npc-removed" : "npc-none", nearest.map(NpcSubCommand::tags)
                 .orElse(TagResolver.empty()));
         return Command.SINGLE_SUCCESS;
-    }
-
-    private static double distance(Player player, Npc npc) {
-        return player.getLocation().toVector().distanceSquared(new Vector(npc.x(), npc.y(), npc.z()));
     }
 
     private int list(CommandContext<CommandSourceStack> context) {

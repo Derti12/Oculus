@@ -21,6 +21,10 @@ public record Npc(String id, String world, double x, double y, double z, float y
         return "mechanic-" + "%06x".formatted(ThreadLocalRandom.current().nextInt(1 << 24));
     }
 
+    Npc withId(String other) {
+        return new Npc(other, world, x, y, z, yaw);
+    }
+
     private static double round(double value) {
         return Math.round(value * 100) / 100.0;
     }

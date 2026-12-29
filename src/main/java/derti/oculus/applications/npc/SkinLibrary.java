@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,6 +32,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
@@ -48,6 +51,7 @@ public final class SkinLibrary {
 
     private static final Pattern URL = Pattern.compile("\"url\"\\s*:\\s*\"https?://textures\\.minecraft\\.net/texture/([0-9a-fA-F]{16,64})\"");
     private static final Pattern KEY = Pattern.compile("([a-z0-9_.-]+:)?[a-z0-9_./-]+");
+    private static final Pattern NAME = Pattern.compile("[0-9a-f]{16}");
     private static final int KEEP_DAYS = 30;
     /** A skin has at most 16 KB; whatever is much bigger is something else. */
     private static final int MAX_BYTES = 128 * 1024;
@@ -116,6 +120,55 @@ public final class SkinLibrary {
         return folder(name, skin.slim());
     }
 
+    // ── pictures that are not from Mojang ────────────────────────
+
+    /** Not on the main thread. @return its name; {@link #add} makes it known */
+    String keep(byte[] ready) throws IOException {
+        String name = PackHost.hex(ready).substring(0, 16);
+        write(name, ready);
+        return name;
+    }
+
+    private void write(String name, byte[] ready) throws IOException {
+        Files.createDirectories(folder);
+        Files.write(folder.resolve(name + ".png"), ready);
+    }
+
+    void add(String name, byte[] ready) {
+        if (pictures.put(name, ready) == null) {
+            publishSoon();
+        }
+    }
+
+    /** @param link where it is found again if somebody has deleted the file */
+    String wear(String name, boolean slim, String link) {
+        if (pictures.containsKey(name)) {
+            touch(name);
+        } else if (NAME.matcher(name).matches() && asked.add(name)) {
+            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+                try {
+                    byte[] ready = prepare(SkinLink.download(client(), link));
+                    write(name, ready);
+                    if (plugin.isEnabled()) {
+                        plugin.getServer().getScheduler().runTask(plugin, () -> add(name, ready));
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (IOException | SkinLink.Problem e) {
+                    plugin.getLogger().warning("Could not download the skin " + link + " of an NPC again: " + e.getMessage());
+                }
+            });
+        }
+        return folder(name, slim);
+    }
+
+    synchronized HttpClient client() {
+        if (http == null) {
+            http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(); // follows no redirects
+        }
+        return http;
+    }
+
     private static String folder(String name, boolean slim) {
         return "skin/" + name + (slim ? "_slim/" : "_wide/");
     }
@@ -157,12 +210,9 @@ public final class SkinLibrary {
             asked.remove(name);
             return;
         }
-        if (http == null) {
-            http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-        }
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://textures.minecraft.net/texture/" + hash))
                 .timeout(Duration.ofSeconds(20)).build();
-        http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply(answer -> {
+        client().sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply(answer -> {
             try (var body = answer.body()) {
                 byte[] picture = body.readNBytes(MAX_BYTES + 1);
                 if (answer.statusCode() != 200 || picture.length > MAX_BYTES) {
@@ -196,6 +246,9 @@ public final class SkinLibrary {
      * holes.
      */
     static byte[] prepare(byte[] png) throws IOException {
+        if (!small(png)) { // before it is unpacked: a small file may be a huge picture
+            throw new IOException("not a skin");
+        }
         BufferedImage skin = ImageIO.read(new ByteArrayInputStream(png));
         if (skin == null || skin.getWidth() != 64 || skin.getHeight() != 64 && skin.getHeight() != 32) {
             throw new IOException("not a skin");
@@ -225,6 +278,22 @@ public final class SkinLibrary {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(full, "png", out);
         return out.toByteArray();
+    }
+
+    private static boolean small(byte[] picture) throws IOException {
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(picture))) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                return false;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in);
+                return reader.getWidth(0) == 64 && reader.getHeight(0) <= 64;
+            } finally {
+                reader.dispose();
+            }
+        }
     }
 
     /** A limb of four faces of four pixels, as in a mirror. */

@@ -2290,7 +2290,7 @@ messages:
   onpc-help: |-
     <prefix><white>Свои NPC</white> <gray>– всё это есть и в окнах: /onpc</gray>
     <aqua>/onpc create</aqua> <gray>имя · </gray><aqua>edit · select · list · delete · here · play</aqua>
-    <aqua>/onpc name · skin · zoom</aqua> <gray>– имя, скин по нику, зум камеры 50–200</gray>
+    <aqua>/onpc name · skin · zoom</aqua> <gray>– имя, скин по нику или ссылке, зум камеры 50–200</gray>
     <aqua>/onpc dialog</aqua> <gray>– прочитать диалог с номерами</gray>
     <aqua>/onpc line add</aqua> <gray>текст · </gray><aqua>line emotion</aqua> <gray>номер эмоция · </gray><aqua>line zoom · set · remove</aqua>
     <aqua>/onpc answer add</aqua> <gray>текст · </gray><aqua>answer then</aqua> <gray>номер куда</gray>

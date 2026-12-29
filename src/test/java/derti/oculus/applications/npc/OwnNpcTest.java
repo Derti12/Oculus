@@ -3,6 +3,7 @@ package derti.oculus.applications.npc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import derti.oculus.applications.npc.NpcCard.Answer;
@@ -11,11 +12,16 @@ import derti.oculus.applications.npc.NpcCard.Place;
 import derti.oculus.applications.npc.NpcCard.Point;
 import derti.oculus.applications.npc.NpcPose.Gesture;
 import derti.oculus.applications.npc.TalkCamera.Shot;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 class OwnNpcTest {
@@ -81,5 +87,37 @@ class OwnNpcTest {
             walked.add(new Point(10, 64, i, 0, i == 10 ? 9 : 0));
         }
         assertEquals(List.of(walked.get(0), walked.get(5), walked.get(10), walked.getLast().withStay(0)), RouteRecorder.simplify(walked));
+    }
+
+    @Test
+    void linksToSkins() throws Exception {
+        assertTrue(SkinLink.is("https://example.com/skin.png"));
+        assertFalse(SkinLink.is("ftp://example.com/skin.png"));
+        assertFalse(SkinLink.is("Notch"));
+        assertEquals("https://s.namemc.com/i/0123456789abcdef.png", SkinLink.direct("https://ru.namemc.com/skin/0123456789abcdef"));
+        assertEquals("https://example.com/a.png?b=1", SkinLink.direct("https://example.com/a.png?b=1"));
+        for (String inside : List.of("127.0.0.1", "10.1.2.3", "192.168.0.1", "172.16.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1")) {
+            assertFalse(SkinLink.open(InetAddress.getByName(inside)), inside);
+        }
+        assertTrue(SkinLink.open(InetAddress.getByName("8.8.8.8")));
+    }
+
+    @Test
+    void armsAreSeenInThePicture() throws Exception {
+        BufferedImage skin = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        assertTrue(SkinLink.slim(png(skin)));
+        for (int y = 20; y < 32; y++) {
+            skin.setRGB(54, y, 0xFF112233);
+            skin.setRGB(55, y, 0xFF112233);
+        }
+        assertFalse(SkinLink.slim(png(skin)));
+        assertThrows(IOException.class, () -> SkinLibrary.prepare(png(new BufferedImage(5000, 5000, BufferedImage.TYPE_BYTE_BINARY))));
+        assertThrows(IOException.class, () -> SkinLibrary.prepare("<html>".getBytes()));
+    }
+
+    private static byte[] png(BufferedImage picture) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(picture, "png", out);
+        return out.toByteArray();
     }
 }

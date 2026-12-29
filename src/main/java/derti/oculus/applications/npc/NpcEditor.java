@@ -44,6 +44,7 @@ public final class NpcEditor {
     private static final int HALF = 150;
     private static final int THIRD = 118;
     private static final int LABEL = 44;
+    private static final int LINK_LENGTH = 400;
     private static final Duration LIFETIME = Duration.ofHours(1);
 
     private static final String TEXT = "text";
@@ -242,7 +243,7 @@ public final class NpcEditor {
         int answers = card.topics().values().stream().mapToInt(topic -> topic.answers().size()).sum();
         window.text("Реплик: " + lines + " · ответов: " + answers + " · тем: " + card.topicNames().size() + "\nМаршрут: "
                 + (card.route().points().isEmpty() ? "нет" : card.route().points().size() + " точек, " + (card.route().on() ? "ходит" : "стоит"))
-                + "\nСкин: " + Skins.label(card.look()) + " · зум камеры: " + card.zoom() + "%");
+                + "\nСкин: " + label(Skins.label(card.look()), LABEL) + " · зум камеры: " + card.zoom() + "%");
         window.accent("Диалог", "Что он говорит и что ему отвечают", HALF, p -> topic(p, id, NpcCard.START));
         window.accent("Маршрут", "Где он ходит", HALF, p -> route(p, id));
         window.button("Имя, скин, камера", "", HALF, p -> look(p, id));
@@ -286,11 +287,11 @@ public final class NpcEditor {
         String skin = Skins.label(card.look());
         Window window = new Window(player, "Имя, скин, камера");
         window.field(NAME, "Имя", name(id), NpcCard.NAME_LENGTH);
-        window.field(SKIN, "Скин: ник игрока, «" + Skins.MECHANIC + "» или «" + Skins.USUAL + "»", skin, 16);
+        window.field(SKIN, "Скин: ник, ссылка на PNG, «" + Skins.MECHANIC + "» или «" + Skins.USUAL + "»", skin, LINK_LENGTH);
         window.range(ZOOM, "Зум камеры, %", NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX, 10, card.zoom());
         window.text("Зум: больше 100 – камера ближе к NPC, меньше – дальше. Ракурсы плагин выбирает сам.");
         if (!npcs.skinsWork()) {
-            window.text("Скин по нику с анимациями видно, только если Oculus сам раздаёт ресурспак (resource-pack.host.enabled). Сейчас это "
+            window.text("Скин по нику или ссылке с анимациями видно, только если Oculus сам раздаёт ресурспак (resource-pack.host.enabled). Сейчас это "
                     + "выключено: с таким скином NPC будет обычным манекеном.");
         }
         String[] wanted = {skin};
@@ -301,7 +302,7 @@ public final class NpcEditor {
             wanted[0] = text(view, SKIN, skin).strip();
         };
         window.accent("Сохранить", "", HALF, p -> {
-            if (wanted[0].equalsIgnoreCase(skin)) {
+            if (wanted[0].equals(skin)) {
                 open(p, id);
                 return;
             }

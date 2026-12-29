@@ -37,8 +37,23 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
     public static final int ANSWER_LENGTH = 30;
     static final NpcCard MECHANIC = new NpcCard(true, "", null, ZOOM_USUAL, Route.NONE, Map.of());
 
-    /** A skin. @param label the nick it was taken from; without a texture it is the usual one of the game */
-    public record Look(String label, @Nullable String texture, @Nullable String signature, boolean slim) {
+    /**
+     * A skin. Without a texture and a picture it is the usual one of the game.
+     *
+     * @param label   the nick or the link it was taken from
+     * @param texture of a player, as Mojang gives it
+     * @param picture name in the {@link SkinLibrary} of one that was found by a link
+     */
+    public record Look(String label, @Nullable String texture, @Nullable String signature, boolean slim, @Nullable String picture) {
+
+        public Look(String label, @Nullable String texture, @Nullable String signature, boolean slim) {
+            this(label, texture, signature, slim, null);
+        }
+
+        /** Whether it is not in the bundled pack. */
+        public boolean foreign() {
+            return texture != null || picture != null;
+        }
     }
 
     /**
@@ -296,6 +311,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             skin.put("name", look.label());
             put(skin, "texture", look.texture());
             put(skin, "signature", look.signature());
+            put(skin, "picture", look.picture());
             if (look.slim()) {
                 skin.put("slim", true);
             }
@@ -377,7 +393,9 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         if (entry.get("skin") instanceof Map<?, ?> skin) {
             String texture = text(skin, "texture");
             String signature = text(skin, "signature");
-            look = new Look(text(skin, "name"), texture.isEmpty() ? null : texture, signature.isEmpty() ? null : signature, flag(skin, "slim", false));
+            String picture = text(skin, "picture");
+            look = new Look(text(skin, "name"), texture.isEmpty() ? null : texture, signature.isEmpty() ? null : signature, flag(skin, "slim", false),
+                    picture.isEmpty() ? null : picture);
         }
         Route route = Route.NONE;
         if (entry.get("route") instanceof Map<?, ?> way) {

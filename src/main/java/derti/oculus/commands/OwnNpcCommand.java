@@ -356,7 +356,7 @@ public final class OwnNpcCommand {
                 return;
             }
             npcs.update(job.npc(), card -> card.withLook(found.look()));
-            note(job.player(), "Скин: " + Skins.label(found.look()) + "." + (found.look() == null || found.look().texture() == null || npcs.skinsWork() ? ""
+            note(job.player(), "Скин: " + Skins.label(found.look()) + "." + (found.look() == null || !found.look().foreign() || npcs.skinsWork() ? ""
                     : " Анимаций с ним не будет: для этого Oculus должен сам раздавать ресурспак (resource-pack.host.enabled)."));
         });
         return null;

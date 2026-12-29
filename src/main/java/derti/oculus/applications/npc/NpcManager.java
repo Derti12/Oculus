@@ -232,6 +232,8 @@ public final class NpcManager implements Listener {
     private void dress(NpcFigure figure, NpcCard.@Nullable Look look) {
         if (look == null) {
             figure.wear(SkinLibrary.MECHANIC, null);
+        } else if (look.picture() != null) { // the client takes no pictures for a mannequin, so without a pack it has the usual skin
+            figure.wear(skins.wear(look.picture(), look.slim(), look.label()), null);
         } else if (look.texture() == null) {
             figure.wear(SkinLibrary.USUAL, null);
         } else {

@@ -13,13 +13,14 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Looks up the skin of a player by their nick. Mojang is asked directly: a server that lets in players without a
- * licence knows no skins itself.
+ * Finds a skin by the nick of a player or by a link to a picture. Mojang is asked directly: a server that lets in
+ * players without a licence knows no skins itself.
  */
 public final class Skins {
 
@@ -35,13 +36,14 @@ public final class Skins {
     }
 
     private final JavaPlugin plugin;
-    private @Nullable HttpClient http;
+    private final SkinLibrary library;
 
-    public Skins(JavaPlugin plugin) {
+    public Skins(JavaPlugin plugin, SkinLibrary library) {
         this.plugin = plugin;
+        this.library = library;
     }
 
-    /** What stands in the field for the nick. */
+    /** What stands in the field for the nick or the link. */
     public static String label(NpcCard.@Nullable Look look) {
         return look == null ? MECHANIC : look.label();
     }
@@ -54,20 +56,50 @@ public final class Skins {
             then.accept(new Found(null, null));
         } else if (known.equals(USUAL)) {
             then.accept(new Found(new NpcCard.Look(USUAL, null, null, true), null));
+        } else if (SkinLink.is(nick.split("\\s+")[0])) {
+            String[] words = nick.split("\\s+");
+            Boolean arms = words.length == 2 ? SkinLink.arms(words[1]) : null;
+            if (words.length > 2 || words.length == 2 && arms == null) {
+                then.accept(new Found(null, "После ссылки можно написать только slim (тонкие руки) или wide (широкие)."));
+                return;
+            }
+            later(() -> download(words[0], arms), then);
         } else if (!nick.matches("[A-Za-z0-9_]{1,16}")) {
             then.accept(new Found(null, "Такого ника не бывает: " + nick));
         } else {
-            if (http == null) {
-                http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-            }
-            HttpClient client = http;
-            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
-                Found found = ask(client, nick);
-                if (plugin.isEnabled()) {
-                    plugin.getServer().getScheduler().runTask(plugin, () -> then.accept(found));
-                }
-            });
+            later(() -> ask(library.client(), nick), then);
         }
+    }
+
+    private void later(Supplier<Found> search, Consumer<Found> then) {
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            Found found = search.get();
+            if (plugin.isEnabled()) {
+                plugin.getServer().getScheduler().runTask(plugin, () -> then.accept(found));
+            }
+        });
+    }
+
+    private Found download(String link, @Nullable Boolean arms) {
+        try {
+            byte[] picture = SkinLink.download(library.client(), link);
+            byte[] ready;
+            try {
+                ready = SkinLibrary.prepare(picture);
+            } catch (IOException e) {
+                return new Found(null, "По ссылке не скин: нужна прямая ссылка на картинку PNG 64×64 или 64×32.");
+            }
+            String name = library.keep(ready);
+            plugin.getServer().getScheduler().runTask(plugin, () -> library.add(name, ready)); // before the NPC puts it on
+            return new Found(new NpcCard.Look(link, null, null, arms != null ? arms : SkinLink.slim(picture), name), null);
+        } catch (SkinLink.Problem e) {
+            return new Found(null, e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "Could not download the skin " + link, e);
+        }
+        return new Found(null, "Не получилось скачать картинку по этой ссылке.");
     }
 
     private Found ask(HttpClient client, String nick) {

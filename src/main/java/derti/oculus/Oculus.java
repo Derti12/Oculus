@@ -231,7 +231,7 @@ public final class Oculus extends JavaPlugin {
         ));
         command.register(this);
         new RadarCommand(locatorBarManager, radarApp, messages, playerTargets).register(this);
-        Skins skinSearch = new Skins(this);
+        Skins skinSearch = new Skins(this, skins);
         NpcEditor npcEditor = new NpcEditor(this, npcManager, skinSearch, messages);
         npcManager.onEdit(npcEditor::open);
         new OwnNpcCommand(npcManager, npcEditor, skinSearch, messages).register(this);

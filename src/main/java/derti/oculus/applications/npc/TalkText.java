@@ -1,8 +1,6 @@
 package derti.oculus.applications.npc;
 
-import derti.oculus.config.NpcSettings;
 import derti.oculus.config.Text;
-import derti.oculus.config.ThemeSpec;
 import derti.oculus.hud.HudPlates;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,19 +15,18 @@ import net.kyori.adventure.text.format.TextColor;
  * The see-through panels of a conversation that are a part of the interface: the one with the words at the bottom
  * (the text above the hotbar) and the plate on the left (the title of a boss bar). Drawn with the {@code oculus:talk}
  * font; the letters of every line have a font of their own, which is only lower. The sizes come from
- * {@code tools/Npc.java} and {@code tools/Holo.java}.
+ * {@code tools/Npc.java}, {@code tools/Holo.java} and {@code tools/Paper.java}. Everything from paper has a code that
+ * is {@link #PAPER} higher.
  */
 final class TalkText {
 
     /** Of the panel while it unfolds; the last one is open. */
     static final int OPEN = 2;
-    /** Lines of a speech on the panel. */
-    static final int ROWS = 2;
-    static final int ROOM = 356;
-    private static final int HALF = 192;
-    private static final int NAME_X = -160;
-    private static final int TEXT_X = -178;
-    private static final int NEXT_X = 171;
+    private static final int PAPER = 0x100;
+    /** Widths of the tags for a name. */
+    static final List<Integer> TAGS = List.of(64, 100, 150, 212);
+    /** Of a tag that is no paper for letters: the arrow, the clip, and the edge before the name. */
+    private static final int TAG_MARGIN = 26;
 
     static final int PLATE_ROWS = 8;
     static final int PLATE_ROOM = 114;
@@ -39,7 +36,6 @@ final class TalkText {
     private static final int PLATE_LINE = 118;
 
     private static final Key FONT = Key.key("oculus", "talk");
-    private static final Key NAME = Key.key("oculus", "talk/panel_0");
     private static final Key TITLE = Key.key("oculus", "talk/title");
     /** Widths of the letters of the game that are not five pixels wide, without the pixel after them. */
     private static final String[] WIDTHS = {"", "!',.:;i|", "`l", "\"()*I[]t{}", "<>fkгк", "", "@~«»ДЦЪдщъы–", "ЖФШЫЮю…", "Щ—", "№"};
@@ -102,45 +98,74 @@ final class TalkText {
 
     // ── the panel with the words ─────────────────────────────────
 
-    private static Pen open(ThemeSpec theme, int step) {
-        return new Pen().glyph(-HALF, 0xE000 + step * 2, HALF, theme.primary()).glyph(0, 0xE001 + step * 2, HALF, theme.primary());
+    private static int code(TalkLook look, int code) {
+        return look.paper() ? code + PAPER : code;
+    }
+
+    private static Pen open(TalkLook look, int step) {
+        int half = look.style().half;
+        return new Pen().glyph(-half, code(look, 0xE000) + step * 2, half, look.glyph()).glyph(0, code(look, 0xE001) + step * 2, half, look.glyph());
+    }
+
+    /** Open, with the name of somebody. */
+    private static Pen named(TalkLook look, String name) {
+        Pen pen = open(look, OPEN);
+        String shown = name;
+        if (look.paper()) {
+            shown = cut(name, TAGS.getLast() - TAG_MARGIN);
+            int size = 0;
+            while (size < TAGS.size() - 1 && TAGS.get(size) - TAG_MARGIN < width(shown)) {
+                size++;
+            }
+            int left = -look.style().half;
+            pen.glyph(left, 0xE108 + size, TAGS.get(size), look.glyph()).glyph(left + TAGS.get(size) - 16, 0xE10C, 7, look.glyph());
+        }
+        return pen.text(look.style().nameX, row(look, 0), shown, look.accent());
     }
 
     /** Nothing is said. @param step up to {@link #OPEN} */
-    static Component panel(ThemeSpec theme, int step) {
-        return open(theme, step).done();
+    static Component panel(TalkLook look, int step) {
+        return open(look, step).done();
     }
 
     /**
      * What somebody says, for the line above the hotbar.
      *
-     * @param text  at most {@link #ROWS} lines of {@link NpcSettings#LINE} letters
+     * @param text  at most as many rows as the style has
      * @param shown letters that are already said
      * @param next  a mark that the player may go on
      * @param pack  without it there is no panel and the usual font
      */
-    static Component speech(ThemeSpec theme, String name, String text, int shown, boolean next, boolean pack) {
+    static Component speech(TalkLook look, String name, String text, int shown, boolean next, boolean pack) {
         if (!pack) {
-            return Component.text(name, theme.primary()).append(Component.text(": " + text, NamedTextColor.WHITE));
+            return Component.text(name, look.plain()).append(Component.text(": " + text, NamedTextColor.WHITE));
         }
-        Pen pen = open(theme, OPEN).text(NAME_X, NAME, name, theme.primary());
+        Pen pen = named(look, name);
         int begin = 0;
         int row = 1;
-        for (String line : Text.wrap(text, NpcSettings.LINE)) {
-            pen.text(TEXT_X, panelRow(row++), line.substring(0, Math.clamp(shown - begin, 0, line.length())), NamedTextColor.WHITE);
+        for (String line : Text.wrap(text, look.style().letters)) {
+            pen.text(look.style().textX, row(look, row++), line.substring(0, Math.clamp(shown - begin, 0, line.length())), look.text());
             begin += line.length() + 1;
         }
-        return (next ? pen.glyph(NEXT_X, 0xE006, 7, theme.primary()) : pen).done();
+        return (next ? pen.glyph(look.style().nextX, code(look, 0xE006), 7, look.accent()) : pen).done();
     }
 
     /** Which keys to use, while the player chooses. */
-    static Component hint(ThemeSpec theme, String name, String text, boolean pack) {
-        return pack ? open(theme, OPEN).text(NAME_X, NAME, name, theme.primary()).text(TEXT_X, panelRow(1), text, theme.secondary()).done()
-                : Component.text(text, NamedTextColor.GRAY);
+    static Component hint(TalkLook look, String name, String text, boolean pack) {
+        if (!pack) {
+            return Component.text(text, NamedTextColor.GRAY);
+        }
+        Pen pen = named(look, name);
+        int row = 1;
+        for (String line : Text.wrap(text, look.style().letters)) {
+            pen.text(look.style().textX, row(look, row++), line, look.hint());
+        }
+        return pen.done();
     }
 
-    private static Key panelRow(int row) {
-        return Key.key("oculus", "talk/panel_" + Math.min(row, ROWS));
+    /** Letters of the name (0) and of a row of the speech. */
+    private static Key row(TalkLook look, int row) {
+        return Key.key("oculus", (look.paper() ? "talk/paper_" : "talk/panel_") + Math.min(row, look.style().rows));
     }
 
     // ── the plate on the left ────────────────────────────────────
@@ -150,13 +175,13 @@ final class TalkText {
      * @param visible how many of them have unfolded
      * @param left    part of its time that is left, from 0 to 1
      */
-    static Component plate(ThemeSpec theme, int sign, String title, List<String> rows, int visible, double left) {
-        TextColor color = theme.primary();
-        Pen pen = new Pen().glyph(PLATE_X, 0xE010, PLATE_WIDTH, color);
+    static Component plate(TalkLook look, int sign, String title, List<String> rows, int visible, double left) {
+        TextColor color = look.accent();
+        Pen pen = new Pen().glyph(PLATE_X, code(look, 0xE010), PLATE_WIDTH, look.glyph());
         for (int i = 0; i < visible; i++) {
-            pen.glyph(PLATE_X, 0xE011 + i, PLATE_WIDTH, color);
+            pen.glyph(PLATE_X, code(look, 0xE011) + i, PLATE_WIDTH, look.glyph());
         }
-        pen.glyph(PLATE_X, 0xE020 + visible, PLATE_WIDTH, color);
+        pen.glyph(PLATE_X, code(look, 0xE020) + visible, PLATE_WIDTH, look.glyph());
         int line = (int) Math.round(PLATE_LINE * Math.clamp(left, 0, 1));
         int at = PLATE_X + 6;
         for (int bit = 6; bit >= 0; bit--) {
@@ -167,7 +192,7 @@ final class TalkText {
         }
         pen.glyph(PLATE_X + 8, 0xE040 + sign, 9, color).text(PLATE_X + 21, TITLE, title, color);
         for (int i = 0; i < visible; i++) {
-            pen.text(PLATE_X + 9, Key.key("oculus", "talk/plate_" + i), rows.get(i), NamedTextColor.WHITE);
+            pen.text(PLATE_X + 9, Key.key("oculus", "talk/plate_" + i), rows.get(i), look.text());
         }
         return pen.done();
     }

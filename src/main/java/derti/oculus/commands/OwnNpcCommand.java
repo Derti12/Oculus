@@ -21,9 +21,11 @@ import derti.oculus.applications.npc.NpcCard.Line;
 import derti.oculus.applications.npc.NpcCard.Place;
 import derti.oculus.applications.npc.NpcCard.Plate;
 import derti.oculus.applications.npc.NpcCard.Route;
+import derti.oculus.applications.npc.NpcCard.Step;
 import derti.oculus.applications.npc.NpcEditor;
 import derti.oculus.applications.npc.NpcManager;
 import derti.oculus.applications.npc.Skins;
+import derti.oculus.applications.npc.TalkStyle;
 import derti.oculus.config.Messages;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -62,7 +64,7 @@ public final class OwnNpcCommand {
     private record Job(Player player, String npc, String topic) {
     }
 
-    private interface Step {
+    private interface Deed {
         /** @return what to tell the player; {@code null}: nothing */
         @Nullable String run(CommandContext<CommandSourceStack> context, Job job);
     }
@@ -137,6 +139,15 @@ public final class OwnNpcCommand {
                             npcs.update(job.npc(), card -> card.withZoom(zoom));
                             return "Зум камеры в разговоре с ним: " + zoom + "%.";
                         }))))
+                .then(Commands.literal("style").then(Commands.argument("style", StringArgumentType.word())
+                        .suggests(suggest(context -> TalkStyle.OPTIONS.stream().map(NpcOption::id))).executes(run((context, job) -> {
+                            String wanted = string(context, "style");
+                            if (TalkStyle.OPTIONS.stream().noneMatch(option -> option.id().equals(wanted))) {
+                                return "Такого вида нет. Есть: oculus, paper.";
+                            }
+                            npcs.update(job.npc(), card -> card.withStyle(TalkStyle.of(wanted)));
+                            return "Вид диалога: " + TalkStyle.of(wanted).label() + ".";
+                        }))))
                 .then(step("here", (context, job) -> npcs.settle(job.npc(), job.player().getLocation()) ? "Теперь его место здесь."
                         : "Сейчас не получится: он с кем-то говорит."))
                 .then(step("play", (context, job) -> npcs.rehearse(job.player(), job.npc(), null, () -> { }) ? null
@@ -188,6 +199,12 @@ public final class OwnNpcCommand {
             npcs.update(job.npc(), card -> card.editLines(place, all -> all.add(Line.of(text(context)))));
             return "Реплика " + npcs.card(job.npc()).lines(place).size() + " добавлена.";
         }))));
+        parent.then(Commands.literal("walk")
+                .executes(run((context, job) -> walk(context, job, reply, Route.SPEED)))
+                .then(Commands.argument("speed", DoubleArgumentType.doubleArg(Route.SPEED_MIN, Route.SPEED_MAX))
+                        .executes(run((context, job) -> walk(context, job, reply, DoubleArgumentType.getDouble(context, "speed"))))));
+        parent.then(Commands.literal("wait").then(Commands.argument("seconds", IntegerArgumentType.integer(1, Step.SECONDS_MAX))
+                .executes(run((context, job) -> step(context, job, reply, Step.pause(number(context, "seconds")))))));
         parent.then(Commands.literal("set").then(index("line").then(words("text").executes(run((context, job) -> edit(context, job, reply,
                 line -> line.withText(text(context)), "Текст изменён."))))));
         parent.then(Commands.literal("emotion").then(index("line").then(Commands.argument("emotion", StringArgumentType.word())
@@ -196,7 +213,7 @@ public final class OwnNpcCommand {
                     if (!emotion.equals(NONE) && NpcApi.emotions().stream().noneMatch(option -> option.id().equals(emotion))) {
                         return "Такой эмоции нет. Список: /onpc emotions.";
                     }
-                    return edit(context, job, reply, line -> line.withEmotion(emotion.equals(NONE) ? "" : emotion),
+                    return change(context, job, reply, line -> line.withEmotion(emotion.equals(NONE) ? "" : emotion),
                             emotion.equals(NONE) ? "Без эмоции: он просто стоит." : "Эмоция: " + emotion + ".");
                 })))));
         parent.then(Commands.literal("zoom").then(index("line").then(Commands.argument("percent",
@@ -246,9 +263,22 @@ public final class OwnNpcCommand {
                 }))))
                 .then(Commands.literal("set").then(index("answer").then(words("text").executes(run((context, job) -> answer(context, job,
                         answer -> answer.withText(text(context)), "Текст ответа изменён."))))))
+                .then(Commands.literal("ask").then(index("answer").then(words("text").executes(run((context, job) -> {
+                    int index = number(context, "answer") - 1;
+                    NpcCard card = npcs.card(job.npc()).withQuestion(job.topic(), index, text(context));
+                    if (index >= card.topic(job.topic()).answers().size()) {
+                        return "Ответа с таким номером нет. Посмотреть: /onpc dialog.";
+                    }
+                    String topic = card.topic(job.topic()).answers().get(index).then();
+                    if (card.topic(topic).answers().size() > NpcCard.MAX_ANSWERS) {
+                        return "Больше " + NpcCard.MAX_ANSWERS + " ответов на один вопрос нельзя.";
+                    }
+                    npcs.update(job.npc(), now -> now.withQuestion(job.topic(), index, text(context)));
+                    return "Вопрос добавлен в тему " + topic + ". Что скажет NPC: /onpc topic open " + topic + ", потом /onpc reply.";
+                })))))
                 .then(Commands.literal("then").then(index("answer").then(words("where").suggests(topics(true)).executes(run((context, job) -> {
                     String where = string(context, "where").strip();
-                    if (!where.equals(NpcCard.AGAIN) && !where.equals(NpcCard.END) && !npcs.card(job.npc()).topicNames().contains(where)) {
+                    if (!where.equals(NpcCard.AGAIN) && !where.equals(NpcCard.END) && !where.equals(NpcCard.BACK) && !npcs.card(job.npc()).topicNames().contains(where)) {
                         return "Такой темы нет. Создать: /onpc topic open " + where + ".";
                     }
                     return answer(context, job, answer -> answer.withThen(where), "Потом: " + where + ".");
@@ -396,11 +426,16 @@ public final class OwnNpcCommand {
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
             messages.send(player, "onpc-line", Placeholder.unparsed("margin", margin), Placeholder.unparsed("n", Integer.toString(i + 1)),
-                    Placeholder.unparsed("text", (line.player() ? "Игрок: " : "") + line.text()),
+                    Placeholder.unparsed("text", line.step() != null ? step(line.step()) : (line.player() ? "Игрок: " : "") + line.text()),
                     Placeholder.unparsed("emotion", (line.emotion().isEmpty() ? "" : line.emotion())
                             + (line.zoom() == NpcCard.ZOOM_USUAL ? "" : " " + line.zoom() + "%")
                             + (line.plate() == null ? "" : " ▣ " + (line.plate().title() + " " + line.plate().text()).replace('\n', ' ').strip())));
         }
+    }
+
+    private static String step(Step step) {
+        NpcCard.Point to = step.to();
+        return to == null ? "… ждёт " + step.seconds() + " сек." : "→ идёт в точку " + Math.round(to.x()) + " " + Math.round(to.y()) + " " + Math.round(to.z());
     }
 
     /** @return {@code null} when there is no such answer */
@@ -412,7 +447,34 @@ public final class OwnNpcCommand {
         return answer < npcs.card(job.npc()).topic(job.topic()).answers().size() ? new Place(job.topic(), answer) : null;
     }
 
+    private String walk(CommandContext<CommandSourceStack> context, Job job, boolean reply, double speed) {
+        NpcCard.Point to = npcs.point(job.player(), job.npc());
+        return to == null ? "NPC стоит в другом мире." : step(context, job, reply, Step.walk(to, speed));
+    }
+
+    private String step(CommandContext<CommandSourceStack> context, Job job, boolean reply, Step step) {
+        Place place = place(context, job, reply);
+        if (place == null) {
+            return "Ответа с таким номером нет.";
+        }
+        if (npcs.card(job.npc()).lines(place).size() >= NpcCard.MAX_LINES) {
+            return "Больше " + NpcCard.MAX_LINES + " реплик подряд нельзя.";
+        }
+        npcs.update(job.npc(), card -> card.editLines(place, all -> all.add(Line.of(step))));
+        return "Шаг " + npcs.card(job.npc()).lines(place).size() + " добавлен: "
+                + (step.to() == null ? "ждёт " + step.seconds() + " сек." : "идёт сюда, и разговор продолжится здесь.");
+    }
+
+    /** Steps have neither words nor a plate. */
     private String edit(CommandContext<CommandSourceStack> context, Job job, boolean reply, UnaryOperator<Line> change, String done) {
+        Place place = place(context, job, reply);
+        int index = number(context, "line") - 1;
+        List<Line> lines = place == null ? List.of() : npcs.card(job.npc()).lines(place);
+        return index < lines.size() && lines.get(index).step() != null ? "Это шаг, а не реплика. Удали его и добавь заново."
+                : change(context, job, reply, change, done);
+    }
+
+    private String change(CommandContext<CommandSourceStack> context, Job job, boolean reply, UnaryOperator<Line> change, String done) {
         Place place = place(context, job, reply);
         int index = number(context, "line") - 1;
         if (place == null || index >= npcs.card(job.npc()).lines(place).size()) {
@@ -498,7 +560,7 @@ public final class OwnNpcCommand {
         return Command.SINGLE_SUCCESS;
     }
 
-    private Command<CommandSourceStack> run(Step step) {
+    private Command<CommandSourceStack> run(Deed step) {
         return context -> withPlayer(context, player -> {
             Work now = work(player);
             if (now.npc == null || npcs.find(now.npc) == null) {
@@ -515,7 +577,7 @@ public final class OwnNpcCommand {
         });
     }
 
-    private LiteralArgumentBuilder<CommandSourceStack> step(String name, Step step) {
+    private LiteralArgumentBuilder<CommandSourceStack> step(String name, Deed step) {
         return Commands.literal(name).executes(run(step));
     }
 
@@ -531,7 +593,7 @@ public final class OwnNpcCommand {
         return suggest(context -> {
             Work now = context.getSource().getSender() instanceof Player player ? work(player) : null;
             Stream<String> names = now == null || now.npc == null ? Stream.empty() : npcs.card(now.npc).topicNames().stream();
-            return places ? Stream.concat(Stream.of(NpcCard.AGAIN, NpcCard.END), names) : names;
+            return places ? Stream.concat(Stream.of(NpcCard.AGAIN, NpcCard.BACK, NpcCard.END), names) : names;
         });
     }
 

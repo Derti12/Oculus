@@ -34,7 +34,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           int lettersPerSecond, boolean cameraMoves, boolean playerSpeaks, String hint,
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
-                          @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate) {
+                          @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
             "upgrade-yes", "refuse", "bye");
@@ -46,7 +46,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     /** He says only one line of these. */
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");
     public static final List<String> TOASTS = List.of("installed", "cured", "price", "upgraded");
-    /** Letters of a line that fit between the edges of a small screen. */
+    /** Letters of a line that fit between the edges of a small screen without a panel. */
     public static final int LINE = 54;
 
     /** The plate on the left. */
@@ -98,18 +98,20 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 reader.sound(base + ".sounds.confirm"),
                 reader.sound(base + ".sounds.work"),
                 reader.sound(base + ".sounds.installed"),
-                reader.sound(base + ".sounds.plate"));
+                reader.sound(base + ".sounds.plate"),
+                reader.sound(base + ".sounds.paper"));
     }
 
     /**
      * What he says at once, in pieces that fit on the panel and are about equally long: no single word is left over.
      *
-     * @param rows lines of a piece
+     * @param rows    lines of a piece
+     * @param letters of a line
      */
-    public static List<String> pieces(String text, int rows) {
-        List<String> lines = Text.wrap(text, LINE);
+    public static List<String> pieces(String text, int rows, int letters) {
+        List<String> lines = Text.wrap(text, letters);
         int count = Math.ceilDiv(lines.size(), rows);
-        for (int width = LINE - 1; count > 1 && width > LINE / 2; width--) {
+        for (int width = letters - 1; count > 1 && width > letters / 2; width--) {
             List<String> narrower = Text.wrap(text, width);
             if (Math.ceilDiv(narrower.size(), rows) > count) {
                 break;

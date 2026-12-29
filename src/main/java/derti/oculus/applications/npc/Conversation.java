@@ -10,10 +10,10 @@ import derti.oculus.applications.npc.TalkCamera.Shot;
 import derti.oculus.config.NpcSettings;
 import derti.oculus.config.SoundSpec;
 import derti.oculus.config.Text;
-import derti.oculus.config.ThemeSpec;
 import derti.oculus.hud.ActionBar;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -57,6 +57,8 @@ final class Conversation {
     private static final int ANSWER_WIDTH = 190;
     /** Ticks a plate can be read at least when nothing is said meanwhile. */
     private static final int PLATE_TICKS = 50;
+    /** Ticks a line stays besides those for its letters. */
+    private static final int READING = 26;
     /** Ticks between two steps of the panel while it unfolds or folds. */
     private static final int UNFOLD = 3;
 
@@ -86,7 +88,7 @@ final class Conversation {
     /** Since the last visit. */
     private long daysAway;
     private final ActionBar actionBar;
-    private final ThemeSpec theme;
+    private final TalkLook look;
     private final boolean pack;
     private final boolean woken;
 
@@ -130,6 +132,13 @@ final class Conversation {
     private int idle;
     /** Shows what hangs on the left only while the player chooses. */
     private @Nullable Runnable offer;
+    /** Topics that led to this one. */
+    private final List<String> trail = new ArrayList<>();
+    /** Only some lines are played, to see how they look, and what happens after that. */
+    private boolean rehearsal;
+    private @Nullable Runnable curtain;
+    /** He goes somewhere, and there it goes on. */
+    private @Nullable Errand errand;
     /** The firmware he talks about. */
     private String firmware = "";
     private int choice;
@@ -159,8 +168,8 @@ final class Conversation {
         this.workshop = workshop;
         this.actionBar = actionBar;
         this.pack = pack;
-        theme = workshop.theme(player);
-        plate = new TalkPlate(player, theme, pack);
+        look = TalkLook.of(card.style(), workshop.theme(player));
+        plate = new TalkPlate(player, look, pack);
         came = player.getLocation();
         Location back = StepBack.find(player, npcFeet);
         stood = back == null ? came : back;
@@ -186,6 +195,7 @@ final class Conversation {
 
     /** The dialogue an admin has written, or the one from the config. */
     void greet() {
+        begin();
         if (card.speaks()) {
             topic(NpcCard.START);
             return;
@@ -196,6 +206,22 @@ final class Conversation {
             add("wake", null);
         }
         say(greeting.id(), this::ask);
+    }
+
+    /** Goes on where it stopped when he went away. */
+    void resume(Errand from) {
+        begin();
+        installed = from.installed();
+        curtain = from.curtain();
+        rehearsal = from.rest().rehearsal();
+        trail.addAll(from.rest().trail());
+        play(from.rest().lines(), from.rest().topic(), from.rest().answer());
+    }
+
+    private void begin() {
+        if (look.paper()) {
+            play(settings.paper());
+        }
     }
 
     Player player() {
@@ -289,7 +315,7 @@ final class Conversation {
 
     /** The usual line above the hotbar, without the pack, is only one. */
     private List<String> pieces(String text) {
-        return NpcSettings.pieces(text, pack ? TalkText.ROWS : 1);
+        return pack ? NpcSettings.pieces(text, look.style().rows, look.style().letters) : NpcSettings.pieces(text, 1, NpcSettings.LINE);
     }
 
     private String fill(String text) {
@@ -336,7 +362,7 @@ final class Conversation {
 
     private TalkScreen screen() {
         if (screen == null) {
-            screen = new TalkScreen(plugin, player, camera.place(), theme, pack);
+            screen = new TalkScreen(plugin, player, camera.place(), look, pack);
         }
         return screen;
     }
@@ -368,7 +394,7 @@ final class Conversation {
             player.spawnParticle(Particle.ELECTRIC_SPARK, stood.clone().add(0, 1.7, 0), 6, 0.2, 0.15, 0.2, 0.05);
         }
         // Long enough to read it, for those who do not click.
-        if (complete(now) && ++doneAge > 26 + length + now.hold() && !busy(now)) {
+        if (complete(now) && ++doneAge > READING + length + now.hold() && !busy(now)) {
             next();
         }
     }
@@ -418,20 +444,20 @@ final class Conversation {
             quiet();
         } else {
             boolean next = complete(said) && !busy(said) && doneAge / REFRESH % 2 == 0;
-            actionBar.held(player, TalkText.speech(theme, said.speaker(), said.text(), spoken, next, pack));
+            actionBar.held(player, TalkText.speech(look, said.speaker(), said.text(), spoken, next, pack));
         }
     }
 
     /** Only the panel. */
     private void quiet() {
-        actionBar.held(player, pack ? TalkText.panel(theme, Math.min(TalkText.OPEN, age / UNFOLD)) : Component.empty());
+        actionBar.held(player, pack ? TalkText.panel(look, Math.min(TalkText.OPEN, age / UNFOLD)) : Component.empty());
     }
 
     /** The panel goes together with the camera. */
     private void fold() {
         int step = TalkText.OPEN - 1 - leftAge / UNFOLD;
         if (pack && leftAge % UNFOLD == 0 && step >= -1) {
-            actionBar.held(player, step < 0 ? Component.empty() : TalkText.panel(theme, step));
+            actionBar.held(player, step < 0 ? Component.empty() : TalkText.panel(look, step));
         }
         leftAge++;
     }
@@ -481,8 +507,8 @@ final class Conversation {
             }
         }
         if (menuAge % REFRESH == 0) {
-            actionBar.held(player, prompt.isEmpty() ? TalkText.hint(theme, name, settings.hint(), pack)
-                    : TalkText.speech(theme, name, prompt, prompt.length(), false, pack));
+            actionBar.held(player, prompt.isEmpty() ? TalkText.hint(look, name, settings.hint(), pack)
+                    : TalkText.speech(look, name, prompt, prompt.length(), false, pack));
         }
         if (++menuAge > MENU_TIMEOUT) {
             closeMenu();
@@ -501,7 +527,7 @@ final class Conversation {
 
     /** One that an admin has written. */
     private void showPlate(NpcCard.Plate written) {
-        play(settings.plate());
+        play(look.paper() ? settings.paper() : settings.plate());
         plate.show(fill(written.title()), fill(written.text()).lines().toList(), written.sign(), written.seconds());
     }
 
@@ -606,7 +632,7 @@ final class Conversation {
         if (topic.empty()) {
             leave(CloseReason.FINISHED);
         } else {
-            play(topic.lines(), () -> choose(id));
+            play(topic.lines(), id, null);
         }
     }
 
@@ -620,14 +646,34 @@ final class Conversation {
         ask("", texts.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), null, index -> {
             NpcCard.Answer answer = answers.get(index);
             choice = 0;
-            aloud(texts.get(index), () -> play(answer.reply(), () -> act(answer, () -> {
+            aloud(texts.get(index), () -> play(answer.reply(), id, answer));
+        }, () -> leave(CloseReason.TIMEOUT));
+    }
+
+    /** All lines were said. @param answer that they belong to; {@code null}: to the topic itself */
+    private void goOn(String id, NpcCard.@Nullable Answer answer) {
+        if (rehearsal) {
+            leave(CloseReason.FINISHED);
+        } else if (answer == null) {
+            choose(id);
+        } else {
+            act(answer, () -> {
                 switch (answer.then()) {
                     case NpcCard.AGAIN -> choose(id);
+                    case NpcCard.BACK -> choose(trail.isEmpty() ? id : trail.removeLast());
                     case NpcCard.END -> leave(CloseReason.FINISHED);
-                    default -> topic(answer.then());
+                    default -> {
+                        int before = trail.indexOf(answer.then());
+                        if (before >= 0) { // it goes round
+                            trail.subList(before, trail.size()).clear();
+                        } else if (!answer.then().equals(id)) {
+                            trail.add(id);
+                        }
+                        topic(answer.then());
+                    }
                 }
-            })));
-        }, () -> leave(CloseReason.TIMEOUT));
+            });
+        }
     }
 
     /** What cannot be done he refuses with the words of the mechanic. */
@@ -651,7 +697,45 @@ final class Conversation {
 
     /** Only these lines, to see how they look. */
     void rehearse(List<NpcCard.Line> written) {
-        play(written, () -> leave(CloseReason.FINISHED));
+        begin();
+        rehearsal = true;
+        play(written, NpcCard.START, null);
+    }
+
+    /** What happens when all of it is over, also after the errands. */
+    void curtain(Runnable afterwards) {
+        curtain = afterwards;
+    }
+
+    @Nullable Runnable curtain() {
+        return curtain;
+    }
+
+    /** Where he goes now that this part of the conversation is over. */
+    @Nullable Errand errand() {
+        return errand;
+    }
+
+    /** Up to where he goes away; the rest is said there. Several points in a row are one way. */
+    private void play(List<NpcCard.Line> written, String topic, NpcCard.@Nullable Answer answer) {
+        int walk = 0;
+        while (walk < written.size() && !written.get(walk).walks()) {
+            walk++;
+        }
+        if (walk == written.size()) {
+            play(written, () -> goOn(topic, answer));
+            return;
+        }
+        int there = walk;
+        while (there < written.size() && written.get(there).walks()) {
+            there++;
+        }
+        List<NpcCard.Step> way = written.subList(walk, there).stream().map(NpcCard.Line::step).toList();
+        Errand.Rest rest = new Errand.Rest(card, written.subList(there, written.size()), topic, answer, trail, rehearsal);
+        play(written.subList(0, walk), () -> {
+            errand = new Errand(player.getUniqueId(), way, rest, installed, curtain);
+            leave(CloseReason.FINISHED);
+        });
     }
 
     /** The camera is not written down: the {@link Director} chooses. */
@@ -660,6 +744,11 @@ final class Conversation {
             Gesture gesture = Catalog.GESTURES.getOrDefault(each.emotion(), Gesture.STAND);
             int zoom = Math.clamp((long) card.zoom() * each.zoom() / NpcCard.ZOOM_USUAL, NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX);
             Runnable first = each.plate() == null ? null : () -> showPlate(each.plate());
+            if (each.step() != null) {
+                Shot shot = settings.cameraMoves() ? director.next(gesture, "") : Shot.WIDE;
+                lines.add(new Line(new Markup("", List.of()), name, new Acting(shot, gesture), null, each.step().seconds() * 20 - READING, zoom));
+                continue;
+            }
             for (Markup piece : pieces(Markup.parse(fill(each.text())))) {
                 if (piece.text().isEmpty() && piece.cues().isEmpty() && first == null) {
                     continue;

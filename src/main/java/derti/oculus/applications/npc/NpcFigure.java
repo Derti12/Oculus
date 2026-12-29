@@ -378,6 +378,11 @@ final class NpcFigure {
         nodded.put(player.getUniqueId(), time);
     }
 
+    /** He goes away himself and comes back, so there is nobody to wave to. */
+    void part(Player player) {
+        guests.remove(player.getUniqueId());
+    }
+
     boolean asleep() {
         return gesture == Gesture.SLEEP;
     }

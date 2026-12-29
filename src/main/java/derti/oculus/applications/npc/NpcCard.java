@@ -17,25 +17,29 @@ import org.jspecify.annotations.Nullable;
  * @param look     {@code null}: the mechanic's
  * @param zoom     percent, for the whole conversation
  * @param topics   parts of the dialogue by their names; it begins with {@link #START}
+ * @param style    what the interface of a conversation looks like
  */
-public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zoom, Route route, Map<String, Topic> topics) {
+public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zoom, Route route, Map<String, Topic> topics,
+                      TalkStyle style) {
 
     public static final String START = "start";
     /** Where an answer leads, besides to a topic. */
     public static final String AGAIN = "again";
     public static final String END = "end";
+    /** The questions of the topic that led here, without its lines. */
+    public static final String BACK = "back";
 
     public static final int ZOOM_MIN = 50;
     public static final int ZOOM_MAX = 200;
     public static final int ZOOM_USUAL = 100;
-    /** Number keys the player can choose with. */
-    public static final int MAX_ANSWERS = 5;
+    /** The first five have a number key, the others only the wheel. */
+    public static final int MAX_ANSWERS = 9;
     public static final int MAX_LINES = 40;
     public static final int TEXT_LENGTH = 600;
     public static final int NAME_LENGTH = 32;
     /** Letters of an answer that fit next to the player's face. */
     public static final int ANSWER_LENGTH = 30;
-    static final NpcCard MECHANIC = new NpcCard(true, "", null, ZOOM_USUAL, Route.NONE, Map.of());
+    static final NpcCard MECHANIC = new NpcCard(true, "", null, ZOOM_USUAL, Route.NONE, Map.of(), TalkStyle.OCULUS);
 
     /**
      * A skin. Without a texture and a picture it is the usual one of the game.
@@ -98,12 +102,38 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
     }
 
     /**
+     * Something he does instead of saying a line.
+     *
+     * @param to      he goes there, and the conversation goes on when he has arrived; {@code null}: he only waits
+     * @param speed   blocks in a second
+     * @param seconds of waiting
+     */
+    public record Step(@Nullable Point to, double speed, int seconds) {
+
+        public static final int SECONDS_MAX = 30;
+
+        public Step {
+            speed = Math.clamp(speed, Route.SPEED_MIN, Route.SPEED_MAX);
+            seconds = to != null ? 0 : Math.clamp(seconds, 1, SECONDS_MAX);
+        }
+
+        public static Step walk(Point to, double speed) {
+            return new Step(to, speed, 0);
+        }
+
+        public static Step pause(int seconds) {
+            return new Step(null, Route.SPEED, seconds);
+        }
+    }
+
+    /**
      * @param emotion id of a gesture; empty: he just stands
      * @param zoom    percent, on top of the one of the NPC
      * @param player  the player says it
      * @param plate   {@code null}: none. With it there may be no text
+     * @param step    {@code null}: he speaks. Otherwise only the emotion matters
      */
-    public record Line(String text, String emotion, int zoom, boolean player, @Nullable Plate plate) {
+    public record Line(String text, String emotion, int zoom, boolean player, @Nullable Plate plate, @Nullable Step step) {
 
         public Line {
             zoom = Math.clamp(zoom, ZOOM_MIN, ZOOM_MAX);
@@ -111,12 +141,20 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
 
         public Line(String text, String emotion, int zoom, boolean player) {
-            this(text, emotion, zoom, player, null);
+            this(text, emotion, zoom, player, null, null);
+        }
+
+        public static Line of(Step step) {
+            return new Line("", "", ZOOM_USUAL, false, null, step);
+        }
+
+        public boolean walks() {
+            return step != null && step.to() != null;
         }
 
         /** Whether nothing would happen. */
         boolean empty() {
-            return text.isBlank() && plate == null;
+            return text.isBlank() && plate == null && step == null;
         }
 
         public static Line of(String text) {
@@ -124,29 +162,33 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
 
         public Line withText(String other) {
-            return new Line(other, emotion, zoom, player, plate);
+            return new Line(other, emotion, zoom, player, plate, step);
         }
 
         public Line withEmotion(String other) {
-            return new Line(text, other, zoom, player, plate);
+            return new Line(text, other, zoom, player, plate, step);
         }
 
         public Line withZoom(int other) {
-            return new Line(text, emotion, other, player, plate);
+            return new Line(text, emotion, other, player, plate, step);
         }
 
         public Line withPlayer(boolean other) {
-            return new Line(text, emotion, zoom, other, plate);
+            return new Line(text, emotion, zoom, other, plate, step);
         }
 
         public Line withPlate(@Nullable Plate other) {
-            return new Line(text, emotion, zoom, player, other);
+            return new Line(text, emotion, zoom, player, other, step);
+        }
+
+        public Line withStep(Step other) {
+            return new Line(text, emotion, zoom, player, plate, other);
         }
     }
 
     /**
      * @param reply  what is said when it was chosen
-     * @param then   after that: {@link #AGAIN}, {@link #END} or a topic
+     * @param then   after that: {@link #AGAIN}, {@link #BACK}, {@link #END} or a topic
      * @param action id of what the NPC does between; empty: nothing
      */
     public record Answer(String text, List<Line> reply, String then, String action) {
@@ -230,27 +272,31 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
     }
 
     static NpcCard named(String name) {
-        return new NpcCard(false, name, null, ZOOM_USUAL, Route.NONE, Map.of());
+        return new NpcCard(false, name, null, ZOOM_USUAL, Route.NONE, Map.of(), TalkStyle.OCULUS);
     }
 
     public NpcCard withName(String other) {
-        return new NpcCard(mechanic, other, look, zoom, route, topics);
+        return new NpcCard(mechanic, other, look, zoom, route, topics, style);
     }
 
     public NpcCard withLook(@Nullable Look other) {
-        return new NpcCard(mechanic, name, other, zoom, route, topics);
+        return new NpcCard(mechanic, name, other, zoom, route, topics, style);
     }
 
     public NpcCard withZoom(int other) {
-        return new NpcCard(mechanic, name, look, other, route, topics);
+        return new NpcCard(mechanic, name, look, other, route, topics, style);
     }
 
     public NpcCard withRoute(Route other) {
-        return new NpcCard(mechanic, name, look, zoom, other, topics);
+        return new NpcCard(mechanic, name, look, zoom, other, topics, style);
     }
 
     private NpcCard withTopics(Map<String, Topic> other) {
-        return new NpcCard(mechanic, name, look, zoom, route, other);
+        return new NpcCard(mechanic, name, look, zoom, route, other, style);
+    }
+
+    public NpcCard withStyle(TalkStyle other) {
+        return new NpcCard(mechanic, name, look, zoom, route, topics, other);
     }
 
     // ── dialogue ─────────────────────────────────────────────────
@@ -294,7 +340,58 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
     /** What a topic may be called. @return {@code null} when it may not */
     public static @Nullable String topicName(String typed) {
         String name = typed.strip().replaceAll("\\s+", " ");
-        return name.isEmpty() || name.length() > NAME_LENGTH || name.equals(AGAIN) || name.equals(END) ? null : name;
+        return name.isEmpty() || name.length() > NAME_LENGTH || name.equals(AGAIN) || name.equals(END) || name.equals(BACK) ? null : name;
+    }
+
+    /** Whether an answer leads to a topic, also to one that is not there. */
+    public static boolean leads(Answer answer) {
+        return !answer.then().equals(AGAIN) && !answer.then().equals(END) && !answer.then().equals(BACK);
+    }
+
+    /** The answer that leads to a topic from another one; {@code null} for the start and for a topic nothing leads to. */
+    public @Nullable Place parent(String id) {
+        if (id.equals(START)) {
+            return null;
+        }
+        for (String name : topicNames()) {
+            List<Answer> answers = topic(name).answers();
+            for (int i = 0; i < answers.size() && !name.equals(id); i++) {
+                if (answers.get(i).then().equals(id)) {
+                    return new Place(name, i);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Lets an answer lead to questions of its own, if it does not yet: a new topic, called like the answer, in which
+     * the player can go back.
+     */
+    public NpcCard withQuestions(String id, int index) {
+        List<Answer> answers = topic(id).answers();
+        if (index < 0 || index >= answers.size() || leads(answers.get(index)) && topics.containsKey(answers.get(index).then())) {
+            return this;
+        }
+        String text = topicName(answers.get(index).text());
+        String base = text == null ? "Вопросы" : text.length() <= NAME_LENGTH - 4 ? text : text.substring(0, NAME_LENGTH - 4).strip();
+        String name = base;
+        for (int number = 2; name.equals(START) || topics.containsKey(name); number++) {
+            name = base + " " + number;
+        }
+        String made = name;
+        return editAnswer(id, index, answer -> answer.withThen(made))
+                .withTopic(made, new Topic(List.of(), List.of(Answer.of("Спросить о другом").withThen(BACK))));
+    }
+
+    /** One more question about the reply to an answer, before the one that goes back. */
+    public NpcCard withQuestion(String id, int index, String text) {
+        NpcCard card = withQuestions(id, index);
+        if (index < 0 || index >= card.topic(id).answers().size()) {
+            return this;
+        }
+        return card.editAnswers(card.topic(id).answers().get(index).then(), all ->
+                all.add(!all.isEmpty() && all.getLast().then().equals(BACK) ? all.size() - 1 : all.size(), Answer.of(text)));
     }
 
     /** Where lines are: what the NPC says in a topic, or his reply to an answer. @param answer -1: of the topic itself */
@@ -374,22 +471,15 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             entry.put("skin", skin);
         }
         zoom(entry, zoom);
+        if (style != TalkStyle.OCULUS) {
+            entry.put("style", style.id());
+        }
         if (!route.equals(Route.NONE)) {
             Map<String, Object> way = new LinkedHashMap<>();
             way.put("walks", route.on());
             way.put("circle", route.circle());
             way.put("speed", route.speed());
-            way.put("points", route.points().stream().map(point -> {
-                Map<String, Object> each = new LinkedHashMap<>();
-                each.put("x", point.x());
-                each.put("y", point.y());
-                each.put("z", point.z());
-                each.put("yaw", (double) point.yaw());
-                if (point.stay() > 0) {
-                    each.put("wait", point.stay());
-                }
-                return each;
-            }).toList());
+            way.put("points", route.points().stream().map(NpcCard::write).toList());
             entry.put("route", way);
         }
         if (!topics.isEmpty()) {
@@ -420,9 +510,39 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
     }
 
+    private static Map<String, Object> write(Point point) {
+        Map<String, Object> each = new LinkedHashMap<>();
+        each.put("x", point.x());
+        each.put("y", point.y());
+        each.put("z", point.z());
+        each.put("yaw", (double) point.yaw());
+        if (point.stay() > 0) {
+            each.put("wait", point.stay());
+        }
+        return each;
+    }
+
+    private static Point readPoint(Map<?, ?> point) {
+        return new Point(number(point, "x", 0), number(point, "y", 0), number(point, "z", 0), (float) number(point, "yaw", 0), 0)
+                .withStay((int) number(point, "wait", 0));
+    }
+
+    private static @Nullable Step readStep(Map<?, ?> line) {
+        return line.get("walk") instanceof Map<?, ?> walk ? Step.walk(readPoint(walk), number(walk, "speed", Route.SPEED))
+                : line.get("wait") instanceof Number seconds ? Step.pause(seconds.intValue()) : null;
+    }
+
     private static Map<String, Object> write(Line line) {
         Map<String, Object> one = new LinkedHashMap<>();
-        one.put("text", line.text());
+        if (line.step() == null) {
+            one.put("text", line.text());
+        } else if (line.step().to() == null) {
+            one.put("wait", line.step().seconds());
+        } else {
+            Map<String, Object> walk = write(line.step().to());
+            walk.put("speed", line.step().speed());
+            one.put("walk", walk);
+        }
         put(one, "emotion", line.emotion());
         zoom(one, line.zoom());
         if (line.player()) {
@@ -464,8 +584,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
         Route route = Route.NONE;
         if (entry.get("route") instanceof Map<?, ?> way) {
-            List<Point> points = maps(way, "points").stream().map(point -> new Point(number(point, "x", 0), number(point, "y", 0),
-                    number(point, "z", 0), (float) number(point, "yaw", 0), 0).withStay((int) number(point, "wait", 0))).toList();
+            List<Point> points = maps(way, "points").stream().map(NpcCard::readPoint).toList();
             route = new Route(points, flag(way, "walks", false) && !points.isEmpty(), flag(way, "circle", false), number(way, "speed", Route.SPEED));
         }
         Map<String, Topic> topics = new LinkedHashMap<>();
@@ -480,7 +599,8 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                 }
             });
         }
-        return new NpcCard(flag(entry, "mechanic", true), text(entry, "name"), look, (int) number(entry, "zoom", ZOOM_USUAL), route, topics);
+        return new NpcCard(flag(entry, "mechanic", true), text(entry, "name"), look, (int) number(entry, "zoom", ZOOM_USUAL), route, topics,
+                TalkStyle.of(text(entry, "style")));
     }
 
     private static List<Line> readLines(Map<?, ?> from, String key) {
@@ -489,7 +609,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             for (Object each : list) {
                 lines.add(each instanceof Map<?, ?> line
                         ? new Line(text(line, "text"), text(line, "emotion"), (int) number(line, "zoom", ZOOM_USUAL), flag(line, "player", false),
-                                line.get("plate") instanceof Map<?, ?> plate ? readPlate(plate) : null)
+                                line.get("plate") instanceof Map<?, ?> plate ? readPlate(plate) : null, readStep(line))
                         : Line.of(String.valueOf(each)));
             }
         }

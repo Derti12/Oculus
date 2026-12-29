@@ -1,6 +1,5 @@
 package derti.oculus.applications.npc;
 
-import derti.oculus.config.ThemeSpec;
 import java.util.List;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -18,7 +17,7 @@ final class TalkPlate {
     private static final int FOLDED_ROWS = 2;
 
     private final Player viewer;
-    private final ThemeSpec theme;
+    private final TalkLook look;
     private final boolean pack;
     private final BossBar bar = BossBar.bossBar(Component.empty(), 0, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
     private String title = "";
@@ -29,16 +28,16 @@ final class TalkPlate {
     private int visible;
     private boolean shown;
 
-    TalkPlate(Player viewer, ThemeSpec theme, boolean pack) {
+    TalkPlate(Player viewer, TalkLook look, boolean pack) {
         this.viewer = viewer;
-        this.theme = theme;
+        this.look = look;
         this.pack = pack;
     }
 
     /** @param kind id of a sign, see {@link Catalog#SIGNS} */
     void show(String heading, List<String> lines, String kind, int seconds) {
         if (!pack) {
-            Component text = Component.text(heading, theme.primary());
+            Component text = Component.text(heading, look.plain());
             for (String line : lines) {
                 text = text.appendNewline().append(Component.text(line, NamedTextColor.WHITE));
             }
@@ -84,7 +83,7 @@ final class TalkPlate {
     }
 
     private void draw() {
-        bar.name(TalkText.plate(theme, sign, title, rows, visible, 1 - age / (double) Math.max(1, ticks)));
+        bar.name(TalkText.plate(look, sign, title, rows, visible, 1 - age / (double) Math.max(1, ticks)));
     }
 
     void remove() {

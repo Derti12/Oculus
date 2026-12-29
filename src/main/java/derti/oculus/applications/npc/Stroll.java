@@ -36,24 +36,31 @@ final class Stroll {
             return;
         }
         Point point = route.points().get(target);
+        if (step(figure, world, point, route.speed())) {
+            arrive(figure, figure.feet(world), point);
+        }
+    }
+
+    /** Goes straight towards a point for a tick. @return whether he is there */
+    static boolean step(NpcFigure figure, World world, Point point, double speed) {
         Location now = figure.feet(world);
         double x = point.x() - now.getX();
         double z = point.z() - now.getZ();
         double left = Math.hypot(x, z);
-        double step = Math.min(left, route.speed() / 20);
+        double step = Math.min(left, speed / 20);
         if (left < 0.02) {
-            arrive(figure, now, point);
-            return;
+            return true;
         }
         Location to = now.clone().add(x / left * step, 0, z / left * step);
         if (!world.isChunkLoaded(to.getBlockX() >> 4, to.getBlockZ() >> 4)) {
-            return;
+            return false;
         }
         // Without ground he goes straight to the height of the point.
         double wanted = ground(world, to, now.getY() + (point.y() - now.getY()) * step / left);
         to.setY(now.getY() + Math.clamp(wanted - now.getY(), -CLIMB, CLIMB));
         to.setDirection(new Vector(x, 0, z));
         figure.move(to);
+        return false;
     }
 
     private void arrive(NpcFigure figure, Location now, Point point) {

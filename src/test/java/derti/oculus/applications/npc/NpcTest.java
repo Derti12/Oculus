@@ -157,13 +157,14 @@ class NpcTest {
         for (String id : ids) {
             assertFalse(yaml.getStringList("npc.speech." + id).isEmpty(), id);
             for (String line : yaml.getStringList("npc.speech." + id)) {
-                for (int rows = 1; rows <= TalkText.ROWS; rows++) {
-                    List<String> pieces = NpcSettings.pieces(filled(line), rows);
+                for (TalkStyle style : TalkStyle.values()) {
+                    List<String> pieces = NpcSettings.pieces(filled(line), style.rows, style.letters);
                     assertEquals(filled(line), String.join(" ", pieces));
                     assertTrue(pieces.size() == 1 || pieces.stream().allMatch(piece -> piece.length() > 12), pieces.toString());
                     for (String piece : pieces) {
-                        List<String> lines = Text.wrap(piece, NpcSettings.LINE);
-                        assertTrue(lines.size() <= rows, piece);
+                        List<String> lines = Text.wrap(piece, style.letters);
+                        assertTrue(lines.size() <= style.rows, piece);
+                        assertTrue(lines.stream().allMatch(row -> TalkText.width(row) <= style.room), piece);
                         texts.addAll(lines);
                     }
                 }
@@ -171,7 +172,7 @@ class NpcTest {
         }
         for (String text : texts) {
             assertTrue(text.chars().allMatch(letters::contains), text);
-            assertTrue(TalkText.width(text) <= TalkText.ROOM, text);
+            assertTrue(TalkText.width(text) <= TalkStyle.OCULUS.room, text);
         }
         for (String option : NpcSettings.OPTIONS) {
             assertTrue(TalkText.width(filled(yaml.getString("npc.options." + option))) <= 190, option);
@@ -258,14 +259,20 @@ class NpcTest {
     @Test
     void panelsStayInTheMiddle() throws Exception {
         List<String> rows = TalkText.rows(List.of("Новая прошивка уже установлена, <player>. Загляни в CORE и посмотри, что изменилось."));
-        List<Component> all = new ArrayList<>(List.of(TalkText.hint(THEME, "Борис", "Колесо", true),
-                TalkText.speech(THEME, "Борис", "слово ".repeat(17).strip(), 60, true, true),
-                TalkText.speech(THEME, "Борис", "Да.", 0, false, true)));
-        for (int step = 0; step <= TalkText.OPEN; step++) {
-            all.add(TalkText.panel(THEME, step));
-        }
-        for (int visible = 0; visible <= rows.size(); visible++) {
-            all.add(TalkText.plate(THEME, visible % Catalog.SIGNS.size(), "ПРОШИВКА", rows, visible, visible / 7.0));
+        List<Component> all = new ArrayList<>();
+        for (TalkStyle style : TalkStyle.values()) {
+            TalkLook look = TalkLook.of(style, THEME);
+            for (String name : List.of("Я", "Борис", "Player_0123456789", "Щ".repeat(NpcCard.NAME_LENGTH))) {
+                all.add(TalkText.hint(look, name, "Колесо", true));
+            }
+            all.add(TalkText.speech(look, "Борис", "слово ".repeat(17).strip(), 60, true, true));
+            all.add(TalkText.speech(look, "Борис", "Да.", 0, false, true));
+            for (int step = 0; step <= TalkText.OPEN; step++) {
+                all.add(TalkText.panel(look, step));
+            }
+            for (int visible = 0; visible <= rows.size(); visible++) {
+                all.add(TalkText.plate(look, visible % Catalog.SIGNS.size(), "ПРОШИВКА", rows, visible, visible / 7.0));
+            }
         }
         Map<Integer, Integer> glyphs = widths("talk");
         for (Component text : all) {
@@ -278,13 +285,16 @@ class NpcTest {
             }
             assertEquals(0, width, text.toString());
         }
-        assertTrue(glyphs.keySet().containsAll(List.of(0xE011 + TalkText.PLATE_ROWS - 1, 0xE020 + TalkText.PLATE_ROWS, 0xE040 + Catalog.SIGNS.size() - 1)));
+        assertTrue(glyphs.keySet().containsAll(List.of(0xE011 + TalkText.PLATE_ROWS - 1, 0xE020 + TalkText.PLATE_ROWS,
+                0xE111 + TalkText.PLATE_ROWS - 1, 0xE120 + TalkText.PLATE_ROWS, 0xE108 + TalkText.TAGS.size() - 1, 0xE040 + Catalog.SIGNS.size() - 1)));
     }
 
     @Test
     void platesOfAnswersAreAsWideAsTheCodeThinks() throws Exception {
         for (int i = 0; i < HoloPanel.OPTION_WIDTHS.size(); i++) {
             for (String kind : List.of("", "_hot")) {
+                var paper = ImageIO.read(ASSETS.resolve("textures/holo/option_paper_" + i + kind + ".png").toFile());
+                assertEquals(HoloPanel.OPTION_WIDTHS.get(i), paper.getWidth());
                 var image = ImageIO.read(ASSETS.resolve("textures/holo/option_" + i + kind + ".png").toFile());
                 assertEquals(HoloPanel.OPTION_WIDTHS.get(i), image.getWidth());
                 assertEquals(HoloPanel.OPTION_HEIGHT, image.getHeight());
@@ -293,6 +303,21 @@ class NpcTest {
         assertEquals(0, HoloPanel.optionSize(10));
         assertEquals(1, HoloPanel.optionSize(91));
         assertEquals(4, HoloPanel.optionSize(999));
+    }
+
+    /** The game refuses a whole font when a letter would be higher than itself. */
+    @Test
+    void noGlyphIsHigherThanItself() throws Exception {
+        List<Path> fonts = new ArrayList<>(List.of(ASSETS.resolve("font/talk.json"), ASSETS.resolve("font/holo.json")));
+        try (var files = Files.list(ASSETS.resolve("font/talk"))) {
+            files.forEach(fonts::add);
+        }
+        for (Path font : fonts) {
+            for (JsonElement element : JsonParser.parseString(Files.readString(font)).getAsJsonObject().getAsJsonArray("providers")) {
+                JsonObject provider = element.getAsJsonObject();
+                assertTrue(!provider.has("ascent") || provider.get("ascent").getAsInt() <= provider.get("height").getAsInt(), font + " " + provider.get("file"));
+            }
+        }
     }
 
     @Test

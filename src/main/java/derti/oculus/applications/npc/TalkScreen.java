@@ -1,10 +1,10 @@
 package derti.oculus.applications.npc;
 
-import derti.oculus.config.ThemeSpec;
 import derti.oculus.hud.HoloPanel;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -33,11 +33,7 @@ final class TalkScreen {
     private static final float LAYER = 0.0004f;
 
     private static final Color DARK = Color.fromARGB(190, 11, 13, 19);
-    /** Letters on the bright plate. */
-    private static final TextColor INK = TextColor.color(0x14161C);
     private static final int LEFT = 22;
-    /** The middle of all answers; the panel with the words is below them, also when there are nine. */
-    private static final int MIDDLE = 4;
     private static final int ROW = 16;
     /** From the left edge of a plate. */
     private static final int NUMBER_X = 6;
@@ -56,7 +52,7 @@ final class TalkScreen {
     private final JavaPlugin plugin;
     private final Player viewer;
     private final Location anchor;
-    private final ThemeSpec theme;
+    private final TalkLook look;
     private final boolean pack;
 
     private final List<TextDisplay> plates = new ArrayList<>();
@@ -71,8 +67,8 @@ final class TalkScreen {
     private int brightAt;
 
     /** @param camera where the camera stands */
-    TalkScreen(JavaPlugin plugin, Player viewer, Location camera, ThemeSpec theme, boolean pack) {
-        this.theme = theme;
+    TalkScreen(JavaPlugin plugin, Player viewer, Location camera, TalkLook look, boolean pack) {
+        this.look = look;
         this.plugin = plugin;
         this.viewer = viewer;
         this.pack = pack;
@@ -90,9 +86,9 @@ final class TalkScreen {
         int size = HoloPanel.optionSize(ANSWER_X + MARGIN + texts.stream().mapToInt(TalkText::width).max().orElse(0));
         width = HoloPanel.OPTION_WIDTHS.get(size);
         for (int i = 0; i < texts.size(); i++) {
-            plates.add(spawn(pack ? HoloPanel.option(theme.primary(), size, false) : Component.space(), plate(i, FOLDED, 0), DARK));
+            plates.add(spawn(pack ? HoloPanel.option(look.glyph(), size, false, look.paper()) : Component.space(), plate(i, FOLDED, 0), DARK));
         }
-        bright.add(spawn(pack ? HoloPanel.option(theme.primary(), size, true) : Component.space(), plate(selected, FOLDED, 1), solid(theme.primary())));
+        bright.add(spawn(pack ? HoloPanel.option(look.glyph(), size, true, look.paper()) : Component.space(), plate(selected, FOLDED, 1), solid(look.plain())));
         for (int i = 0; i < texts.size(); i++) {
             numbers.add(line(NUMBER_X, i, Integer.toString(i + 1)));
             answers.add(line(ANSWER_X, i, texts.get(i)));
@@ -134,8 +130,8 @@ final class TalkScreen {
     private void paint() {
         for (int i = 0; i < Math.min(options.size(), age - SEEN - UNFOLD + 1); i++) {
             boolean chosen = i == selected && age >= brightAt + UNFOLD;
-            write(numbers.get(i), Component.text(i + 1, chosen ? INK : theme.primary()));
-            write(answers.get(i), Component.text(options.get(i), chosen ? INK : TextColor.lerp(0.6f, theme.secondary(), TextColor.color(0xFFFFFF))));
+            write(numbers.get(i), Component.text(i + 1, chosen ? look.chosen() : pack ? look.accent() : look.plain()));
+            write(answers.get(i), Component.text(options.get(i), chosen ? look.chosen() : pack ? look.answer() : NamedTextColor.WHITE));
         }
     }
 
@@ -156,7 +152,7 @@ final class TalkScreen {
     // ── pieces ───────────────────────────────────────────────────
 
     private float row(int option) {
-        return MIDDLE + ((options.size() - 1) / 2f - option) * ROW;
+        return look.style().answersY + ((options.size() - 1) / 2f - option) * ROW;
     }
 
     /** The plate of an answer. @param part of its width that has unfolded, from the left */

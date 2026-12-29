@@ -106,6 +106,8 @@ final class Holo {
         for (int i = 0; i < OPTIONS.length; i++) {
             centered(font, "option_" + i, option(OPTIONS[i], false), 0xE020 + i);
             centered(font, "option_" + i + "_hot", option(OPTIONS[i], true), 0xE028 + i);
+            centered(font, "option_paper_" + i, Paper.option(OPTIONS[i], false), 0xE030 + i);
+            centered(font, "option_paper_" + i + "_hot", Paper.option(OPTIONS[i], true), 0xE038 + i);
         }
         BufferedImage letters = Hud.empty(Bank.CAPTION.length() * 5, 7);
         for (int i = 0; i < Bank.CAPTION.length(); i++) {

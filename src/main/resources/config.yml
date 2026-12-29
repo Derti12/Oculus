@@ -1780,6 +1780,8 @@ npc:
     installed: { key: "minecraft:block.beacon.activate",      volume: 0.6,  pitch: 1.6 }
     # Плашка из диалога, который написал администратор.
     plate:     { key: "minecraft:block.amethyst_block.chime", volume: 0.8,  pitch: 1.3 }
+    # Бумажный вид: начало разговора и плашка.
+    paper:     { key: "minecraft:item.book.page_turn",        volume: 0.9,  pitch: 0.9 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы
@@ -2284,6 +2286,8 @@ messages:
   npc-list-empty: "<prefix><gray>Механиков пока нет. Встаньте на нужное место и введите /oculus npc add.</gray>"
   npc-stand: "<gray>Сначала встаньте на землю</gray>"
   npc-silent: "<gray>Диалога у него ещё нет. Присядьте и нажмите ПКМ, чтобы написать</gray>"
+  npc-goes: "<gray><name> сейчас идёт. Поговорите, когда остановится</gray>"
+  npc-waits: "<white><name></white> <gray>ждёт вас, чтобы продолжить разговор</gray>"
   npc-note: "<prefix><gray><text></gray>"
   onpc-list: "<prefix><white>NPC:</white>"
   onpc-list-entry: "<dark_gray>  ›</dark_gray> <white><name></white> <gray><place></gray> <dark_gray><id></dark_gray>"
@@ -2299,6 +2303,8 @@ messages:
     <aqua>/onpc line plate</aqua> <gray>номер </gray><aqua>title · text · sign · time · remove</aqua> <gray>– плашка слева во время реплики</gray>
     <aqua>/onpc answer add</aqua> <gray>текст · </gray><aqua>answer then</aqua> <gray>номер куда</gray>
     <aqua>/onpc reply</aqua> <gray>номер_ответа </gray><aqua>add</aqua> <gray>что скажет NPC</gray>
+    <aqua>/onpc line walk</aqua> <gray>– уйдёт туда, где вы стоите, и продолжит там · </gray><aqua>line wait</aqua> <gray>секунды</gray>
+    <aqua>/onpc answer ask</aqua> <gray>номер вопрос – уточняющий вопрос · </gray><aqua>/onpc style oculus · paper</aqua>
     <aqua>/onpc topic open</aqua> <gray>тема · </gray><aqua>/onpc emotions</aqua> <gray>– список эмоций</gray>
     <aqua>/npcroute record</aqua> <gray>– пройди путь сам, затем </gray><aqua>/npcroute stop</aqua>
   # Резервные копии

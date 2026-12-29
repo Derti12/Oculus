@@ -30,6 +30,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.UnaryOperator;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -48,6 +50,7 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInputEvent;
@@ -61,6 +64,7 @@ import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.Vector;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -76,6 +80,12 @@ public final class NpcManager implements Listener {
     private static final long AFTER_TALK = 20L;
     /** Blocks from which another plugin may begin a conversation. */
     private static final double REACH = 6;
+    /** Ticks between his arrival and his next words, and how long he waits for the player. */
+    private static final int ARRIVAL = 12;
+    private static final int WAITS = 120 * 20;
+    /** Ticks for the way to one point. */
+    private static final int LOST = 90 * 20;
+    private static final int REMIND = 60;
     /** From here he hears an explosion. */
     private static final double EARSHOT = 16;
 
@@ -94,6 +104,8 @@ public final class NpcManager implements Listener {
     /** What was set up for them, and where they are on their routes; by id. */
     private final Map<String, NpcCard> cards = new HashMap<>();
     private final Map<String, Stroll> strolls = new HashMap<>();
+    /** Those who are away because of a conversation; by id. */
+    private final Map<String, Outing> outings = new HashMap<>();
     private final RouteRecorder routes = new RouteRecorder();
     /** Opens the settings of an NPC for a player. */
     private BiConsumer<Player, String> editor = (player, id) -> { };
@@ -136,7 +148,22 @@ public final class NpcManager implements Listener {
     /** Ends all conversations and removes the bodies; with the next check they are back, with the new settings. */
     public void clear() {
         List.copyOf(conversations.values()).forEach(talk -> end(talk, true));
+        npcs.values().forEach(this::home);
         figures().forEach(NpcFigure::remove);
+    }
+
+    /** At once, from whatever a conversation has sent him to. */
+    private void home(NpcFigure figure) {
+        Outing outing = outings.remove(figure.npc().id());
+        World world = figure.world();
+        if (outing == null) {
+            return;
+        }
+        NpcCard.Point origin = outing.origin();
+        if (origin != null) {
+            figure.move(new Location(world, origin.x(), origin.y(), origin.z(), origin.yaw(), 0));
+        }
+        outing.clear().forEach(this::over);
     }
 
     /** All of them; a copy. */
@@ -155,7 +182,11 @@ public final class NpcManager implements Listener {
             }
         }
         routes.tick(plugin.getServer()::getPlayer);
-        npcs.values().forEach(this::stroll);
+        for (NpcFigure figure : List.copyOf(npcs.values())) {
+            if (!out(figure)) {
+                stroll(figure);
+            }
+        }
         for (NpcFigure figure : figures()) {
             figure.tick(settings());
             if (figure.jumped() || ticks % CHECK_TICKS == 0) {
@@ -171,6 +202,92 @@ public final class NpcManager implements Listener {
         if (world != null && !figure.previews()) {
             stroll.tick(figure, world);
         }
+    }
+
+    // ── errands ──────────────────────────────────────────────────
+
+    /** @return whether he is away because of a conversation */
+    private boolean out(NpcFigure figure) {
+        Outing outing = outings.get(figure.npc().id());
+        World world = figure.world();
+        if (outing == null || world == null) {
+            return false;
+        }
+        if (!outing.away()) {
+            outings.remove(figure.npc().id());
+            return false;
+        }
+        if (figure.busy()) { // he stays where he talks; the others wait
+            return true;
+        }
+        Errand errand = outing.errand();
+        if (errand != null) {
+            pursue(figure, outing, errand);
+        } else if (!figure.present()) { // nobody sees how he comes back
+            home(figure);
+            return true;
+        }
+        if (figure.present() && !figure.busy() && !figure.previews()) {
+            outing.tick(figure, world);
+        }
+        return true;
+    }
+
+    /** He goes, or he is there and waits for the player to come. */
+    private void pursue(NpcFigure figure, Outing outing, Errand errand) {
+        Player player = plugin.getServer().getPlayer(errand.player());
+        int age = errand.grow();
+        if (player == null || age > (errand.there() ? WAITS : LOST) || errand.there() && errand.rest().pointless()) {
+            outing.done(errand);
+            over(errand);
+        } else if (errand.there() && age >= ARRIVAL && age % 5 == 0 && follows(player, figure)) {
+            resume(player, figure, outing, errand);
+        } else if (errand.there() && age % REMIND == ARRIVAL && !conversations.containsKey(player.getUniqueId())) {
+            messages.actionBar(player, "npc-waits", Placeholder.unparsed("name", name(figure.npc())));
+        }
+    }
+
+    /** Whether the player is near and does nothing else. */
+    private boolean follows(Player player, NpcFigure figure) {
+        InventoryType open = player.getOpenInventory().getType();
+        if (conversations.containsKey(player.getUniqueId()) || !reaches(player, figure) || !settled(player) || !able(player)
+                || open != InventoryType.CRAFTING && open != InventoryType.CREATIVE) {
+            return false;
+        }
+        Location head = figure.feet(player.getWorld()).add(0, 1.6, 0);
+        Vector way = head.toVector().subtract(player.getEyeLocation().toVector());
+        return way.lengthSquared() < 0.01
+                || player.getWorld().rayTraceBlocks(player.getEyeLocation(), way, way.length(), FluidCollisionMode.NEVER, true) == null;
+    }
+
+    private void resume(Player player, NpcFigure figure, Outing outing, Errand errand) {
+        Conversation talk = begin(player, figure, errand.rest().card());
+        if (talk != null) {
+            outing.done(errand);
+            talk.resume(errand);
+        }
+    }
+
+    /** The conversation will not go on: what waited for its end happens now. */
+    private void over(Errand errand) {
+        Player player = plugin.getServer().getPlayer(errand.player());
+        if (player == null || !plugin.isEnabled()) {
+            return;
+        }
+        if (errand.installed()) {
+            activation.start(player, ACTIVATION_DELAY);
+        }
+        if (errand.curtain() != null) {
+            soon(player, errand.curtain());
+        }
+    }
+
+    private void soon(Player player, Runnable action) {
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) {
+                action.run();
+            }
+        }, AFTER_TALK);
     }
 
     private void check(NpcFigure figure) {
@@ -287,6 +404,7 @@ public final class NpcManager implements Listener {
         if (!now.route().equals(before.route())) {
             strolls.put(id, new Stroll(now.route()));
             if (before.route().on() && !now.route().on() && !figure.busy()) {
+                home(figure);
                 figure.settle(figure.npc()); // home
             }
         }
@@ -316,14 +434,14 @@ public final class NpcManager implements Listener {
     public boolean rehearse(Player player, String id, @Nullable List<NpcCard.Line> lines, Runnable afterwards) {
         NpcFigure figure = figure(id);
         if (figure == null || lines != null && lines.isEmpty() || lines == null && !card(id).speaks() && !card(id).mechanic()
-                || !reaches(player, figure) || conversations.containsKey(player.getUniqueId())) {
+                || !reaches(player, figure) || conversations.containsKey(player.getUniqueId()) || walks(id)) {
             return false;
         }
-        Conversation talk = begin(player, figure);
+        Conversation talk = begin(player, figure, card(id));
         if (talk == null) {
             return false;
         }
-        later.put(player.getUniqueId(), afterwards);
+        talk.curtain(afterwards);
         if (lines == null) {
             talk.greet();
         } else {
@@ -391,6 +509,12 @@ public final class NpcManager implements Listener {
         return true;
     }
 
+    /** Where the player stands, for a step of a dialogue. {@code null} in another world */
+    public NpcCard.@Nullable Point point(Player player, String id) {
+        Npc npc = find(id);
+        return npc == null || !npc.world().equals(player.getWorld().getName()) ? null : RouteRecorder.point(player);
+    }
+
     private static boolean reaches(Player player, NpcFigure figure) {
         return figure.present() && figure.npc().world().equals(player.getWorld().getName())
                 && figure.feet(player.getWorld()).distance(player.getLocation()) <= REACH;
@@ -411,6 +535,10 @@ public final class NpcManager implements Listener {
             return false;
         }
         conversations.values().stream().filter(talk -> talk.figure() == figure).toList().forEach(talk -> end(talk, true));
+        Outing outing = outings.remove(npc.id());
+        if (outing != null) {
+            outing.clear().forEach(this::over);
+        }
         figure.remove();
         cards.remove(npc.id());
         strolls.remove(npc.id());
@@ -455,6 +583,16 @@ public final class NpcManager implements Listener {
             editor.accept(player, figure.npc().id());
             return;
         }
+        Outing outing = outings.get(figure.npc().id());
+        Errand errand = outing == null ? null : outing.errand();
+        if (errand != null && !errand.there()) {
+            messages.actionBar(player, "npc-goes", Placeholder.unparsed("name", name(figure.npc())));
+            return;
+        }
+        if (errand != null && errand.player().equals(player.getUniqueId()) && !errand.rest().pointless()) {
+            resume(player, figure, outing, errand);
+            return;
+        }
         boolean free = new OculusNpcInteractEvent(player, figure.npc().id()).callEvent();
         if (free && !conversations.containsKey(player.getUniqueId()) && npcs.containsValue(figure)) {
             if (!card(figure.npc().id()).mechanic() && !card(figure.npc().id()).speaks()) {
@@ -464,24 +602,38 @@ public final class NpcManager implements Listener {
                 }
                 return;
             }
-            Conversation talk = begin(player, figure);
+            Conversation talk = begin(player, figure, card(figure.npc().id()));
             if (talk != null) {
                 talk.greet();
             }
         }
     }
 
-    private @Nullable Conversation begin(Player player, NpcFigure figure) {
-        if (packets == null || player.getGameMode() == GameMode.SPECTATOR || player.isDead() || player.isSleeping()
-                || guards.isDetained(player) || guards.isStunned(player)) {
+    private boolean able(Player player) {
+        return packets != null && player.getGameMode() != GameMode.SPECTATOR && !player.isDead() && !player.isSleeping()
+                && !guards.isDetained(player) && !guards.isStunned(player);
+    }
+
+    /** During a conversation the client does not move, so the player must not be in the middle of a movement. */
+    private static boolean settled(Player player) {
+        return !player.isInsideVehicle() && !player.isGliding() && ((Entity) player).isOnGround();
+    }
+
+    /** Whether he is on his way somewhere, so that nobody can talk to him. */
+    private boolean walks(String id) {
+        Outing outing = outings.get(id);
+        return outing != null && outing.errand() != null && !outing.errand().there();
+    }
+
+    private @Nullable Conversation begin(Player player, NpcFigure figure, NpcCard card) {
+        if (!able(player)) {
             return null;
         }
-        // Meanwhile the client does not move, so the player must not be in the middle of a movement.
-        if (player.isInsideVehicle() || player.isGliding() || !((Entity) player).isOnGround()) {
+        if (!settled(player)) {
             messages.actionBar(player, "npc-stand");
             return null;
         }
-        Conversation talk = new Conversation(plugin, player, figure, card(figure.npc().id()), figure.feet(player.getWorld()),
+        Conversation talk = new Conversation(plugin, player, figure, card, figure.feet(player.getWorld()),
                 settings(), workshop, actionBar, packets, packs.hasOculusPack(player));
         conversations.put(player.getUniqueId(), talk);
         return talk;
@@ -511,7 +663,7 @@ public final class NpcManager implements Listener {
 
     boolean move(String id, Location to) {
         NpcFigure figure = figure(id);
-        if (figure == null || figure.busy() || card(id).route().on() || to.getWorld() == null || !to.getWorld().getName().equals(figure.npc().world())) {
+        if (figure == null || figure.busy() || outings.containsKey(id) || card(id).route().on() || to.getWorld() == null || !to.getWorld().getName().equals(figure.npc().world())) {
             return false;
         }
         figure.move(to);
@@ -524,6 +676,7 @@ public final class NpcManager implements Listener {
         if (figure == null || figure.busy() || home.getWorld() == null) {
             return false;
         }
+        home(figure);
         Npc moved = Npc.at(home).withId(id);
         if (!moved.world().equals(figure.npc().world())) {
             figure.remove();
@@ -577,10 +730,10 @@ public final class NpcManager implements Listener {
     @Nullable NpcSession open(Plugin owner, Player player, String id) {
         NpcFigure figure = figure(id);
         if (!owner.isEnabled() || !player.isOnline() || figure == null || !reaches(player, figure)
-                || conversations.containsKey(player.getUniqueId())) {
+                || conversations.containsKey(player.getUniqueId()) || walks(id)) {
             return null;
         }
-        Conversation talk = begin(player, figure);
+        Conversation talk = begin(player, figure, card(id));
         return talk == null ? null : new TalkSession(owner, talk, id);
     }
 
@@ -616,15 +769,23 @@ public final class NpcManager implements Listener {
             back.setRotation(talk.stood().getYaw(), talk.stood().getPitch());
             player.teleport(back);
         }
-        if (talk.installed() && plugin.isEnabled()) {
-            activation.start(player, ACTIVATION_DELAY);
+        if (!plugin.isEnabled()) {
+            return;
         }
-        if (waiting != null && plugin.isEnabled()) {
-            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-                if (player.isOnline()) {
-                    waiting.run();
-                }
-            }, AFTER_TALK);
+        NpcFigure figure = talk.figure();
+        if (talk.errand() != null && npcs.containsValue(figure)) {
+            figure.part(player);
+            outings.computeIfAbsent(figure.npc().id(), id -> new Outing()).add(talk.errand()).forEach(this::over);
+        } else {
+            if (talk.installed()) {
+                activation.start(player, ACTIVATION_DELAY);
+            }
+            if (talk.curtain() != null) {
+                soon(player, talk.curtain());
+            }
+        }
+        if (waiting != null) {
+            soon(player, waiting);
         }
     }
 
@@ -772,6 +933,7 @@ public final class NpcManager implements Listener {
         if (talk != null) {
             end(talk, false);
         }
+        outings.values().forEach(outing -> outing.drop(event.getPlayer().getUniqueId()));
     }
 
     private NpcSettings settings() {

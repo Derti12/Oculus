@@ -29,6 +29,11 @@ final class Npc {
     private static final int PLATE_TITLE = 5;
     private static final int PLATE_TEXT = 21;
     private static final int PLATE_ROWS = 8;
+    /** The same for the style of paper. The game draws no letter higher than one pixel above usual text, so the tag with
+     * the name cannot be higher either. */
+    private static final int PAPER_TOP = 10;
+    private static final int TAG_TOP = -6;
+    private static final int[] PAPER_LETTERS = {-1, PAPER_TOP + 10, PAPER_TOP + 22, PAPER_TOP + 34};
     /** 9x9. Order = Catalog.SIGNS: a message, a task, done, attention. */
     private static final String[] SIGNS = {
             "-/..xxxxx../.x.....x./x..xxx..x/x..xxx..x/x..xxx..x/.x.....x./..xxxxx../-",
@@ -196,14 +201,45 @@ final class Npc {
             Hud.mask(sign, 0, SIGNS[i], 9);
             glyph(font, "sign_" + i, sign, PLATE_TOP + 4, 0xE040 + i);
         }
+        paper(font, next);
         PackGenerator.write("assets/oculus/font/talk.json", font.append("\n  ]\n}\n").toString());
 
         for (int i = 0; i < PANEL_LETTERS.length; i++) {
             letters("panel_" + i, PANEL_TOP + PANEL_LETTERS[i]);
         }
+        for (int i = 0; i < PAPER_LETTERS.length; i++) {
+            letters("paper_" + i, PAPER_LETTERS[i]);
+        }
         letters("title", PLATE_TOP + PLATE_TITLE);
         for (int i = 0; i < PLATE_ROWS; i++) {
             letters("plate_" + i, PLATE_TOP + PLATE_TEXT + i * Holo.PLATE_ROW);
+        }
+    }
+
+    /** The same things from paper: codes are 0x100 higher. */
+    private static void paper(StringBuilder font, BufferedImage next) throws IOException {
+        for (int step = 0; step < 3; step++) {
+            BufferedImage sheet = Paper.sheet(step);
+            int half = Paper.WIDTH / 2;
+            for (int side = 0; side < 2; side++) {
+                glyph(font, "paper_" + step + (side == 0 ? "_left" : "_right"), sheet.getSubimage(side * half, 0, half, Paper.HEIGHT),
+                        PAPER_TOP, 0xE100 + step * 2 + side);
+            }
+        }
+        glyph(font, "next_paper", next, PAPER_TOP + 45, 0xE106);
+        for (int i = 0; i < Paper.TAGS.length; i++) {
+            glyph(font, "paper_tag_" + i, Paper.tag(Paper.TAGS[i]), TAG_TOP, 0xE108 + i);
+        }
+        glyph(font, "paper_clip", Paper.clip(), TAG_TOP + 9, 0xE10C);
+        BufferedImage note = Paper.note(PLATE_ROWS);
+        glyph(font, "note_head", note.getSubimage(0, 0, Holo.PLATE_WIDTH, Holo.PLATE_HEAD), PLATE_TOP, 0xE110);
+        BufferedImage foot = note.getSubimage(0, note.getHeight() - Holo.PLATE_FOOT, Holo.PLATE_WIDTH, Holo.PLATE_FOOT);
+        for (int i = 0; i <= PLATE_ROWS; i++) {
+            int top = Holo.PLATE_HEAD + i * Holo.PLATE_ROW;
+            if (i < PLATE_ROWS) {
+                glyph(font, "note_row_" + i, note.getSubimage(0, top, Holo.PLATE_WIDTH, Holo.PLATE_ROW), PLATE_TOP + top, 0xE111 + i);
+            }
+            glyph(font, "note_foot", foot, PLATE_TOP + top, 0xE120 + i);
         }
     }
 

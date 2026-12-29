@@ -84,6 +84,55 @@ class OwnNpcTest {
         assertEquals(0, Catalog.sign("nonsense"));
     }
 
+    /** Questions about an answer are a topic of their own, with a way back that stays the last one. */
+    @Test
+    void answersLeadToMoreQuestions() {
+        NpcCard card = NpcCard.named("Борис").editAnswers(NpcCard.START, all -> all.addAll(List.of(Answer.of("Расскажи о городе"), Answer.of("Расскажи о городе"))));
+        card = card.withQuestion(NpcCard.START, 0, "Кто им правит?").withQuestion(NpcCard.START, 0, "Где он?").withQuestion(NpcCard.START, 1, "А ночью?");
+        String first = card.topic(NpcCard.START).answers().get(0).then();
+        String second = card.topic(NpcCard.START).answers().get(1).then();
+        assertEquals("Расскажи о городе", first);
+        assertEquals("Расскажи о городе 2", second);
+        assertEquals(List.of("Кто им правит?", "Где он?", "Спросить о другом"), card.topic(first).answers().stream().map(Answer::text).toList());
+        assertEquals(NpcCard.BACK, card.topic(first).answers().getLast().then());
+        assertEquals(new Place(NpcCard.START, 1), card.parent(second));
+        assertNull(card.parent(NpcCard.START));
+        card = card.withQuestion(first, 1, "");
+        assertEquals(new Place(first, 1), card.parent("Где он?"));
+        assertEquals(card, card.withQuestion(NpcCard.START, 7, "?"));
+        assertNull(NpcCard.topicName("back"));
+    }
+
+    @Test
+    void stepsAreNoWords() {
+        Line walk = Line.of(NpcCard.Step.walk(new Point(1, 2, 3, 0, 0), 99));
+        assertTrue(walk.walks());
+        assertFalse(walk.empty());
+        assertEquals(NpcCard.Route.SPEED_MAX, walk.step().speed());
+        Line pause = Line.of(NpcCard.Step.pause(999)).withEmotion("nod");
+        assertFalse(pause.walks() || pause.empty());
+        assertEquals(NpcCard.Step.SECONDS_MAX, pause.step().seconds());
+    }
+
+    /** When nothing is left to say, he only goes away. */
+    @Test
+    void nothingGoesOnWhenNothingIsLeft() {
+        NpcCard card = NpcCard.named("Борис").editAnswers(NpcCard.START, all -> all.add(Answer.of("?"))).withTopic("empty", NpcCard.Topic.EMPTY);
+        Answer answer = Answer.of("?");
+        assertFalse(rest(card, List.of(), NpcCard.START, null, false).pointless());
+        assertFalse(rest(card, List.of(Line.of("a")), "empty", null, true).pointless());
+        assertTrue(rest(card, List.of(), NpcCard.START, null, true).pointless());
+        assertTrue(rest(card, List.of(), "empty", null, false).pointless());
+        assertFalse(rest(card, List.of(), NpcCard.START, answer, false).pointless());
+        assertTrue(rest(card, List.of(), NpcCard.START, answer.withThen(NpcCard.END), false).pointless());
+        assertFalse(rest(card, List.of(), NpcCard.START, answer.withThen(NpcCard.END).withAction("implant"), false).pointless());
+        assertTrue(rest(card, List.of(), NpcCard.START, answer.withThen("empty"), false).pointless());
+    }
+
+    private static Errand.Rest rest(NpcCard card, List<Line> lines, String topic, Answer answer, boolean rehearsal) {
+        return new Errand.Rest(card, lines, topic, answer, List.of(), rehearsal);
+    }
+
     @Test
     void topicsAreNotCalledLikeTheWaysOut() {
         assertNull(NpcCard.topicName(" end "));

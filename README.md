@@ -30,7 +30,7 @@
 
 Результат в `build/libs`:
 
-- `Oculus-1.0-SNAPSHOT.jar` — плагин, его кладут в `plugins`;
+- `Oculus-<версия>.jar` — плагин, его кладут в `plugins`;
 - `Oculus-ResourcePack.zip` — ресурспак, он же лежит внутри jar;
 - `oculus-api-1.jar` — API для других плагинов.
 

@@ -27,6 +27,7 @@ public final class Skins {
     /** Typed instead of a nick. */
     public static final String MECHANIC = "механик";
     public static final String USUAL = "алекс";
+    public static final String MERCHANT = "торговец";
 
     private static final String IDS = "https://api.mojang.com/users/profiles/minecraft/";
     private static final String PROFILES = "https://sessionserver.mojang.com/session/minecraft/profile/";
@@ -54,8 +55,8 @@ public final class Skins {
         String known = nick.toLowerCase(Locale.ROOT);
         if (nick.isEmpty() || known.equals(MECHANIC)) {
             then.accept(new Found(null, null));
-        } else if (known.equals(USUAL)) {
-            then.accept(new Found(new NpcCard.Look(USUAL, null, null, true), null));
+        } else if (known.equals(USUAL) || known.equals(MERCHANT)) {
+            then.accept(new Found(new NpcCard.Look(known, null, null, known.equals(USUAL)), null));
         } else if (SkinLink.is(nick.split("\\s+")[0])) {
             String[] words = nick.split("\\s+");
             Boolean arms = words.length == 2 ? SkinLink.arms(words[1]) : null;

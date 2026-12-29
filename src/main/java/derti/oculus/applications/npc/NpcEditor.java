@@ -259,7 +259,7 @@ public final class NpcEditor {
             if (name[0].isBlank()) {
                 create(p);
             } else {
-                String id = npcs.create(p.getLocation(), name[0].strip()).id();
+                String id = npcs.create(p.getLocation(), NpcCard.named(name[0].strip())).id();
                 npcs.update(id, card -> card.withStyle(style[0]));
                 open(p, id);
             }
@@ -336,14 +336,12 @@ public final class NpcEditor {
         String skin = Skins.label(card.look());
         Window window = new Window(player, "Внешность");
         window.field(NAME, "Имя", name(id), NpcCard.NAME_LENGTH);
-        window.field(SKIN, "Скин: ник, ссылка на PNG, «" + Skins.MECHANIC + "» или «" + Skins.USUAL + "»", skin, LINK_LENGTH);
+        window.field(SKIN, "Скин: ник, ссылка на PNG, «" + Skins.MECHANIC + "», «" + Skins.USUAL + "» или «" + Skins.MERCHANT + "»", skin, LINK_LENGTH);
         window.input(styles(card.style()));
         window.range(ZOOM, "Зум камеры, %", NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX, 10, card.zoom());
         window.text("Плашки: «Окулус» – голограммы в цветах темы игрока, «Бумага» – старые листы, будто импланта нет.\nЗум: больше 100 – камера ближе к NPC, меньше – дальше. Ракурсы плагин выбирает сам.");
-        if (!npcs.skinsWork()) {
-            window.text("Скин по нику или ссылке с анимациями видно, только если Oculus сам раздаёт ресурспак (resource-pack.host.enabled). Сейчас это "
-                    + "выключено: с таким скином NPC будет обычным манекеном.");
-        }
+        window.text(npcs.bodiesWork() ? "Скин меняется сразу, ресурспак заново не грузится."
+                : "Ресурспак Oculus сейчас выключен (resource-pack.enabled), поэтому все NPC видны обычными манекенами.");
         String[] wanted = {skin};
         window.save = view -> {
             String name = text(view, NAME, "").strip();

@@ -1,5 +1,6 @@
 package derti.oculus.applications.npc;
 
+import java.util.List;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -13,11 +14,52 @@ import org.joml.Vector3f;
 final class NpcPose {
 
     enum Part {
-        BODY, HEAD, RIGHT_ARM, LEFT_ARM, RIGHT_FOREARM, LEFT_FOREARM, RIGHT_LEG, LEFT_LEG, RIGHT_SHIN, LEFT_SHIN;
+        BODY, HEAD, RIGHT_ARM, LEFT_ARM, RIGHT_FOREARM, LEFT_FOREARM, RIGHT_LEG, LEFT_LEG, RIGHT_SHIN, LEFT_SHIN,
+        /** Only the merchant has them: they hang from his shoulders and from the crook in his right hand. */
+        CLOAK, VIAL_TIP, VIAL_RING;
+
+        /** Everybody has these. */
+        static final List<Part> USUAL = List.of(values()).subList(0, 10);
 
         /** Name of the item model in the folder of a skin. */
         String model() {
             return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /** How somebody is made. Sizes are in pixels of his model; joints of the merchant are repeated in tools/Merchant.java. */
+    enum Build {
+        /** A player is drawn a little smaller than 16 pixels per block. */
+        HUMAN(SCALE, 10, 5, 12, 4, 1.62, 0.9f, 1.95f, Part.USUAL),
+        MERCHANT(1.2f * SCALE, 12, 6, 14, 5, 2.02, 1.2f, 2.5f, List.of(Part.values()));
+
+        /** The model compared with one that has 16 pixels in a block. */
+        final float scale;
+        /** From the hips up to the shoulders and to the neck, from the middle to a shoulder, from a shoulder to the elbow. */
+        private final float shoulder;
+        private final float side;
+        private final float neck;
+        private final float elbow;
+        /** Height of the eyes, and of the box that catches clicks, in blocks. */
+        final double eyes;
+        final float width;
+        final float height;
+        final List<Part> parts;
+
+        Build(float scale, float shoulder, float side, float neck, float elbow, double eyes, float width, float height, List<Part> parts) {
+            this.scale = scale;
+            this.shoulder = shoulder;
+            this.side = side;
+            this.neck = neck;
+            this.elbow = elbow;
+            this.eyes = eyes;
+            this.width = width;
+            this.height = height;
+            this.parts = parts;
+        }
+
+        private float pixel() {
+            return scale / 16;
         }
     }
 
@@ -63,10 +105,31 @@ final class NpcPose {
     /** Ticks between two moments when he almost falls. */
     private static final int NAP = 170;
 
+    private final Build build;
     private final float[][] angles = new float[Part.values().length][3];
     /** The hips are out of their place while he walks, in pixels: to his left and up. */
     private double aside;
     private double lift;
+    /** Degrees the lower end of a cloak is farther back than it would hang, and ticks for what sways. */
+    private double blown;
+    private long time;
+
+    NpcPose() {
+        this(Build.HUMAN);
+    }
+
+    NpcPose(Build build) {
+        this.build = build;
+    }
+
+    private NpcPose copy() {
+        NpcPose pose = new NpcPose(build);
+        for (int part = 0; part < angles.length; part++) {
+            pose.angles[part] = angles[part].clone();
+        }
+        pose.time = time;
+        return pose;
+    }
 
     float[] of(Part part) {
         return angles[part.ordinal()];
@@ -88,6 +151,7 @@ final class NpcPose {
 
     /** Moves towards another pose; that is why any gesture may be interrupted at any moment. */
     void approach(NpcPose wanted) {
+        time = wanted.time;
         for (int part = 0; part < angles.length; part++) {
             for (int axis = 0; axis < 3; axis++) {
                 angles[part][axis] += (wanted.angles[part][axis] - angles[part][axis]) * EASE;
@@ -103,6 +167,7 @@ final class NpcPose {
      */
     static NpcPose of(Gesture gesture, int age, long time, float yaw, float pitch) {
         NpcPose pose = new NpcPose();
+        pose.time = time;
         double breath = Math.sin(time * 0.08);
         pose.set(Part.HEAD, pitch, -yaw, 0);
         pose.set(Part.BODY, breath * 0.5, 0, 0);
@@ -306,10 +371,8 @@ final class NpcPose {
      * @param arms   whether they swing; otherwise they do what the gesture wants
      */
     NpcPose walking(double phase, double much, double speed, boolean arms) {
-        NpcPose pose = new NpcPose();
-        for (int part = 0; part < angles.length; part++) {
-            pose.angles[part] = angles[part].clone();
-        }
+        NpcPose pose = copy();
+        pose.blown = (5 + 9 * Math.clamp((speed - 1.5) / 4, 0, 1) + 2 * Math.sin(phase * Math.PI * 4)) * much;
         double fast = Math.clamp((speed - 1.5) / 4, 0, 1);
         double swing = Math.cos(phase * Math.PI * 2);
         double right = forward(phase, speed);
@@ -330,6 +393,38 @@ final class NpcPose {
             pose.mix(Part.LEFT_ARM, much, 4 - wide * swing - lean, 0, 5);
             pose.mix(Part.RIGHT_FOREARM, much, -bend + 11 * swing, 10, 0);
             pose.mix(Part.LEFT_FOREARM, much, -bend - 11 * swing, -10, 0);
+        }
+        return pose;
+    }
+
+    /** How far the hips sink when he kneels, and how the thighs and the shin behind him are turned then. */
+    private static final double KNEELING = -4.96;
+    private static final double FRONT_THIGH = -80;
+    private static final double BACK_THIGH = 8;
+    private static final double BACK_SHIN = 80;
+
+    /**
+     * This pose on the right knee, bent to somebody, but with the chin up. What his hands do stays.
+     *
+     * @param much  0 stands, 1 kneels
+     * @param rests whether his left hand may lie on the other knee
+     */
+    NpcPose kneeling(double much, boolean rests) {
+        NpcPose pose = copy();
+        pose.lift = KNEELING * much;
+        pose.blown = 3 * much;
+        pose.mix(Part.LEFT_LEG, much, FRONT_THIGH, -4, 0);
+        pose.mix(Part.LEFT_SHIN, much, -FRONT_THIGH, 0, 0);
+        pose.mix(Part.RIGHT_LEG, much, BACK_THIGH, 4, 0);
+        pose.mix(Part.RIGHT_SHIN, much, BACK_SHIN, 0, 0);
+        pose.of(Part.BODY)[0] *= (float) (1 - 0.6 * much); // he is bent already
+        pose.add(Part.BODY, 13 * much, 0, 0);
+        pose.add(Part.HEAD, -15 * much, 0, 0);
+        if (rests) {
+            pose.mix(Part.LEFT_ARM, much, -38, 0, 2);
+            pose.mix(Part.LEFT_FOREARM, much, -12, 0, 0);
+            pose.mix(Part.RIGHT_ARM, much, -24, 0, -9);
+            pose.mix(Part.RIGHT_FOREARM, much, -16, 0, 0);
         }
         return pose;
     }
@@ -439,10 +534,18 @@ final class NpcPose {
 
     /** @param yaw the way the whole mechanic is turned, as in the game */
     Placed place(Part part, float yaw) {
+        float pixel = build.pixel();
         Quaternionf root = new Quaternionf().rotationY((float) Math.toRadians(-yaw));
         if (part == Part.RIGHT_LEG || part == Part.LEFT_LEG) {
             Vector3f joint = new Vector3f((float) aside + (part == Part.RIGHT_LEG ? -2 : 2), 12 + (float) lift, 0);
-            return new Placed(root.transform(joint).mul(PIXEL), root.mul(turn(part)));
+            return new Placed(root.transform(joint).mul(pixel), root.mul(turn(part)));
+        }
+        if (part == Part.VIAL_TIP || part == Part.VIAL_RING) { // straight down, whatever the hand does
+            Placed hand = place(Part.RIGHT_FOREARM, yaw);
+            Vector3f end = part == Part.VIAL_TIP ? new Vector3f(-6.2f, -7, 12.2f) : new Vector3f(-3.4f, -5.1f, 6.8f);
+            double phase = time * 0.07 + (part == Part.VIAL_TIP ? 0 : 1.3);
+            return new Placed(hand.turn().transform(end).mul(pixel).add(hand.at()),
+                    root.rotateX((float) (0.06 * Math.sin(phase))).rotateZ((float) (0.05 * Math.sin(phase * 0.8 + 2))));
         }
         if (part == Part.RIGHT_SHIN || part == Part.LEFT_SHIN) {
             return below(place(part == Part.RIGHT_SHIN ? Part.RIGHT_LEG : Part.LEFT_LEG, yaw), (float) SHANK, part);
@@ -450,23 +553,28 @@ final class NpcPose {
         Vector3f hip = root.transform(new Vector3f((float) aside, 12 + (float) lift, 0));
         Quaternionf body = root.mul(turn(Part.BODY));
         if (part == Part.BODY) {
-            return new Placed(hip.mul(PIXEL), body);
+            return new Placed(hip.mul(pixel), body);
+        }
+        if (part == Part.CLOAK) { // lies on his back when he is bent and hangs free when he leans back
+            double free = Math.max(0, -of(Part.BODY)[0]) * 0.85 + blown + 1.2 * Math.sin(time * 0.05);
+            Vector3f at = body.transform(new Vector3f(0, build.shoulder + 0.5f, -2.4f)).add(hip).mul(pixel);
+            return new Placed(at, body.rotateX((float) Math.toRadians(free)));
         }
         if (part == Part.RIGHT_FOREARM || part == Part.LEFT_FOREARM) {
-            return below(place(part == Part.RIGHT_FOREARM ? Part.RIGHT_ARM : Part.LEFT_ARM, yaw), 4, part);
+            return below(place(part == Part.RIGHT_FOREARM ? Part.RIGHT_ARM : Part.LEFT_ARM, yaw), build.elbow, part);
         }
         Vector3f joint = switch (part) {
-            case RIGHT_ARM -> new Vector3f(-5, 10, 0);
-            case LEFT_ARM -> new Vector3f(5, 10, 0);
-            default -> new Vector3f(0, 12, 0);
+            case RIGHT_ARM -> new Vector3f(-build.side, build.shoulder, 0);
+            case LEFT_ARM -> new Vector3f(build.side, build.shoulder, 0);
+            default -> new Vector3f(0, build.neck, 0);
         };
-        Vector3f at = body.transform(joint).add(hip).mul(PIXEL);
+        Vector3f at = body.transform(joint).add(hip).mul(pixel);
         return new Placed(at, body.mul(turn(part)));
     }
 
     /** An elbow or a knee. */
     private Placed below(Placed upper, float pixels, Part part) {
-        return new Placed(upper.turn().transform(new Vector3f(0, -pixels, 0)).mul(PIXEL).add(upper.at()),
+        return new Placed(upper.turn().transform(new Vector3f(0, -pixels, 0)).mul(build.pixel()).add(upper.at()),
                 new Quaternionf(upper.turn()).mul(turn(part)));
     }
 
@@ -474,7 +582,7 @@ final class NpcPose {
     Placed tool(float yaw, float scale) {
         Placed arm = place(Part.LEFT_FOREARM, yaw);
         Quaternionf turn = new Quaternionf(arm.turn()).rotateX((float) Math.toRadians(30)).rotateY((float) Math.toRadians(90));
-        Vector3f hand = arm.turn().transform(new Vector3f(0.5f, -5.5f, 0)).mul(PIXEL);
+        Vector3f hand = arm.turn().transform(new Vector3f(0.5f, -5.5f, 0)).mul(build.pixel());
         // From the grip to the middle of the picture; items are drawn from behind, so its left is +X.
         Vector3f grip = turn.transform(new Vector3f(-4, 4, 0)).mul(scale / 16);
         return new Placed(new Vector3f(arm.at()).add(hand).add(grip), turn);

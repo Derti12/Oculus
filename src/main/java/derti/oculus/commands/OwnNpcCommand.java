@@ -106,6 +106,10 @@ public final class OwnNpcCommand {
                     return null;
                 })))
                 .then(Commands.literal("create").then(words("name").executes(context -> withPlayer(context, player -> create(context, player)))))
+                .then(Commands.literal("merchant").executes(context -> withPlayer(context, player -> {
+                    select(player, npcs.create(player.getLocation(), NpcCard.merchant()));
+                    return "Торговец на месте и выбран. Поговорить – ПКМ, настроить – присядь и ПКМ.";
+                })))
                 .then(Commands.literal("list").executes(context -> withPlayer(context, this::list)))
                 .then(Commands.literal("select")
                         .executes(context -> withPlayer(context, player -> select(player, npcs.nearest(player.getLocation(), REACH))))
@@ -131,7 +135,7 @@ public final class OwnNpcCommand {
                     npcs.update(job.npc(), card -> card.withName(name));
                     return "Теперь его зовут " + name + ".";
                 }))))
-                .then(Commands.literal("skin").then(words("nick").suggests(suggest(context -> Stream.of(Skins.MECHANIC, Skins.USUAL)))
+                .then(Commands.literal("skin").then(words("nick").suggests(suggest(context -> Stream.of(Skins.MECHANIC, Skins.USUAL, Skins.MERCHANT)))
                         .executes(run(this::skin))))
                 .then(Commands.literal("zoom").then(Commands.argument("percent", IntegerArgumentType.integer(NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX))
                         .executes(run((context, job) -> {
@@ -375,7 +379,7 @@ public final class OwnNpcCommand {
         if (name.isEmpty() || name.length() > NpcCard.NAME_LENGTH) {
             return "Имя – от 1 до " + NpcCard.NAME_LENGTH + " букв.";
         }
-        select(player, npcs.create(player.getLocation(), name));
+        select(player, npcs.create(player.getLocation(), NpcCard.named(name)));
         return name + " на месте и выбран. Настроить: /onpc edit или присядь и нажми ПКМ по нему.";
     }
 
@@ -406,8 +410,8 @@ public final class OwnNpcCommand {
                 return;
             }
             npcs.update(job.npc(), card -> card.withLook(found.look()));
-            note(job.player(), "Скин: " + Skins.label(found.look()) + "." + (found.look() == null || !found.look().foreign() || npcs.skinsWork() ? ""
-                    : " Анимаций с ним не будет: для этого Oculus должен сам раздавать ресурспак (resource-pack.host.enabled)."));
+            note(job.player(), "Скин: " + Skins.label(found.look()) + "." + (npcs.bodiesWork() ? ""
+                    : " Ресурспак Oculus выключен (resource-pack.enabled), поэтому NPC виден обычным манекеном."));
         });
         return null;
     }

@@ -64,6 +64,8 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Голограммы | `textures/holo/`, шрифт `font/holo.json` |
 | Инструмент механика | `items/tool/repair.json`, `models/item/tool/held.json`, `textures/item/tool/repair.png` |
 | Дубинка и наручники | `textures/item/guard/`, `models/item/guard/` |
+| Торговец | `items/npc/merchant/`, `models/item/npc/merchant/`, `textures/item/npc/merchant.png` (рисует `tools/Merchant.java`) |
+| Тело для любого скина | `items/npc/any/`, `models/item/npc/any/`, карта пикселей `skin_map.json` (делает `tools/Canvas.java`) |
 | Механик | `items/npc/`, `models/item/npc/`, скин `textures/item/npc/mechanic.png` (исходник — `tools/npc/mechanic.png`) |
 | Разговор с NPC | `textures/talk/`, шрифты `font/talk.json` и `font/talk/`; ответы — `textures/holo/option_*.png` |
 | Шейдер имплантации | `post_effect/implant_blur.json` |
@@ -73,8 +75,9 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 `custom_model_data` (цвет 0). Слой `_detail` сохраняет свои цвета; цвет 1 затемняет его, когда
 кнопка заблокирована.
 
-**Стиль иконок.** Объёмные глянцевые значки: насыщенные собственные цвета, тёмный контур того же
-оттенка, блик по верхнему левому краю, толстая нижняя грань. Всё это кисть `Sketch` делает сама,
+**Стиль иконок.** Объёмные глянцевые значки 16×16: насыщенные собственные цвета, тёмный контур того же
+оттенка, блик по верхнему левому краю, тёмная нижняя грань. Координаты в `Icons` – в квадрате 32×32,
+точка иконки занимает две. Всё это кисть `Sketch` делает сама,
 иконка описывается только формами и цветами. Цвет темы остаётся у навигации (назад, стрелки, домой)
 и у рамок плиток. Люми рисуется отдельно и этому стилю не следует.
 

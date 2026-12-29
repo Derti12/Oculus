@@ -95,6 +95,10 @@ class NpcTest {
     @Test
     void everyPartHasAModel() throws Exception {
         for (Part part : Part.values()) {
+            assertTrue(Files.isRegularFile(ASSETS.resolve("items/" + SkinLibrary.MERCHANT + part.model() + ".json")), part.model());
+            assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/" + SkinLibrary.MERCHANT + part.model() + ".json")), part.model());
+        }
+        for (Part part : Part.USUAL) {
             for (String folder : List.of(SkinLibrary.MECHANIC, SkinLibrary.USUAL)) {
                 assertTrue(Files.isRegularFile(ASSETS.resolve("items/" + folder + part.model() + ".json")), folder + part.model());
                 assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/" + folder + part.model() + ".json")), folder + part.model());

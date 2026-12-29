@@ -4,6 +4,8 @@ import derti.oculus.api.NpcSkin;
 import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.hud.PackHost;
 import derti.oculus.hud.ResourcePackTracker;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.CustomModelData;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -31,23 +33,32 @@ import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import net.kyori.adventure.key.Key;
+import org.bukkit.Color;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Skins for bodies of NPCs of other plugins. The client can put only pictures of a resource pack on a model, so a
- * skin is downloaded from Mojang once, kept in {@code plugins/Oculus/skins} and added to the pack that
- * {@link PackHost} gives out.
+ * Skins for bodies of NPCs. A skin is downloaded once and kept in {@code plugins/Oculus/skins}; its colors go to the
+ * client with the items the body is made of, see {@link SkinCanvas}, so nobody has to load the pack again. Only a
+ * texture of another pack, whose pixels the server does not know, is added to the pack that {@link PackHost} gives out.
  */
 public final class SkinLibrary {
 
     /** Folders of item models that are in the bundled pack. */
     static final String MECHANIC = "npc/";
     static final String USUAL = "npc/alex/";
+    static final String MERCHANT = "npc/merchant/";
+
+    private static final String OWN = "skin/";
 
     private static final Pattern URL = Pattern.compile("\"url\"\\s*:\\s*\"https?://textures\\.minecraft\\.net/texture/([0-9a-fA-F]{16,64})\"");
     private static final Pattern KEY = Pattern.compile("([a-z0-9_.-]+:)?[a-z0-9_./-]+");
@@ -66,9 +77,11 @@ public final class SkinLibrary {
     /** Textures of other packs by the name of the skin. */
     private final Map<String, String> foreign = new TreeMap<>();
     private final Set<String> asked = new HashSet<>();
+    /** Unpacked ones; as few as there are NPCs. */
+    private final Map<String, BufferedImage> unpacked = new HashMap<>();
+    private @Nullable SkinCanvas canvas;
     private @Nullable HttpClient http;
     private boolean waiting;
-    private boolean warned;
 
     public SkinLibrary(JavaPlugin plugin, PackHost host) {
         this.plugin = plugin;
@@ -76,8 +89,12 @@ public final class SkinLibrary {
         folder = plugin.getDataPath().resolve("skins");
     }
 
-    /** Before the pack is given out: skins of the last time are in it from the beginning. */
     public void start() {
+        try {
+            canvas = canvas(PackHost.bundled());
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "Could not read the map of skins in the resource pack: NPCs keep the usual skins", e);
+        }
         if (Files.isDirectory(folder)) {
             try (Stream<Path> files = Files.list(folder)) {
                 for (Path file : files.filter(path -> path.getFileName().toString().matches("[0-9a-f]{16}\\.png")).toList()) {
@@ -91,10 +108,74 @@ public final class SkinLibrary {
                 plugin.getLogger().log(Level.WARNING, "Could not read the skins of NPCs in " + folder, e);
             }
         }
-        publish();
     }
 
-    /** @return folder of the item models; {@link #seenBy} tells who has them already */
+    /** From the bundled pack, because it belongs to the models there. @return null when there is none */
+    static @Nullable SkinCanvas canvas(byte @Nullable [] pack) throws IOException {
+        if (pack == null) {
+            return null;
+        }
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(pack))) {
+            for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
+                if (entry.getName().equals("assets/oculus/skin_map.json")) {
+                    return new SkinCanvas(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                }
+            }
+        }
+        return null;
+    }
+
+    // ── clothes ──────────────────────────────────────────────────
+
+    /** What a part of a body with these models is made of. */
+    ItemStack item(String models, Part part) {
+        BufferedImage skin = canvas == null ? null : picture(models);
+        if (skin == null) {
+            return item(models + part.model());
+        }
+        String limb = (part.name().endsWith("ARM") && !models.endsWith("_slim/") ? "wide/" : "") + part.model();
+        SkinCanvas.Paint paint = canvas.paint(skin, limb);
+        CustomModelData.Builder data = CustomModelData.customModelData();
+        for (int color : paint.colors()) {
+            data.addColor(Color.fromRGB(color));
+        }
+        for (boolean flag : paint.flags()) {
+            data.addFlag(flag);
+        }
+        ItemStack item = item(SkinCanvas.FOLDER + limb);
+        item.setData(DataComponentTypes.CUSTOM_MODEL_DATA, data.build());
+        return item;
+    }
+
+    static ItemStack item(String model) {
+        ItemStack item = new ItemStack(Material.PAPER);
+        item.setData(DataComponentTypes.ITEM_MODEL, Key.key("oculus", model));
+        return item;
+    }
+
+    /** @return null when it is no skin of ours or is still on its way */
+    private @Nullable BufferedImage picture(String models) {
+        if (!models.startsWith(OWN)) {
+            return null;
+        }
+        String name = models.substring(OWN.length(), models.lastIndexOf('_'));
+        byte[] png = pictures.get(name);
+        return png == null ? null : unpacked.computeIfAbsent(name, key -> {
+            try {
+                return ImageIO.read(new ByteArrayInputStream(png));
+            } catch (IOException e) {
+                plugin.getLogger().log(Level.WARNING, "The skin " + key + " of an NPC is damaged", e);
+                return null;
+            }
+        });
+    }
+
+    /** Whether {@link #item} gives the clothes themselves already, not only a place for them. */
+    boolean ready(String models) {
+        return !models.startsWith(OWN) || canvas != null && picture(models) != null;
+    }
+
+    /** @return folder of the item models for {@link #item}; {@link #seenBy} tells who can see them */
     String wear(NpcSkin skin) {
         if (skin.pack() != null) {
             String key = skin.pack().contains(":") ? skin.pack() : "minecraft:" + skin.pack();
@@ -135,9 +216,7 @@ public final class SkinLibrary {
     }
 
     void add(String name, byte[] ready) {
-        if (pictures.put(name, ready) == null) {
-            publishSoon();
-        }
+        pictures.put(name, ready);
     }
 
     /** @param link where it is found again if somebody has deleted the file */
@@ -170,12 +249,12 @@ public final class SkinLibrary {
     }
 
     private static String folder(String name, boolean slim) {
-        return "skin/" + name + (slim ? "_slim/" : "_wide/");
+        return OWN + name + (slim ? "_slim/" : "_wide/");
     }
 
     /** Whether the client of this player can draw a body with these models. */
     boolean seenBy(Player player, String models, ResourcePackTracker packs) {
-        return packs.hasOculusPack(player) && (models.equals(MECHANIC) || models.equals(USUAL) || host.carries(player, models));
+        return packs.hasOculusPack(player) && (ready(models) || host.carries(player, models));
     }
 
     /** From the value of a profile property. @return null when there is no skin in it */
@@ -201,15 +280,6 @@ public final class SkinLibrary {
     // ── download ─────────────────────────────────────────────────
 
     private void download(String hash, String name) {
-        if (!host.running()) {
-            if (!warned) {
-                warned = true;
-                plugin.getLogger().warning("NPCs of other plugins with their own skins get no animations: for that Oculus "
-                        + "must give out the resource pack itself (resource-pack.host.enabled in config.yml)");
-            }
-            asked.remove(name);
-            return;
-        }
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://textures.minecraft.net/texture/" + hash))
                 .timeout(Duration.ofSeconds(20)).build();
         client().sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply(answer -> {
@@ -234,8 +304,7 @@ public final class SkinLibrary {
                     asked.remove(name); // the next body asks again
                     plugin.getLogger().log(Level.WARNING, "Could not download the skin " + hash + " of an NPC", error);
                 } else {
-                    pictures.put(name, picture);
-                    publishSoon();
+                    add(name, picture);
                 }
             });
         });
@@ -337,14 +406,8 @@ public final class SkinLibrary {
         waiting = false;
         Map<String, byte[]> files = new HashMap<>();
         Set<String> names = new TreeSet<>();
-        pictures.forEach((name, picture) -> {
-            files.put("assets/oculus/textures/item/skin/" + name + ".png", picture);
-            models(files, names, name, "oculus:item/skin/" + name);
-        });
         foreign.forEach((name, texture) -> models(files, names, name, texture));
-        if (!foreign.isEmpty()) {
-            files.put("assets/minecraft/atlases/items.json", atlas(List.copyOf(new TreeSet<>(foreign.values()))));
-        }
+        files.put("assets/minecraft/atlases/items.json", atlas(List.copyOf(new TreeSet<>(foreign.values()))));
         host.extend(files, names);
     }
 
@@ -352,7 +415,7 @@ public final class SkinLibrary {
         for (boolean slim : new boolean[] {true, false}) {
             String folder = folder(name, slim);
             names.add(folder);
-            for (Part part : Part.values()) {
+            for (Part part : Part.USUAL) {
                 boolean broad = !slim && part.name().endsWith("ARM");
                 files.put("assets/oculus/items/" + folder + part.model() + ".json", bytes(
                         "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"oculus:item/" + folder + part.model() + "\"}}"));

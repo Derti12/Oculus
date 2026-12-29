@@ -44,7 +44,7 @@ import org.jspecify.annotations.Nullable;
  * Delivers the resource pack bundled in the jar: serves that one file over HTTP and offers it to
  * joining players. Off by default, since it opens a port; {@code server.properties} works as well.
  * <p>
- * Skins of NPCs of other plugins are not in the jar: with {@link #extend} they are added to what is served.
+ * Bodies of NPCs with a texture of another pack are not in the jar: with {@link #extend} they are added to what is served.
  */
 public final class PackHost implements Listener {
 

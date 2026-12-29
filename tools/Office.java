@@ -210,12 +210,12 @@ final class Office {
     }
 
     private static BufferedImage plant() {
-        return picture(new Sketch().line(15.5, 20, 15.5, 8, 2.4, Sketch.TEAL).disc(9.5, 12, 5, Sketch.GREEN).disc(21.5, 11, 5, Sketch.GREEN)
+        return picture(Sketch.fine().line(15.5, 20, 15.5, 8, 2.4, Sketch.TEAL).disc(9.5, 12, 5, Sketch.GREEN).disc(21.5, 11, 5, Sketch.GREEN)
                 .disc(15.5, 6.5, 5, Sketch.GREEN).poly(Sketch.ORANGE, 8, 17, 23.6, 17, 21.6, 28.4, 10, 28.4).box(7, 16, 24, 19, Sketch.ORANGE));
     }
 
     private static BufferedImage stacks() {
-        Sketch s = new Sketch();
+        Sketch s = Sketch.fine();
         int[] heights = {4, 6, 2};
         for (int i = 0; i < 3; i++) {
             for (int n = 0; n < heights[i]; n++) {
@@ -227,18 +227,18 @@ final class Office {
     }
 
     private static BufferedImage bag() {
-        return picture(new Sketch().poly(0xD9A05B, 11, 3, 20.6, 3, 18.6, 9, 13, 9)
+        return picture(Sketch.fine().poly(0xD9A05B, 11, 3, 20.6, 3, 18.6, 9, 13, 9)
                 .part((x, y) -> y >= 9 && y <= 28 && Math.hypot((x - 15.5) / 12.0, (y - 19) / 10.6) <= 1, 0xD9A05B)
                 .box(11, 8, 20, 10, Sketch.RED).poly(Sketch.CYAN, 15.5, 13, 21, 19, 15.5, 25.4, 10, 19));
     }
 
     private static BufferedImage bars() {
-        return picture(new Sketch().poly(Sketch.GOLD, 10, 11, 21, 11, 23, 18.4, 8, 18.4)
+        return picture(Sketch.fine().poly(Sketch.GOLD, 10, 11, 21, 11, 23, 18.4, 8, 18.4)
                 .poly(Sketch.GOLD, 4, 20, 13, 20, 15, 28.4, 2, 28.4).poly(Sketch.GOLD, 18, 20, 27, 20, 29, 28.4, 16.6, 28.4));
     }
 
     private static BufferedImage chest() {
-        return picture(new Sketch().plate(3, 8, 28, 17, 2, Sketch.WOOD).box(3, 17, 28, 28, Sketch.WOOD).box(3, 16, 28, 18, Sketch.GOLD)
+        return picture(Sketch.fine().plate(3, 8, 28, 17, 2, Sketch.WOOD).box(3, 17, 28, 28, Sketch.WOOD).box(3, 16, 28, 18, Sketch.GOLD)
                 .box(5, 8, 7, 28, Sketch.GOLD).box(24, 8, 26, 28, Sketch.GOLD).plate(12, 13, 19, 21, 1, Sketch.STEEL).box(15, 16, 16, 18, 0));
     }
 

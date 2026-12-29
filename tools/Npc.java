@@ -66,6 +66,8 @@ final class Npc {
                     """.formatted(part, ALEX, ALEX));
             item("alex/" + part);
         }
+        Canvas.finish();
+        Merchant.write();
         PackGenerator.write("assets/minecraft/atlases/items.json", """
                 {
                   "sources": [ { "type": "minecraft:single", "resource": "%s" } ]
@@ -83,7 +85,8 @@ final class Npc {
         item(name);
     }
 
-    private static void model(String name, String inner, String outer) throws IOException {
+    private static void model(String name, Cube inner, Cube outer) throws IOException {
+        Canvas.part(name, inner, outer);
         PackGenerator.write("assets/oculus/models/item/npc/" + name + ".json", """
                 {
                   "texture_size": [64, 64],
@@ -105,6 +108,49 @@ final class Npc {
     }
 
     // ── boxes ────────────────────────────────────────────────────
+
+    /**
+     * A box with a skin on it.
+     *
+     * @param faces u1, v1, u2, v2 on the skin for east, north, west, south, up, down; may be turned round
+     */
+    record Cube(double x, double y, double z, int w, int h, int d, double grow, int[][] faces) {
+
+        /** Pixels of a side. */
+        int wide(int side) {
+            return Math.abs(faces[side][2] - faces[side][0]);
+        }
+
+        int high(int side) {
+            return Math.abs(faces[side][3] - faces[side][1]);
+        }
+
+        /** Number of a pixel on the skin, row by row. @param i,j from the upper left corner of the side */
+        int pixel(int side, int i, int j) {
+            int[] f = faces[side];
+            return (f[3] > f[1] ? f[1] + j : f[1] - 1 - j) * 64 + (f[2] > f[0] ? f[0] + i : f[0] - 1 - i);
+        }
+
+        @Override
+        public String toString() {
+            return String.format(Locale.ROOT, """
+                        { "from": [%s, %s, %s], "to": [%s, %s, %s], "faces": {
+                          "east": %s,
+                          "north": %s,
+                          "west": %s,
+                          "south": %s,
+                          "up": %s,
+                          "down": %s
+                        } }""",
+                    x - grow, y - grow, z - grow, x + w + grow, y + h + grow, z + d + grow,
+                    uv(faces[0]), uv(faces[1]), uv(faces[2]), uv(faces[3]), uv(faces[4]), uv(faces[5]));
+        }
+
+        private static String uv(int[] f) {
+            return String.format(Locale.ROOT, "{ \"uv\": [%s, %s, %s, %s], \"texture\": \"#skin\" }", f[0] / 4.0, f[1] / 4.0, f[2] / 4.0, f[3] / 4.0);
+        }
+    }
+
     private static void arm(String folder, String side, double x, int w, int u, int v, int u2, int v2) throws IOException {
         model(folder + side + "_arm", limb(x, 4, w, 6, u, v, 0, 0), limb(x, 4, w, 6, u2, v2, 0, 0.27));
         model(folder + side + "_forearm", limb(x, 2, w, 8, u, v, 4, 0), limb(x, 2, w, 8, u2, v2, 4, 0.27));
@@ -123,42 +169,27 @@ final class Npc {
     }
 
     /** A piece of an arm or a leg. @param first row of it on the skin where the piece begins, @param h rows */
-    private static String limb(double x, double y, int w, int h, int u, int v, int first, double grow) {
+    private static Cube limb(double x, double y, int w, int h, int u, int v, int first, double grow) {
         int side = v + 4 + first;
-        String cap = face(u + 4, side, u + 4 + w, side + 4);
-        return cube(x, y, 6, w, h, 4, grow, face(u, side, u + 4, side + h), face(u + 4, side, u + 4 + w, side + h),
+        int[] cap = face(u + 4, side, u + 4 + w, side + 4);
+        return new Cube(x, y, 6, w, h, 4, grow, new int[][] {face(u, side, u + 4, side + h), face(u + 4, side, u + 4 + w, side + h),
                 face(u + 4 + w, side, u + 8 + w, side + h), face(u + 8 + w, side, u + 8 + 2 * w, side + h),
-                first == 0 ? face(u + 4 + w, side, u + 4, v) : cap, first == 0 ? cap : face(u + 4 + 2 * w, v, u + 4 + w, v + 4));
+                first == 0 ? face(u + 4 + w, side, u + 4, v) : cap, first == 0 ? cap : face(u + 4 + 2 * w, v, u + 4 + w, v + 4)});
     }
 
-    private static String box(double x, double y, double z, int w, int h, int d, int u, int v, double grow) {
+    private static Cube box(double x, double y, double z, int w, int h, int d, int u, int v, double grow) {
         int side = v + d;
-        return cube(x, y, z, w, h, d, grow,
+        return new Cube(x, y, z, w, h, d, grow, new int[][] {
                 face(u, side, u + d, side + h),
                 face(u + d, side, u + d + w, side + h),
                 face(u + d + w, side, u + 2 * d + w, side + h),
                 face(u + 2 * d + w, side, u + 2 * d + 2 * w, side + h),
                 face(u + d + w, side, u + d, v),
-                face(u + d + 2 * w, v, u + d + w, side));
+                face(u + d + 2 * w, v, u + d + w, side)});
     }
 
-    private static String cube(double x, double y, double z, int w, int h, int d, double grow, String east, String north,
-                               String west, String south, String up, String down) {
-        return String.format(Locale.ROOT, """
-                    { "from": [%s, %s, %s], "to": [%s, %s, %s], "faces": {
-                      "east": %s,
-                      "north": %s,
-                      "west": %s,
-                      "south": %s,
-                      "up": %s,
-                      "down": %s
-                    } }""",
-                x - grow, y - grow, z - grow, x + w + grow, y + h + grow, z + d + grow,
-                east, north, west, south, up, down);
-    }
-
-    private static String face(int u1, int v1, int u2, int v2) {
-        return String.format(Locale.ROOT, "{ \"uv\": [%s, %s, %s, %s], \"texture\": \"#skin\" }", u1 / 4.0, v1 / 4.0, u2 / 4.0, v2 / 4.0);
+    private static int[] face(int u1, int v1, int u2, int v2) {
+        return new int[] {u1, v1, u2, v2};
     }
 
     // ── conversation ─────────────────────────────────────────────

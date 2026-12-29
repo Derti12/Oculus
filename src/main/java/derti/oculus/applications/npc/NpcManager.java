@@ -309,7 +309,7 @@ public final class NpcManager implements Listener {
             figure.remove();
             return;
         }
-        figure.appear(feet, settings());
+        figure.appear(feet, skins);
         figure.showTo(near, skins, packs);
     }
 
@@ -349,6 +349,8 @@ public final class NpcManager implements Listener {
     private void dress(NpcFigure figure, NpcCard.@Nullable Look look) {
         if (look == null) {
             figure.wear(SkinLibrary.MECHANIC, null);
+        } else if (look.merchant()) {
+            figure.wear(SkinLibrary.MERCHANT, null);
         } else if (look.picture() != null) { // the client takes no pictures for a mannequin, so without a pack it has the usual skin
             figure.wear(skins.wear(look.picture(), look.slim(), look.label()), null);
         } else if (look.texture() == null) {
@@ -366,9 +368,9 @@ public final class NpcManager implements Listener {
     }
 
     /** Stands where the admin stands and looks the same way. */
-    public Npc create(Location place, String name) {
+    public Npc create(Location place, NpcCard card) {
         Npc npc = Npc.at(place).withId("npc-" + Npc.newId().substring("mechanic-".length()));
-        enter(npc, NpcCard.named(name));
+        enter(npc, card);
         save();
         check(npcs.get(npc));
         return npc;
@@ -421,14 +423,14 @@ public final class NpcManager implements Listener {
         return world == null ? null : figure.feet(world);
     }
 
-    /** Whether the skin of somebody else can be shown with all the movements. */
     /** Whether the pictures of the pack are there for a player. */
     boolean sees(Player player) {
         return packs.hasOculusPack(player);
     }
 
-    public boolean skinsWork() {
-        return config.settings().packHost().enabled();
+    /** Whether anybody can have the pack; without it all NPCs are plain mannequins. */
+    public boolean bodiesWork() {
+        return config.settings().resourcePackEnabled();
     }
 
     public ThemeSpec theme(Player player) {

@@ -54,9 +54,9 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             this(label, texture, signature, slim, null);
         }
 
-        /** Whether it is not in the bundled pack. */
-        public boolean foreign() {
-            return texture != null || picture != null;
+        /** Whether it is the body of the merchant, who is no human. */
+        boolean merchant() {
+            return texture == null && picture == null && label.equals(Skins.MERCHANT);
         }
     }
 
@@ -306,8 +306,25 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         topics = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(topics));
     }
 
-    static NpcCard named(String name) {
+    public static NpcCard named(String name) {
         return new NpcCard(false, name, null, ZOOM_USUAL, Route.NONE, Map.of(), TalkStyle.OCULUS);
+    }
+
+    /** The creature for the event with what it has to say; it has no goods yet. The camera stays farther away: it is big. */
+    public static NpcCard merchant() {
+        return new NpcCard(false, "Торговец", new Look(Skins.MERCHANT, null, null, false), 80, Route.NONE, Map.of(START, new Topic(
+                List.of(Line.of(Step.pause(2)).withEmotion("peer")), List.of(
+                new Answer("Кто ты?", List.of(said("Ваше любопытство дорого будет стоить для вас...", "point"),
+                        said("Но я торговец.", "chest")), AGAIN, ""),
+                new Answer("Что ты продаёшь?", List.of(said("Товар мой редкий.", "open"),
+                        said("Я пока лишён его, но скоро смогу вам предоставить образцы...", "turn")), AGAIN, ""),
+                new Answer("Ты опасен?", List.of(said("Пока что нет...", "laugh"),
+                        said("Не вижу повода... [pause:16]совершать глупости.", "peer")), AGAIN, ""),
+                new Answer("Уйти", List.of(), END, "")))), TalkStyle.OCULUS);
+    }
+
+    private static Line said(String text, String emotion) {
+        return new Line(text, emotion, ZOOM_USUAL, false);
     }
 
     public NpcCard withName(String other) {

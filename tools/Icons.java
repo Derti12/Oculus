@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.function.UnaryOperator;
 
 /**
- * Every 32x32 icon of the pack; Lumi stays 16x16 in PackGenerator. Things have their own bright colors;
+ * Every icon of the pack, 16x16 dots in coordinates of 32; Lumi is in PackGenerator. Things have their own bright colors;
  * paints 1-5, which take the color of the theme, are for navigation and for the bezels of the tiles.
  */
 final class Icons {
@@ -63,9 +63,9 @@ final class Icons {
 
         // ── routes and radar ─────────────────────────────────────
         ALL.put("route/entry", s -> s.poly(Sketch.PAPER, 3, 8, 11.5, 5, 11.5, 24, 3, 27).poly(0xE3C48C, 11.5, 5, 20, 8, 20, 27, 11.5, 24)
-                .poly(Sketch.PAPER, 20, 8, 28.6, 5, 28.6, 24, 20, 27).disc(7, 20.5, 2, Sketch.GREEN).line(10, 18, 11, 17, 1.8, Sketch.WOOD)
-                .line(14, 16, 15, 16, 1.8, Sketch.WOOD).line(18, 15, 19, 14, 1.8, Sketch.WOOD)
-                .line(22, 8, 27, 13, 2.6, Sketch.RED).line(27, 8, 22, 13, 2.6, Sketch.RED));
+                .poly(Sketch.PAPER, 20, 8, 28.6, 5, 28.6, 24, 20, 27).box(4, 20, 7, 23, Sketch.GREEN).box(10, 18, 11, 19, Sketch.WOOD)
+                .box(14, 18, 15, 19, Sketch.WOOD).box(18, 16, 19, 17, Sketch.WOOD)
+                .glyph(22, 10, 2, Sketch.RED, "x.x/.x./x.x"));
         ALL.put("route/active", s -> s.poly(Sketch.RED, 7, 15, 24, 15, 15.5, 29).disc(15.5, 12, 9.2, Sketch.RED)
                 .disc(15.5, 11.5, 4, Sketch.WHITE));
         ALL.put("radar/status", s -> radar(s, 13));
@@ -78,7 +78,7 @@ final class Icons {
         ALL.put("radar/color", Icons::palette);
         ALL.put("radar/hidden", s -> ghost(s, 0xD6E6FF));
         ALL.put("radar/visible", s -> ghost(s, Sketch.STEEL));
-        ALL.put("radar/recharge", s -> clock(ghost(s, Sketch.IRON), 21.5, 21, 7.6));
+        ALL.put("radar/recharge", s -> clock(ghost(s, Sketch.IRON), 22.5, 22.5, 7.4));
 
         // ── CORE ─────────────────────────────────────────────────
         ALL.put("core/firmware", s -> chip(s, 7, 24));
@@ -104,7 +104,7 @@ final class Icons {
                 .box(17, 9, 25, 11, Sketch.IRON).box(17, 14, 25, 15, Sketch.IRON).box(17, 19, 24, 22, Sketch.GREEN));
         ALL.put("core/journal", s -> page(s).disc(21.5, 21, 8, Sketch.STEEL).disc(21.5, 21, 5.6, Sketch.WHITE).disc(21.5, 21, 3, Sketch.BLUE)
                 .disc(21.5, 21, 1.2, 0));
-        ALL.put("core/motto", s -> speech(s, Sketch.PINK).glyph(9, 9, 2, Sketch.WHITE, "xxx.xxx/xxx.xxx/..x...x/.x...x."));
+        ALL.put("core/motto", s -> speech(s, Sketch.PINK).glyph(10, 8, 2, Sketch.WHITE, "xx.xx/xx.xx/.x..x/x..x."));
         ALL.put("core/preview", s -> s.poly(Sketch.IRON, 12, 19, 19, 19, 21, 27, 10, 27).box(8, 25, 23, 28, Sketch.STEEL)
                 .plate(3, 3, 28, 21, 2, Sketch.STEEL).box(6, 6, 25, 18, 0)
                 .disc(11.5, 12, 3, Sketch.GREEN).box(17, 8, 23, 9, Sketch.GREEN).box(17, 12, 22, 13, Sketch.GREEN).box(17, 15, 23, 16, Sketch.GREEN));
@@ -126,7 +126,7 @@ final class Icons {
         ALL.put("repair/node_4", s -> s.part((x, y) -> cross(x, y), Sketch.VIOLET));
         ALL.put("repair/node_5", s -> s.part((x, y) -> x >= 12 && x <= 19 && y >= 4 && y <= 27 || y >= 12 && y <= 19 && x >= 4 && x <= 27, Sketch.PINK)
                 .box(14, 14, 17, 17, 0));
-        ALL.put("repair/hidden", s -> s.plate(3, 3, 28, 27, 2, Sketch.IRON).glyph(9, 6, 3, Sketch.WHITE, "xxxx./...xx/..xx./..x../-/..x.."));
+        ALL.put("repair/hidden", s -> s.plate(3, 3, 28, 27, 2, Sketch.IRON).glyph(10, 6, 2, Sketch.WHITE, "xxxxx/xx.xx/...xx/..xx./..xx./-/..xx./..xx."));
         ALL.put("repair/scan", s -> s.line(19, 19, 26, 25.5, 6, Sketch.WOOD).disc(12.5, 12.5, 10.6, Sketch.GOLD).disc(12.5, 12.5, 7.4, Sketch.TEAL)
                 .line(8.6, 11, 11, 8.6, 1.8, Sketch.WHITE));
 
@@ -138,7 +138,7 @@ final class Icons {
         ALL.put("bank/donate", s -> coin(s, 15.5, 9, 7.4).poly(Sketch.SKIN, 3, 20, 12, 18, 21, 21, 29, 18, 29, 22, 20, 28, 9, 27, 3, 28)
                 .box(1, 18, 5, 28, Sketch.BLUE));
         ALL.put("bank/history", s -> clock(s.poly(Sketch.PAPER, 5, 3, 23, 3, 23, 28, 20, 25.5, 17, 28, 14, 25.5, 11, 28, 8, 25.5, 5, 28)
-                .box(8, 7, 19, 8, Sketch.INK).box(8, 11, 15, 12, Sketch.INK).box(8, 15, 13, 16, Sketch.INK), 21.5, 19.5, 8));
+                .box(8, 7, 19, 8, Sketch.INK).box(8, 11, 15, 12, Sketch.INK).box(8, 15, 13, 16, Sketch.INK), 20.5, 20.5, 9.4));
         ALL.put("bank/invoice", s -> coin(page(s), 21.5, 21, 7.4));
         ALL.put("bank/donors", s -> s.arc(7.5, 10, 5.4, 2.8, a -> a > 60 && a < 300, Sketch.ORANGE).arc(23.5, 10, 5.4, 2.8, a -> a < 120 || a > 240, Sketch.ORANGE)
                 .box(13, 17, 18, 23, Sketch.ORANGE).poly(Sketch.GOLD, 6, 3, 25.6, 3, 24, 14, 19, 19.6, 12.6, 19.6, 7.4, 14)
@@ -201,16 +201,15 @@ final class Icons {
     }
 
     private static Sketch radar(Sketch s, double r) {
-        return s.disc(15.5, 15.5, r, Sketch.STEEL).disc(15.5, 15.5, r - 2.4, 0x0E3B2E)
-                .arc(15.5, 15.5, r - 2.4, r - 2.4, a -> a > 285 && a < 350, 0x1F8A4C)
-                .ring(15.5, 15.5, r * 0.5, 1.2, 0x1F8A4C)
-                .line(15.5, 15.5, 15.5 + r * 0.68, 15.5 - r * 0.2, 1.8, Sketch.GREEN).disc(15.5, 15.5, 1.5, Sketch.GREEN)
-                .disc(15.5 - r * 0.42, 15.5 - r * 0.34, 1.6, Sketch.GOLD).disc(15.5 + r * 0.26, 15.5 + r * 0.45, 1.6, Sketch.RED);
+        return s.disc(15.5, 15.5, r, Sketch.STEEL).disc(15.5, 15.5, r - 2.4, 0x14503A)
+                .arc(15.5, 15.5, r - 2.4, r - 2.4, a -> a > 270, 0x3FBF52)
+                .line(16.5, 14.5, 16.5 + r * 0.42, 14.5 - r * 0.42, 1.8, 0xB8FF7A)
+                .disc(15.5 - r * 0.34, 15.5 - r * 0.2, 1.6, Sketch.GOLD).disc(15.5 + r * 0.26, 15.5 + r * 0.42, 1.6, Sketch.RED);
     }
 
     private static Sketch compass(Sketch s, double r) {
         return s.disc(15.5, 15.5, r, Sketch.GOLD).disc(15.5, 15.5, r - 2.4, Sketch.PAPER)
-                .poly(Sketch.BLUE, 10, 21.4, 13, 13, 18.4, 18.4).poly(Sketch.RED, 21.4, 9.8, 13, 13, 18.4, 18.4).disc(15.5, 15.5, 1.4, Sketch.WHITE);
+                .line(14.5, 16.5, 10.5, 20.5, 3, Sketch.BLUE).line(16.5, 14.5, 20.5, 10.5, 3, Sketch.RED);
     }
 
     private static Sketch nodes(Sketch s) {
@@ -224,9 +223,7 @@ final class Icons {
             int at = from + 1 + i * (to - from - 3) / 3;
             s.box(at, from - 4, at + 1, to + 4, Sketch.GOLD).box(from - 4, at, to + 4, at + 1, Sketch.GOLD);
         }
-        double c = 15.5;
-        return s.plate(from, from, to, to, 1, Sketch.VIOLET)
-                .poly(Sketch.WHITE, c + 2.5, c - 6, c - 4, c + 1.4, c - 0.3, c + 1.4, c - 2.2, c + 6.4, c + 4.4, c - 1.4, c + 0.8, c - 1.4);
+        return s.plate(from, from, to, to, 1, Sketch.VIOLET).glyph(12, 10, 2, Sketch.WHITE, "..xx/.xx./xxxx/.xx./xx..");
     }
 
     private static Sketch eye(Sketch s, int white, int iris) {
@@ -265,7 +262,7 @@ final class Icons {
     }
 
     private static Sketch clock(Sketch s, double x, double y, double r) {
-        return s.disc(x, y, r, Sketch.RED).disc(x, y, r - 2.2, Sketch.WHITE).line(x, y, x, y - r + 3.6, 1.8, 0).line(x, y, x + r - 4.4, y, 1.8, 0);
+        return s.disc(x, y, r, Sketch.RED).disc(x, y, r - 2, Sketch.WHITE).line(x, y, x, y - r + 3.6, 1.8, 0).line(x, y, x + 2, y, 1.8, 0);
     }
 
     private static Sketch coin(Sketch s, double x, double y, double r) {

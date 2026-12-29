@@ -2305,6 +2305,7 @@ messages:
   onpc-help: |-
     <prefix><white>Свои NPC</white> <gray>– всё это есть и в окнах: /onpc</gray>
     <aqua>/onpc create</aqua> <gray>имя · </gray><aqua>edit · select · list · delete · here · play</aqua>
+    <aqua>/onpc merchant</aqua> <gray>– поставить торговца в маске, диалог у него уже есть</gray>
     <aqua>/onpc name · skin · zoom</aqua> <gray>– имя, скин по нику или ссылке, зум камеры 50–200</gray>
     <aqua>/onpc map</aqua> <gray>– карта веток диалога · </gray><aqua>/onpc dialog</aqua> <gray>– прочитать с номерами</gray>
     <aqua>/onpc line add</aqua> <gray>текст · </gray><aqua>line emotion</aqua> <gray>номер эмоция · </gray><aqua>line zoom · set · remove</aqua>

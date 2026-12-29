@@ -57,8 +57,8 @@ compileOnly(files("libs/oculus-api-2.jar")) // только compileOnly: вну�
   обычный `PlayerInteractEntityEvent` с манекеном.
   - `NpcBody.listen(player)` — игрок заговорил с ним, `dismiss(player)` — закончил, `perform(жест)` — показать жест.
     Жест зовите после `listen`.
-  - Свой скин (`NpcSkin` с `texture` или `pack`) виден, только когда ресурспак раздаёт сам Oculus
-    (`resource-pack.host.enabled`). Иначе остаётся обычный манекен. Стандартный скин работает всегда.
+  - Скин с `texture` виден сразу, пак заново не грузится. Скин с `pack` (текстура чужого пака) виден, только когда
+    ресурспак раздаёт сам Oculus (`resource-pack.host.enabled`), иначе остаётся обычный манекен.
   - Игроки без ресурспака видят обычный манекен.
 
 ## Пример

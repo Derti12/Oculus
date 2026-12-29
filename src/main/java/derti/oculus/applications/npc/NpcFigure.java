@@ -1,5 +1,6 @@
 package derti.oculus.applications.npc;
 
+import derti.oculus.applications.npc.NpcPose.Build;
 import derti.oculus.applications.npc.NpcPose.Gesture;
 import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.config.NpcSettings;
@@ -16,8 +17,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
@@ -25,7 +24,6 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
@@ -34,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * One mechanic in the world, or the body of an NPC of another plugin. Players with the resource pack see ten
- * models that can move like limbs; the others see an ordinary mannequin in the same place. The entities are
+ * models (the merchant has some more) that can move like limbs; the others see an ordinary mannequin in the same place. The entities are
  * never saved: they appear when somebody comes near.
  */
 final class NpcFigure {
@@ -63,6 +61,11 @@ final class NpcFigure {
     private final Set<UUID> hidden = new HashSet<>();
     /** Folder of the item models. */
     private String models;
+    /** Whether the entities have the skin on; it may still be on its way. */
+    private boolean dressed;
+    private Build build;
+    /** How much the merchant kneels before somebody, from 0 to 1. */
+    private double kneeling;
     /** Skin of the plain mannequin; {@code null}: the usual one. */
     private @Nullable ResolvableProfile face;
     /** Where he is now, and the way he looks when he talks to nobody. */
@@ -80,7 +83,7 @@ final class NpcFigure {
     private final Map<Part, ItemDisplay> parts = new EnumMap<>(Part.class);
     private final List<Entity> entities = new ArrayList<>();
     private final Set<UUID> watchers = new HashSet<>();
-    private final NpcPose pose = new NpcPose();
+    private NpcPose pose;
     /** What the clients have; tiny changes are not worth a packet. */
     private final Map<ItemDisplay, Sent> sent = new HashMap<>();
     private @Nullable ItemDisplay tool;
@@ -126,6 +129,8 @@ final class NpcFigure {
         this.plugin = plugin;
         this.host = host;
         this.models = models;
+        build = build(models);
+        pose = new NpcPose(build);
         patience = settings.idleAfter() * 20;
         awake = patience;
         if (host != null) {
@@ -150,9 +155,20 @@ final class NpcFigure {
     /** Other clothes; he appears in them at once. */
     void wear(String folder, @Nullable ResolvableProfile profile) {
         models = folder;
+        build = build(folder);
+        pose = new NpcPose(build);
         face = profile;
         remove();
         jumped = true;
+    }
+
+    private static Build build(String models) {
+        return models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : Build.HUMAN;
+    }
+
+    /** Speed in blocks per second as somebody of usual height would have it, for the same steps. */
+    private double pace() {
+        return speed * SECOND * NpcPose.SCALE / build.scale;
     }
 
     // ── place ────────────────────────────────────────────────────
@@ -221,7 +237,7 @@ final class NpcFigure {
         speed = goes ? speed + (way - speed) * (walking < 0.05 ? 1 : 0.3) : speed;
         walking += ((goes ? 1 : 0) - walking) * 0.3;
         if (goes) {
-            stride = (stride + way / NpcPose.cycle(speed * SECOND)) % 1;
+            stride = (stride + way * NpcPose.SCALE / build.scale / NpcPose.cycle(pace())) % 1;
         }
         if (goes || y != from.getY()) {
             shown = feet(from.getWorld());
@@ -240,17 +256,17 @@ final class NpcFigure {
     // ── entities ─────────────────────────────────────────────────
 
     /** Creates what is missing: an unloaded chunk takes the entities with it. */
-    void appear(Location feet, NpcSettings settings) {
+    void appear(Location feet, SkinLibrary skins) {
         if (!entities.isEmpty() && entities.stream().allMatch(Entity::isValid)) {
             return;
         }
         remove();
         shown = feet;
-        for (Part part : Part.values()) {
-            parts.put(part, model(feet, models + part.model(), part == Part.BODY));
+        dressed = skins.ready(models);
+        for (Part part : build.parts) {
+            parts.put(part, model(feet, skins.item(models, part), part == Part.BODY));
         }
-        tool = model(feet, "tool/repair", false);
-        tool.setItemStack(null); // in the pocket
+        tool = model(feet, null, false); // in the pocket
         if (host == null) {
             plain = feet.getWorld().spawn(feet, Mannequin.class, created -> {
                 created.setVisibleByDefault(false);
@@ -267,28 +283,20 @@ final class NpcFigure {
         }
         box = feet.getWorld().spawn(feet, Interaction.class, created -> {
             created.setPersistent(false);
-            created.setInteractionWidth(0.9f);
-            created.setInteractionHeight(1.95f);
+            created.setInteractionWidth(build.width);
+            created.setInteractionHeight(build.height);
             created.setResponsive(true);
         });
         entities.add(box);
         draw(0);
     }
 
-    private static ItemStack item(String name) {
-        ItemStack item = new ItemStack(Material.PAPER);
-        ItemMeta meta = item.getItemMeta();
-        meta.setItemModel(new NamespacedKey("oculus", name));
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemDisplay model(Location feet, String name, boolean shadow) {
+    private ItemDisplay model(Location feet, @Nullable ItemStack item, boolean shadow) {
         ItemDisplay display = feet.getWorld().spawn(feet, ItemDisplay.class, created -> {
             created.setVisibleByDefault(false);
             created.setPersistent(false);
             created.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            created.setItemStack(item(name));
+            created.setItemStack(item);
             created.setTeleportDuration(STEP_GLIDE);
             if (shadow) {
                 created.setShadowRadius(0.5f);
@@ -321,6 +329,10 @@ final class NpcFigure {
 
     /** Shows every player near the body their client can draw. */
     void showTo(Collection<Player> near, SkinLibrary skins, ResourcePackTracker packs) {
+        if (!dressed && skins.ready(models)) {
+            dressed = true;
+            parts.forEach((part, display) -> display.setItemStack(skins.item(models, part)));
+        }
         Set<UUID> present = new HashSet<>();
         for (Player player : near) {
             present.add(player.getUniqueId());
@@ -486,7 +498,9 @@ final class NpcFigure {
         } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle()) {
             patience--;
             if (patience <= 0) {
-                Gesture[] bored = {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
+                Gesture[] bored = build == Build.MERCHANT
+                        ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.LOOK_AROUND, Gesture.LOOK_AROUND, Gesture.HANDS, Gesture.PONDER}
+                        : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
                 ThreadLocalRandom random = ThreadLocalRandom.current();
                 perform(bored[random.nextInt(bored.length)]);
                 patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4));
@@ -496,11 +510,16 @@ final class NpcFigure {
         if (seen == null && (gesture == Gesture.STAND || gesture.looks || preview > 0)) {
             seen = (gesture.looks || preview > 0) && focus != null && focus.isOnline() ? focus : nearest(settings.lookRange());
         }
+        boolean kneels = build == Build.MERCHANT && partner != null && !walks();
+        kneeling += ((kneels ? 1 : 0) - kneeling) * 0.14;
         look(seen, partner != null && host == null);
         draw(GLIDE);
     }
 
     private boolean night(NpcSettings settings) {
+        if (build == Build.MERCHANT) {
+            return false; // he does not doze before his customers
+        }
         World world = parts.get(Part.BODY).getWorld();
         long hour = world.getTime();
         return settings.sleep() && world.getEnvironment() == World.Environment.NORMAL && hour >= NIGHT_BEGINS && hour < NIGHT_ENDS;
@@ -521,7 +540,7 @@ final class NpcFigure {
                 around.remove(id);
                 if (guests.remove(id) && free && range > 0) {
                     focus = player;
-                    perform(Gesture.GOODBYE);
+                    perform(build == Build.MERCHANT ? Gesture.NOD : Gesture.GOODBYE); // it is below him to wave
                 }
             } else if (distance <= range && around.add(id) && free && time - nodded.getOrDefault(id, -(long) NOD_PAUSE) >= NOD_PAUSE) {
                 nodded.put(id, time);
@@ -541,7 +560,7 @@ final class NpcFigure {
         float wantedPitch = 0;
         Location feet = parts.get(Part.BODY).getLocation();
         if (at != null && at.getWorld().equals(feet.getWorld())) {
-            Location eyes = feet.clone().add(0, 1.62, 0);
+            Location eyes = feet.clone().add(0, build.eyes - 0.38 * kneeling, 0);
             Location way = eyes.clone().setDirection(at.getEyeLocation().toVector().subtract(eyes.toVector()));
             if (talking) {
                 wantedBody = way.getYaw();
@@ -575,15 +594,16 @@ final class NpcFigure {
 
     private void draw(int ticks) {
         pose.approach(NpcPose.of(gesture, age, time, headYaw, headPitch));
-        NpcPose now = walks() ? pose.walking(stride, walking, speed * SECOND, gesture == Gesture.STAND || gesture == Gesture.NOD) : pose;
+        boolean free = gesture == Gesture.STAND || gesture == Gesture.NOD;
+        NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : kneeling > 0.002 ? pose.kneeling(kneeling, free) : pose;
         int glide = walks() && ticks > 0 ? STEP_GLIDE : ticks;
-        parts.forEach((part, display) -> put(display, now.place(part, yaw), NpcPose.SCALE, glide));
+        parts.forEach((part, display) -> put(display, now.place(part, yaw), build.scale, glide));
         float out = (float) NpcPose.toolOut(gesture, age) * TOOL;
         if (tool != null && out > 0) {
             boolean hidden = tool.getItemStack().isEmpty();
-            put(tool, pose.tool(yaw, out), out, hidden ? 0 : ticks);
+            put(tool, now.tool(yaw, out), out, hidden ? 0 : ticks);
             if (hidden) {
-                tool.setItemStack(item("tool/repair"));
+                tool.setItemStack(SkinLibrary.item("tool/repair"));
             }
         } else if (tool != null && !tool.getItemStack().isEmpty()) {
             tool.setItemStack(null);

@@ -25,10 +25,14 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -59,11 +63,21 @@ public final class NpcEditor {
     private static final String STAY = "stay";
     private static final String SIGN = "sign";
     private static final String STYLE = "style";
+    private static final String REPLY = "reply";
+    private static final String THEN = "then";
+    /** Instead of a place an answer leads to: questions of its own. */
+    private static final String MORE = "more";
 
     private final JavaPlugin plugin;
     private final NpcManager npcs;
     private final Skins skins;
     private final Messages messages;
+    /** Who works on the map of a dialogue: windows that are opened from there lead back to it. */
+    private final Map<Player, View> views = new WeakHashMap<>();
+
+    /** @param root the topic on the left @param line a line was opened from the map itself, not from the list of an answer */
+    private record View(String root, boolean line) {
+    }
 
     public NpcEditor(JavaPlugin plugin, NpcManager npcs, Skins skins, Messages messages) {
         this.plugin = plugin;
@@ -98,6 +112,12 @@ public final class NpcEditor {
 
         private Window text(Component text) {
             body.add(DialogBody.plainMessage(text, WIDE));
+            return this;
+        }
+
+        /** The map: it is wider than other texts, and its width must not change. */
+        private Window map(Component map) {
+            body.add(DialogBody.plainMessage(map, DialogMap.WIDTH + 10));
             return this;
         }
 
@@ -157,7 +177,11 @@ public final class NpcEditor {
     }
 
     /** The client waits for another window or for the end of this one, whatever happens. */
-    private void clicked(Player player, DialogResponseView view, Consumer<DialogResponseView> save, Consumer<Player> action) {
+    private void clicked(Player player, Consumer<Player> action) {
+        clicked(player, null, view -> { }, action);
+    }
+
+    private void clicked(Player player, @Nullable DialogResponseView view, Consumer<DialogResponseView> save, Consumer<Player> action) {
         if (!plugin.getServer().isPrimaryThread()) {
             plugin.getServer().getScheduler().runTask(plugin, () -> clicked(player, view, save, action));
             return;
@@ -203,6 +227,7 @@ public final class NpcEditor {
     // ── NPCs ─────────────────────────────────────────────────────
 
     public void list(Player player) {
+        views.remove(player);
         Window window = new Window(player, "NPC");
         window.text(npcs.npcs().isEmpty() ? "NPC пока нет. Встань туда, где он должен стоять, и создай первого."
                 : "Выбери, кого настроить. То же самое: присядь и нажми ПКМ по NPC.");
@@ -222,10 +247,8 @@ public final class NpcEditor {
         Window window = new Window(player, "Новый NPC");
         window.text("Он появится там, где ты стоишь, и будет смотреть туда же.");
         window.field(NAME, "Имя", "", NpcCard.NAME_LENGTH);
-        window.input(DialogInput.singleOption(STYLE, Component.text("Вид диалога"), TalkStyle.OPTIONS.stream().map(style ->
-                SingleOptionDialogInput.OptionEntry.create(style.id(), Component.text(style.name()), style.id().equals(TalkStyle.OCULUS.id())))
-                .toList()).width(WIDE).build());
-        window.text("«Окулус» – голограммы в цветах темы игрока, «Бумага» – старые листы, будто импланта нет. Потом можно поменять.");
+        window.input(styles(TalkStyle.OCULUS));
+        window.text("«Окулус» – голограммы в цветах темы игрока, «Бумага» – старые листы, будто импланта нет. Потом меняется во «Внешности».");
         String[] name = {""};
         TalkStyle[] style = {TalkStyle.OCULUS};
         window.save = view -> {
@@ -244,7 +267,14 @@ public final class NpcEditor {
         window.open(1, "Назад", this::list);
     }
 
+    private static DialogInput styles(TalkStyle now) {
+        return DialogInput.singleOption(STYLE, Component.text("Плашки диалога"), TalkStyle.OPTIONS.stream().map(style ->
+                SingleOptionDialogInput.OptionEntry.create(style.id(), Component.text(style.name()), style.id().equals(now.id()))).toList())
+                .width(WIDE).build();
+    }
+
     public void open(Player player, String id) {
+        views.remove(player);
         if (gone(player, id)) {
             return;
         }
@@ -258,16 +288,15 @@ public final class NpcEditor {
         int answers = card.topics().values().stream().mapToInt(topic -> topic.answers().size()).sum();
         window.text("Реплик: " + lines + " · ответов: " + answers + " · тем: " + card.topicNames().size() + "\nМаршрут: "
                 + (card.route().points().isEmpty() ? "нет" : card.route().points().size() + " точек, " + (card.route().on() ? "ходит" : "стоит"))
-                + "\nСкин: " + label(Skins.label(card.look()), LABEL) + " · зум камеры: " + card.zoom() + "%");
-        window.accent("Диалог", "Что он говорит и что ему отвечают", HALF, p -> topic(p, id, NpcCard.START));
+                + "\nСкин: " + label(Skins.label(card.look()), LABEL) + " · зум камеры: " + card.zoom() + "%\nПлашки диалога: " + card.style().label());
+        window.accent("Карта диалога", "Все ветки сразу: реплики, ответы и куда они ведут. Всё меняется прямо там", HALF, p -> map(p, id, NpcCard.START));
+        window.accent("Диалог списком", "То же самое по одной теме, без картинок", HALF, p -> {
+            views.remove(p);
+            topic(p, id, NpcCard.START);
+        });
         window.accent("Маршрут", "Где он ходит", HALF, p -> route(p, id));
-        window.button("Имя, скин, камера", "", HALF, p -> look(p, id));
+        window.button("Внешность", "Имя, скин, плашки диалога, камера", HALF, p -> look(p, id));
         window.button("▶ Поговорить", "Как увидит игрок. Подойди к нему ближе 6 блоков", HALF, p -> rehearse(p, id, null, q -> open(q, id)));
-        window.button("Вид диалога: " + card.style().label(), "«Окулус» – голограммы, «Бумага» – старые листы, будто импланта нет. Нажми, чтобы сменить",
-                HALF, p -> {
-                    npcs.update(id, now -> now.withStyle(now.style().other()));
-                    open(p, id);
-                });
         window.button("Поставить сюда", "Новое место – там, где ты стоишь", HALF, p -> {
             if (!npcs.settle(id, p.getLocation())) {
                 note(p, "Сейчас не получится: он с кем-то говорит.");
@@ -305,11 +334,12 @@ public final class NpcEditor {
         }
         NpcCard card = npcs.card(id);
         String skin = Skins.label(card.look());
-        Window window = new Window(player, "Имя, скин, камера");
+        Window window = new Window(player, "Внешность");
         window.field(NAME, "Имя", name(id), NpcCard.NAME_LENGTH);
         window.field(SKIN, "Скин: ник, ссылка на PNG, «" + Skins.MECHANIC + "» или «" + Skins.USUAL + "»", skin, LINK_LENGTH);
+        window.input(styles(card.style()));
         window.range(ZOOM, "Зум камеры, %", NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX, 10, card.zoom());
-        window.text("Зум: больше 100 – камера ближе к NPC, меньше – дальше. Ракурсы плагин выбирает сам.");
+        window.text("Плашки: «Окулус» – голограммы в цветах темы игрока, «Бумага» – старые листы, будто импланта нет.\nЗум: больше 100 – камера ближе к NPC, меньше – дальше. Ракурсы плагин выбирает сам.");
         if (!npcs.skinsWork()) {
             window.text("Скин по нику или ссылке с анимациями видно, только если Oculus сам раздаёт ресурспак (resource-pack.host.enabled). Сейчас это "
                     + "выключено: с таким скином NPC будет обычным манекеном.");
@@ -318,7 +348,8 @@ public final class NpcEditor {
         window.save = view -> {
             String name = text(view, NAME, "").strip();
             int zoom = number(view, ZOOM, card.zoom());
-            npcs.update(id, now -> (name.isEmpty() || name.equals(name(id)) ? now : now.withName(name)).withZoom(zoom));
+            npcs.update(id, now -> (name.isEmpty() || name.equals(name(id)) ? now : now.withName(name)).withZoom(zoom)
+                    .withStyle(TalkStyle.of(text(view, STYLE, now.style().id()))));
             wanted[0] = text(view, SKIN, skin).strip();
         };
         window.accent("Сохранить", "", HALF, p -> {
@@ -355,7 +386,7 @@ public final class NpcEditor {
         };
     }
 
-    private static String step(Step step) {
+    static String step(Step step) {
         Point to = step.to();
         return to == null ? "Ждёт " + step.seconds() + " сек." : "Идёт в точку " + Math.round(to.x()) + " " + Math.round(to.y()) + " " + Math.round(to.z());
     }
@@ -372,7 +403,7 @@ public final class NpcEditor {
         return line.plate() == null ? text : text.append(Component.text("  ▣ " + label(plate(line.plate()), 16), window.accent));
     }
 
-    private static String tip(Line line) {
+    static String tip(Line line) {
         if (line.step() != null) {
             return line.walks() ? "Разговор прервётся и продолжится, когда он дойдёт" : "Молчит" + (line.emotion().isEmpty() ? "" : ": " + Catalog.emotion(line.emotion()));
         }
@@ -381,14 +412,161 @@ public final class NpcEditor {
                 + (line.plate() == null ? "" : "\nПлашка: " + plate(line.plate()));
     }
 
-    private static String plate(Plate plate) {
+    static String plate(Plate plate) {
         return plate.title().isBlank() ? oneLine(plate.text()) : plate.title();
+    }
+
+    // ── map ──────────────────────────────────────────────────────
+
+    /** All branches at once. @param root the topic on the left; what follows it is to the right */
+    public void map(Player player, String id, String root) {
+        if (gone(player, id)) {
+            return;
+        }
+        if (!npcs.sees(player)) {
+            views.remove(player);
+            note(player, "Карту рисует ресурспак Oculus, а у тебя он не загружен. Диалог открыт списком.");
+            topic(player, id, root);
+            return;
+        }
+        NpcCard card = npcs.card(id);
+        String start = card.topicNames().contains(root) || card.parent(root) != null ? root : NpcCard.START;
+        views.put(player, new View(start, false));
+        DialogMap map = new DialogMap(card, start);
+        List<String> lost = DialogMap.lost(card);
+        Window window = new Window(player, name(id) + " · карта");
+        window.text("Нажми на то, что хочешь изменить. Наведи, чтобы прочитать целиком.");
+        window.map(map.draw(npcs.theme(player), target -> ClickEvent.callback(audience -> clicked(player, p -> pick(p, id, target)),
+                ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).lifetime(LIFETIME).build())));
+        if (map.cut) {
+            window.text("Поместилось не всё: у ответов со стрелкой ветка открывается отдельно.");
+        }
+        if (!lost.isEmpty()) {
+            window.text("Сюда не ведёт ни один ответ: " + label(String.join(", ", lost), 120) + ". Они в «Темах».");
+        }
+        if (!start.equals(NpcCard.START)) {
+            Place parent = card.parent(start);
+            window.accent("К началу", "Весь диалог", THIRD, p -> map(p, id, NpcCard.START));
+            if (parent != null) {
+                window.accent("На шаг назад", "К вопросам, после которых игрок попал сюда", THIRD, p -> map(p, id, parent.topic()));
+            }
+        }
+        window.button("Темы (" + card.topicNames().size() + ")", "Части диалога по именам: открыть, создать, удалить", THIRD, p -> topics(p, id));
+        window.button("▶ Проверить", "Разговор с начала. Подойди к нему ближе 6 блоков", THIRD, p -> rehearse(p, id, null, q -> map(q, id, start)));
+        window.open(3, "Назад", p -> open(p, id));
+    }
+
+    /** Something on the map was clicked. */
+    private void pick(Player player, String id, DialogMap.Target target) {
+        View view = views.get(player);
+        String root = view == null ? NpcCard.START : view.root();
+        switch (target.kind()) {
+            case SHOW -> map(player, id, target.topic());
+            case TOPIC -> topic(player, id, target.topic());
+            case ANSWER -> answer(player, id, target.topic(), target.answer());
+            case AFTER -> after(player, id, target.topic(), target.answer(), p -> map(p, id, root));
+            case LINE -> {
+                views.put(player, new View(root, true));
+                line(player, id, target.place(), target.line());
+            }
+            case NEW_LINE -> {
+                views.put(player, new View(root, true));
+                newLine(player, id, target.place());
+            }
+            case NEW_ANSWER -> newAnswer(player, id, target.topic(), -1, 0);
+            case ASK -> newAnswer(player, id, target.topic(), target.answer(), 0);
+        }
+    }
+
+    /** To where somebody came from: the map or the list of a topic. */
+    private void up(Player player, String id, String topic) {
+        View view = views.get(player);
+        if (view == null) {
+            topic(player, id, topic);
+        } else {
+            map(player, id, view.root());
+        }
+    }
+
+    /** In a window that has a list of lines, they belong to that list again. */
+    private void listed(Player player) {
+        views.computeIfPresent(player, (p, view) -> new View(view.root(), false));
+    }
+
+    /**
+     * An answer with what he says to it, all in one window.
+     *
+     * @param under not -1: the answer of the topic that the new one asks about @param made how many were made before without leaving
+     */
+    private void newAnswer(Player player, String id, String topic, int under, int made) {
+        if (gone(player, id)) {
+            return;
+        }
+        NpcCard card = npcs.card(id);
+        List<Answer> answers = card.topic(topic).answers();
+        if (under >= answers.size() || under < 0 && answers.size() >= NpcCard.MAX_ANSWERS) {
+            up(player, id, topic);
+            return;
+        }
+        Window window = new Window(player, under < 0 ? "Новый ответ" : "Новый вопрос");
+        window.text((made == 0 ? "" : "Сохранено: " + made + ". ") + (under < 0 ? "Для «" + topicLabel(topic) + "»."
+                : "После ответа «" + label(answers.get(under).text(), LABEL) + "»."));
+        window.field(TEXT, "Что скажет игрок, до " + NpcCard.ANSWER_LENGTH + " букв", "", 60);
+        window.area(REPLY, "Что ответит NPC. Каждая строка – отдельная реплика", "", 4 * NpcCard.TEXT_LENGTH);
+        List<SingleOptionDialogInput.OptionEntry> ways = new ArrayList<>();
+        ways.add(SingleOptionDialogInput.OptionEntry.create(NpcCard.AGAIN, Component.text("снова эти вопросы"), true));
+        ways.add(SingleOptionDialogInput.OptionEntry.create(MORE, Component.text("новые вопросы об этом"), false));
+        if (under >= 0 || !topic.equals(NpcCard.START)) {
+            ways.add(SingleOptionDialogInput.OptionEntry.create(NpcCard.BACK, Component.text("назад, к прошлым"), false));
+        }
+        ways.add(SingleOptionDialogInput.OptionEntry.create(NpcCard.END, Component.text("конец разговора"), false));
+        window.input(DialogInput.singleOption(THEN, Component.text("Потом"), ways).width(WIDE).build());
+        window.text("Эмоции, плашки и шаги добавишь потом: нажми на реплику на карте.");
+        String[] typed = {"", "", NpcCard.AGAIN};
+        window.save = view -> {
+            typed[0] = oneLine(text(view, TEXT, ""));
+            typed[1] = text(view, REPLY, "");
+            typed[2] = text(view, THEN, NpcCard.AGAIN);
+        };
+        // The topic with the questions is made together with the first one, so nothing is left when somebody changes his mind.
+        Function<Player, String> keep = p -> {
+            if (typed[0].isEmpty() && typed[1].isBlank()) {
+                return null;
+            }
+            String[] into = {topic};
+            npcs.update(id, now -> {
+                NpcCard ready = under < 0 ? now : now.withQuestions(topic, under);
+                if (under >= 0) {
+                    if (under >= ready.topic(topic).answers().size()) {
+                        return now;
+                    }
+                    into[0] = ready.topic(topic).answers().get(under).then();
+                }
+                return ready.topic(into[0]).answers().size() >= NpcCard.MAX_ANSWERS ? now
+                        : ready.withAnswer(into[0], typed[0], typed[1], typed[2].equals(MORE) ? NpcCard.AGAIN : typed[2], typed[2].equals(MORE));
+            });
+            return into[0];
+        };
+        window.accent("Сохранить", "", WIDE, p -> {
+            keep.apply(p);
+            up(p, id, topic);
+        });
+        window.accent("Сохранить и ещё один", "Следующий ответ к тому же вопросу", WIDE, p -> {
+            String into = keep.apply(p);
+            if (into == null) {
+                newAnswer(p, id, topic, under, made);
+            } else {
+                newAnswer(p, id, into, -1, made + 1);
+            }
+        });
+        window.open(1, "Не сохранять", p -> up(p, id, topic));
     }
 
     public void topic(Player player, String id, String topic) {
         if (gone(player, id)) {
             return;
         }
+        listed(player);
         NpcCard card = npcs.card(id);
         Topic now = card.topic(topic);
         Window window = new Window(player, name(id) + " · " + topicLabel(topic));
@@ -412,9 +590,12 @@ public final class NpcEditor {
                 answer(p, id, topic, now.answers().size());
             });
         }
+        window.accent("Карта веток", "Всё, что идёт отсюда, картинкой", WIDE, p -> map(p, id, topic));
         window.button("Темы (" + card.topicNames().size() + ")", "Части диалога, между которыми ведут ответы", WIDE, p -> topics(p, id));
         window.button("▶ Проверить с начала", "Подойди к нему ближе 6 блоков", WIDE, p -> rehearse(p, id, null, q -> topic(q, id, topic)));
-        if (parent == null) {
+        if (views.containsKey(player)) {
+            window.open(1, "К карте", p -> up(p, id, topic));
+        } else if (parent == null) {
             window.open(1, "Назад", p -> open(p, id));
         } else {
             window.open(1, "Назад", p -> answer(p, id, parent.topic(), parent.answer()));
@@ -434,19 +615,32 @@ public final class NpcEditor {
             window.button(line(window, i + 1, lines.get(i)), tip(lines.get(i)), WIDE, p -> line(p, id, place, index));
         }
         if (lines.size() < NpcCard.MAX_LINES) {
-            window.button("+ Реплика", place.answer() < 0 ? "Что он скажет" : "Что он скажет на этот ответ", WIDE, p -> {
-                npcs.update(id, each -> each.editLines(place, all -> all.add(Line.of(""))));
-                line(p, id, place, npcs.card(id).lines(place).size() - 1);
-            });
+            window.button("+ Реплика", place.answer() < 0 ? "Что он скажет" : "Что он скажет на этот ответ", WIDE,
+                    p -> newLine(p, id, place));
             window.button("+ Шаг: пойти или подождать", "NPC уйдёт в другое место, и разговор продолжится там. Или просто помолчит", WIDE,
                     p -> steps(p, id, place, lines.size()));
         }
     }
 
+    private void newLine(Player player, String id, Place place) {
+        if (gone(player, id)) {
+            return;
+        }
+        if (npcs.card(id).lines(place).size() >= NpcCard.MAX_LINES) {
+            parent(player, id, place);
+            return;
+        }
+        npcs.update(id, card -> card.editLines(place, all -> all.add(Line.of(""))));
+        line(player, id, place, npcs.card(id).lines(place).size() - 1);
+    }
+
     private void parent(Player player, String id, Place place) {
         // A line without words and without a plate was only begun.
         npcs.update(id, card -> card.editLines(place, all -> all.removeIf(Line::empty)));
-        if (place.answer() < 0) {
+        View view = views.get(player);
+        if (view != null && view.line()) {
+            map(player, id, view.root());
+        } else if (place.answer() < 0) {
             topic(player, id, place.topic());
         } else {
             answer(player, id, place.topic(), place.answer());
@@ -653,9 +847,10 @@ public final class NpcEditor {
         NpcCard card = npcs.card(id);
         List<Answer> answers = card.topic(topic).answers();
         if (index < 0 || index >= answers.size()) {
-            topic(player, id, topic);
+            up(player, id, topic);
             return;
         }
+        listed(player);
         Answer answer = answers.get(index);
         Window window = new Window(player, "Ответ игрока " + (index + 1));
         window.field(TEXT, "Текст ответа, до " + NpcCard.ANSWER_LENGTH + " букв", answer.text(), 60);
@@ -663,7 +858,7 @@ public final class NpcEditor {
         window.text("Игрок скажет это вслух, а NPC ответит:");
         lines(window, id, new Place(topic, index), answer.reply());
         questions(window, id, topic, index);
-        window.accent("Потом: " + then(card, answer), "Куда ведёт этот ответ", WIDE, p -> after(p, id, topic, index));
+        window.accent("Потом: " + then(card, answer), "Куда ведёт этот ответ", WIDE, p -> after(p, id, topic, index, q -> answer(q, id, topic, index)));
         window.button("Действие: " + action(answer.action()), "Что NPC сделает после своих слов", WIDE, p -> actions(p, id, topic, index));
         if (index > 0) {
             window.button("↑ Выше", "", WIDE, p -> {
@@ -677,11 +872,11 @@ public final class NpcEditor {
                     all.remove(index);
                 }
             }));
-            topic(p, id, topic);
+            up(p, id, topic);
         });
         window.open(1, "Готово", p -> {
             npcs.update(id, each -> each.editAnswers(topic, all -> all.removeIf(one -> one.text().isBlank() && one.reply().isEmpty())));
-            topic(p, id, topic);
+            up(p, id, topic);
         });
     }
 
@@ -734,12 +929,13 @@ public final class NpcEditor {
         window.open(1, "Назад", p -> answer(p, id, topic, index));
     }
 
-    private void after(Player player, String id, String topic, int index) {
+    /** @param back to where a choice leads */
+    private void after(Player player, String id, String topic, int index, Consumer<Player> back) {
         NpcCard card = npcs.card(id);
         Window window = new Window(player, "Что потом?");
         BiConsumer<Player, String> pick = (p, then) -> {
             npcs.update(id, each -> each.editAnswer(topic, index, answer -> answer.withThen(then)));
-            answer(p, id, topic, index);
+            back.accept(p);
         };
         window.button("Снова этот вопрос", "Игрок опять увидит все ответы", WIDE, p -> pick.accept(p, NpcCard.AGAIN));
         window.button("Назад, к прошлым вопросам", "К тем, после которых игрок попал сюда. Реплики перед ними не повторятся", WIDE,
@@ -751,8 +947,8 @@ public final class NpcEditor {
         newTopic(window, id, (p, name) -> {
             npcs.update(id, each -> each.editAnswer(topic, index, answer -> answer.withThen(name)));
             topic(p, id, name);
-        }, p -> after(p, id, topic, index));
-        window.open(1, "Назад", p -> answer(p, id, topic, index));
+        }, p -> after(p, id, topic, index, back));
+        window.open(1, "Назад", back);
     }
 
     /** A field for a name and the button that makes it a topic. */
@@ -791,7 +987,7 @@ public final class NpcEditor {
                 });
             }
         }
-        window.open(1, "Назад", p -> topic(p, id, NpcCard.START));
+        window.open(1, "Назад", p -> up(p, id, NpcCard.START));
     }
 
     /** Closes the window, shows it, and opens the window again. */

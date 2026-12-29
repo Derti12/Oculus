@@ -1,0 +1,29 @@
+{
+  "providers": [
+    { "type": "space", "advances": { " ": 4, "\uF800": 1, "\uF810": -1, "\uF801": 2, "\uF811": -2, "\uF802": 4, "\uF812": -4, "\uF803": 8, "\uF813": -8, "\uF804": 16, "\uF814": -16, "\uF805": 32, "\uF815": -32, "\uF806": 64, "\uF816": -64, "\uF807": 128, "\uF817": -128, "\uF808": 256, "\uF818": -256 } },
+    { "type": "bitmap", "file": "oculus:map/head.png", "height": 12, "ascent": 10, "chars": ["\uE000"] },
+    { "type": "bitmap", "file": "oculus:map/row.png", "height": 9, "ascent": 7, "chars": ["\uE001"] },
+    { "type": "bitmap", "file": "oculus:map/answer.png", "height": 9, "ascent": 7, "chars": ["\uE002"] },
+    { "type": "bitmap", "file": "oculus:map/foot.png", "height": 12, "ascent": 7, "chars": ["\uE003"] },
+    { "type": "bitmap", "file": "oculus:map/button.png", "height": 9, "ascent": 7, "chars": ["\uE004"] },
+    { "type": "bitmap", "file": "oculus:map/sign_0.png", "height": 9, "ascent": 7, "chars": ["\uE010"] },
+    { "type": "bitmap", "file": "oculus:map/sign_1.png", "height": 9, "ascent": 7, "chars": ["\uE011"] },
+    { "type": "bitmap", "file": "oculus:map/sign_2.png", "height": 9, "ascent": 7, "chars": ["\uE012"] },
+    { "type": "bitmap", "file": "oculus:map/sign_3.png", "height": 9, "ascent": 7, "chars": ["\uE013"] },
+    { "type": "bitmap", "file": "oculus:map/sign_4.png", "height": 9, "ascent": 7, "chars": ["\uE014"] },
+    { "type": "bitmap", "file": "oculus:map/sign_5.png", "height": 9, "ascent": 7, "chars": ["\uE015"] },
+    { "type": "bitmap", "file": "oculus:map/sign_6.png", "height": 9, "ascent": 7, "chars": ["\uE016"] },
+    { "type": "bitmap", "file": "oculus:map/sign_7.png", "height": 9, "ascent": 7, "chars": ["\uE017"] },
+    { "type": "bitmap", "file": "oculus:map/sign_8.png", "height": 9, "ascent": 7, "chars": ["\uE018"] },
+    { "type": "bitmap", "file": "oculus:map/sign_9.png", "height": 9, "ascent": 7, "chars": ["\uE019"] },
+    { "type": "bitmap", "file": "oculus:map/wire_0.png", "height": 9, "ascent": 7, "chars": ["\uE020"] },
+    { "type": "bitmap", "file": "oculus:map/wire_1.png", "height": 9, "ascent": 7, "chars": ["\uE021"] },
+    { "type": "bitmap", "file": "oculus:map/wire_2.png", "height": 9, "ascent": 7, "chars": ["\uE022"] },
+    { "type": "bitmap", "file": "oculus:map/wire_3.png", "height": 9, "ascent": 7, "chars": ["\uE023"] },
+    { "type": "bitmap", "file": "oculus:map/wire_4.png", "height": 9, "ascent": 7, "chars": ["\uE024"] },
+    { "type": "bitmap", "file": "oculus:map/wire_down_0.png", "height": 9, "ascent": 7, "chars": ["\uE028"] },
+    { "type": "bitmap", "file": "oculus:map/wire_down_1.png", "height": 9, "ascent": 7, "chars": ["\uE029"] },
+    { "type": "bitmap", "file": "oculus:map/wire_down_2.png", "height": 9, "ascent": 7, "chars": ["\uE02A"] },
+    { "type": "bitmap", "file": "oculus:map/arrow.png", "height": 9, "ascent": 7, "chars": ["\uE02C"] }
+  ]
+}

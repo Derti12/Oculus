@@ -390,8 +390,30 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         if (index < 0 || index >= card.topic(id).answers().size()) {
             return this;
         }
-        return card.editAnswers(card.topic(id).answers().get(index).then(), all ->
-                all.add(!all.isEmpty() && all.getLast().then().equals(BACK) ? all.size() - 1 : all.size(), Answer.of(text)));
+        return card.withAnswer(card.topic(id).answers().get(index).then(), Answer.of(text));
+    }
+
+    /** One more answer in a topic, before the one that goes back. */
+    public NpcCard withAnswer(String id, Answer answer) {
+        return editAnswers(id, all -> all.add(place(all), answer));
+    }
+
+    private static int place(List<Answer> all) {
+        return !all.isEmpty() && all.getLast().then().equals(BACK) ? all.size() - 1 : all.size();
+    }
+
+    /**
+     * A new answer with everything it needs at once.
+     *
+     * @param reply every line of it is said separately
+     * @param more  it leads to questions of its own; {@code then} does not matter
+     */
+    public NpcCard withAnswer(String id, String text, String reply, String then, boolean more) {
+        List<Line> lines = reply.lines().map(line -> line.strip().replaceAll("\\s+", " ")).filter(line -> !line.isEmpty()).limit(MAX_LINES)
+                .map(line -> Line.of(line.length() > TEXT_LENGTH ? line.substring(0, TEXT_LENGTH) : line)).toList();
+        int index = place(topic(id).answers());
+        NpcCard card = withAnswer(id, new Answer(text, lines, more ? AGAIN : then, ""));
+        return more ? card.withQuestions(id, index) : card;
     }
 
     /** Where lines are: what the NPC says in a topic, or his reply to an answer. @param answer -1: of the topic itself */

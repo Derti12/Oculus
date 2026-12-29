@@ -146,12 +146,16 @@ public final class OwnNpcCommand {
                                 return "Такого вида нет. Есть: oculus, paper.";
                             }
                             npcs.update(job.npc(), card -> card.withStyle(TalkStyle.of(wanted)));
-                            return "Вид диалога: " + TalkStyle.of(wanted).label() + ".";
+                            return "Плашки диалога: " + TalkStyle.of(wanted).label() + ".";
                         }))))
                 .then(step("here", (context, job) -> npcs.settle(job.npc(), job.player().getLocation()) ? "Теперь его место здесь."
                         : "Сейчас не получится: он с кем-то говорит."))
                 .then(step("play", (context, job) -> npcs.rehearse(job.player(), job.npc(), null, () -> { }) ? null
                         : "Не получилось. Подойди к нему ближе 6 блоков, встань на землю и проверь, что диалог не пустой."))
+                .then(step("map", (context, job) -> {
+                    editor.map(job.player(), job.npc(), NpcCard.START);
+                    return null;
+                }))
                 .then(step("dialog", this::print))
                 .then(topic())
                 .then(lines("line", false))

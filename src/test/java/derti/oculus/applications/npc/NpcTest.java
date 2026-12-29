@@ -308,7 +308,7 @@ class NpcTest {
     /** The game refuses a whole font when a letter would be higher than itself. */
     @Test
     void noGlyphIsHigherThanItself() throws Exception {
-        List<Path> fonts = new ArrayList<>(List.of(ASSETS.resolve("font/talk.json"), ASSETS.resolve("font/holo.json")));
+        List<Path> fonts = new ArrayList<>(List.of(ASSETS.resolve("font/talk.json"), ASSETS.resolve("font/holo.json"), ASSETS.resolve("font/map.json")));
         try (var files = Files.list(ASSETS.resolve("font/talk"))) {
             files.forEach(fonts::add);
         }

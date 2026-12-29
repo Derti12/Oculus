@@ -110,6 +110,7 @@ public final class PackGenerator {
         Npc.write();
         Bank.write();
         Holo.write();
+        Flow.write();
         // Plates are boss bar titles; this empties the bar under them (blue bars only).
         image("assets/minecraft/textures/gui/sprites/boss_bar/blue_background.png",
                 new BufferedImage(182, 5, BufferedImage.TYPE_INT_ARGB));

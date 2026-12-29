@@ -282,12 +282,13 @@ final class NpcPose {
 
     /** How far a foot goes while it is on the ground, in pixels. @param speed blocks per second */
     private static double step(double speed) {
-        return Math.clamp(5 + 2 * speed, 5.5, 12.5);
+        return Math.clamp(5 + 2 * speed, 5.5, 16);
     }
 
-    /** The part of the time a foot is on the ground; less than half of it is running. */
+    /** The part of the time a foot is on the ground; less than half of it is running. With straight legs never more: the
+     * other one could not pass. */
     private static double ground(double speed) {
-        return Math.clamp(0.62 - 0.065 * speed, 0.3, 0.58);
+        return Math.clamp(0.54 - 0.02 * speed, 0.42, 0.5);
     }
 
     /** Blocks he comes forward with a step of each foot. */
@@ -296,8 +297,8 @@ final class NpcPose {
     }
 
     /**
-     * This pose while he walks. A foot on the ground stays where it is, because it goes back under him exactly as
-     * fast as he comes forward; the knees follow from that.
+     * This pose while he walks, on straight legs like everybody in the game. A foot on the ground stays where it is,
+     * because it goes back under him exactly as fast as he comes forward.
      *
      * @param phase  part of the cycle, from 0 to 1; at 0 the right foot comes down
      * @param much   0 stands, 1 walks
@@ -311,13 +312,12 @@ final class NpcPose {
         }
         double fast = Math.clamp((speed - 1.5) / 4, 0, 1);
         double swing = Math.cos(phase * Math.PI * 2);
-        double reach = step(speed) / 2;
-        // Low enough for the step, highest when the other foot passes.
-        double hips = Math.min(11.8, Math.sqrt(144 - reach * reach) + 0.1 - 0.45 * Math.cos(phase * Math.PI * 4));
-        pose.lift = (hips - 2 * SHANK) * much;
+        double right = forward(phase, speed);
+        double left = forward((phase + 0.5) % 1, speed);
+        pose.lift = (Math.max(height(right), height(left)) - 2 * SHANK) * much; // whichever leg reaches lower carries him
         pose.aside = -0.45 * Math.sin(phase * Math.PI * 2) * much;
-        pose.leg(Part.RIGHT_LEG, Part.RIGHT_SHIN, phase, hips, much, speed);
-        pose.leg(Part.LEFT_LEG, Part.LEFT_SHIN, (phase + 0.5) % 1, hips, much, speed);
+        pose.leg(Part.RIGHT_LEG, Part.RIGHT_SHIN, right, much);
+        pose.leg(Part.LEFT_LEG, Part.LEFT_SHIN, left, much);
 
         double lean = (3 + 7 * fast) * much;
         double twist = 7 * swing * much; // the right shoulder goes back when the right foot is in front
@@ -334,29 +334,22 @@ final class NpcPose {
         return pose;
     }
 
-    private void leg(Part thigh, Part shin, double phase, double hips, double much, double speed) {
+    /** How far a foot is in front of the hip. */
+    private static double forward(double phase, double speed) {
         double ground = ground(speed);
         double step = step(speed);
-        double forward;
-        double up = 0;
-        if (phase < ground) {
-            forward = step / 2 - step * phase / ground;
-        } else {
-            double air = (phase - ground) / (1 - ground);
-            forward = -step / 2 + step * smooth(air);
-            up = (1.3 + 0.4 * speed) * Math.sin(Math.PI * Math.pow(air, 0.8));
-        }
-        double tilt = 0; // of the shin: whichever of heel and toes is lower stands on the ground
-        double way = 0;
-        double bend = 0;
-        for (int i = 0; i < 4; i++) {
-            double down = hips - up - SOLE * Math.abs(Math.sin(tilt));
-            way = Math.atan2(forward, down);
-            bend = 2 * Math.acos(Math.min(1, Math.hypot(forward, down) / (2 * SHANK)));
-            tilt = way - bend / 2;
-        }
-        mix(thigh, much, -Math.toDegrees(way + bend / 2), 0, 0);
-        mix(shin, much, Math.toDegrees(bend), 0, 0);
+        return phase < ground ? step / 2 - step * phase / ground : -step / 2 + step * smooth((phase - ground) / (1 - ground));
+    }
+
+    /** Of the hip above the lowest edge of the sole, when the foot is there. */
+    private static double height(double forward) {
+        double sine = forward / (2 * SHANK);
+        return 2 * SHANK * Math.sqrt(1 - sine * sine) + SOLE * Math.abs(sine);
+    }
+
+    private void leg(Part thigh, Part shin, double forward, double much) {
+        mix(thigh, much, -Math.toDegrees(Math.asin(forward / (2 * SHANK))), 0, 0);
+        mix(shin, much, 0, 0, 0);
     }
 
     // Arms as one thinks of them: in and across are to the middle of the body, out is away from it.

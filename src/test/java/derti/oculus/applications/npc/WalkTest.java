@@ -47,7 +47,7 @@ class WalkTest {
                     stands = stands == null ? place : stands;
                     assertEquals(stands, place, 0.04, "slides" + when);
                 }
-                assertTrue(pose.of(Part.RIGHT_SHIN)[0] >= 0 && pose.of(Part.LEFT_SHIN)[0] >= 0, "knees bend one way" + when);
+                assertEquals(0, Math.abs(pose.of(Part.RIGHT_SHIN)[0]) + Math.abs(pose.of(Part.LEFT_SHIN)[0]), 1e-9, "straight legs" + when);
             }
         }
     }

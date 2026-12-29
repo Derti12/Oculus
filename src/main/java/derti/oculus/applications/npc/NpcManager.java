@@ -422,6 +422,11 @@ public final class NpcManager implements Listener {
     }
 
     /** Whether the skin of somebody else can be shown with all the movements. */
+    /** Whether the pictures of the pack are there for a player. */
+    boolean sees(Player player) {
+        return packs.hasOculusPack(player);
+    }
+
     public boolean skinsWork() {
         return config.settings().packHost().enabled();
     }

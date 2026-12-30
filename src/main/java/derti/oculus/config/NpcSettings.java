@@ -49,7 +49,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");
     /** Sounds of the merchant: names of MerchantPose.Cue. */
     public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter",
-            "snap", "hiss", "swing", "blow", "toss", "fumble", "catch");
+            "snap", "hiss", "swing", "blow", "toss", "fumble", "catch", "shine", "heart");
     public static final List<String> TOASTS = List.of("installed", "cured", "price", "upgraded");
     /** Letters of a line that fit between the edges of a small screen without a panel. */
     public static final int LINE = 54;

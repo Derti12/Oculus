@@ -29,7 +29,7 @@ final class MerchantPose {
     /** Something that can be heard. */
     enum Cue { GROAN, BREATH, HOOT, RUFFLE, KNOCK, STEP, LAUGH, MUTTER, SNAP, HISS, SWING, BLOW, TOSS,
         /** Not from him, but from the player who gets what he tosses, see {@link TossScene}. */
-        FUMBLE, CATCH }
+        FUMBLE, CATCH, SHINE, HEART }
 
     /** What is on a spring. */
     private enum Axis {
@@ -72,8 +72,8 @@ final class MerchantPose {
     /** Tick of {@link Gesture#STRIKE} in which the crook comes down. */
     static final int LANDS = 10;
     /** Ticks of {@link Gesture#TOSS} in which his hand comes out from under the wing with something, and lets go of it. */
-    static final int TAKES = 32;
-    static final int THROWS = 65;
+    static final int TAKES = 46;
+    static final int THROWS = 112;
     /** What is quick when he strikes; feathers and cloak come after it. */
     private static final Set<Axis> QUICK = EnumSet.of(Axis.HIP_Y, Axis.HIP_Z, Axis.PITCH, Axis.YAW, Axis.STAFF_X, Axis.STAFF_Y, Axis.STAFF_Z,
             Axis.STAFF_SIDE, Axis.STAFF_LEAN, Axis.STAFF_TWIST, Axis.GRIP, Axis.HOLD, Axis.HAND_X, Axis.HAND_Y, Axis.HAND_Z);
@@ -676,30 +676,40 @@ final class MerchantPose {
     }
 
     /** Lifts the left wing, looks for something under it, has a look at what he has found and throws it from below. */
+
+    /** Looks at the player, lifts a wing, looks for it, turns it before his own eyes, weighs it in his hand and throws. */
     private void toss(int age) {
-        double under = ramp(age, 14, 26);
-        double out = ramp(age, TAKES + 2, TAKES + 12);
-        double back = ramp(age, 52, THROWS - 5);
-        double forth = ramp(age, THROWS - 4, THROWS + 2);
-        double done = ramp(age, THROWS + 9, Gesture.TOSS.ticks - 2);
-        double rummage = under * (1 - out) * Math.sin(age * 1.1);
-        double open = ramp(age, 6, 17) * (1 - 0.6 * ramp(age, TAKES + 6, TAKES + 18));
-        set(Axis.HOLD, 1 - ramp(age, 8, 15) + done);
-        hand(mix(mix(mix(mix(3, 7, under), 4, out), 6, back), 1, forth) + rummage,
-                mix(mix(mix(mix(-8, -9, under), 2.5, out), -14, back), 1, forth) + 1.2 * rummage,
-                mix(mix(mix(mix(8, -4, under), 13, out), -3, back), 17, forth));
-        add(Axis.LEFT_WING, (72 * open + 4 * rummage) * (1 - forth) + 30 * forth * (1 - done));
-        add(Axis.YAW, (-16 * under * (1 - out) - 14 * back * (1 - forth) + 20 * forth) * (1 - done));
-        add(Axis.PITCH, (-6 * back * (1 - forth) + 7 * forth) * (1 - done));
-        add(Axis.HIP_Y, (1.5 * forth - back) * (1 - done));
-        add(Axis.HEAD_PITCH, 16 * out * (1 - back));
-        set(Axis.HEAD_ROLL, 22 * out * (1 - back) - 14 * under * (1 - out));
-        set(Axis.LIDS, blink < 5 ? 1 : 0.3 * out * (1 - back));
-        haste = age >= THROWS - 6 && age < THROWS + 8 ? 0.7 : 0;
-        if (age == 8) {
+        double under = ramp(age, 20, 34);
+        double out = ramp(age, TAKES, TAKES + 13);
+        double studies = ramp(age, TAKES + 10, TAKES + 22) * (1 - ramp(age, 84, 94));
+        double weighs = ramp(age, 84, 92) * (1 - ramp(age, 98, 104));
+        double back = ramp(age, 98, THROWS - 4);
+        double forth = ramp(age, THROWS - 3, THROWS + 2);
+        double done = ramp(age, THROWS + 14, Gesture.TOSS.ticks - 4);
+        double rummage = under * (1 - out) * Math.sin(age * 0.95);
+        double open = ramp(age, 12, 28) * (1 - 0.7 * ramp(age, TAKES + 12, TAKES + 30));
+        set(Axis.HOLD, 1 - ramp(age, 14, 22) + done);
+        hand(mix(mix(mix(mix(3, 7, under), 2.5, out), 7, back), 1, forth) - 2 * studies + rummage,
+                mix(mix(mix(mix(-8, -9, under), 1, out), -13, back), 1, forth) + 5 * studies + 2.4 * weighs * Math.sin(age * 0.8) + 1.2 * rummage,
+                mix(mix(mix(mix(8, -4, under), 13, out), -4, back), 17, forth) - 2.5 * studies);
+        add(Axis.LEFT_WING, (78 * open + 4 * rummage) * (1 - forth) + 34 * forth * (1 - done));
+        add(Axis.YAW, (-18 * under * (1 - out) - 16 * back * (1 - forth) + 22 * forth) * (1 - done));
+        add(Axis.PITCH, (4 * ramp(age, 2, 12) * (1 - under) - 8 * back * (1 - forth) + 9 * forth) * (1 - done));
+        add(Axis.HIP_Y, (1.5 * forth - 1.5 * back) * (1 - done));
+        add(Axis.REACH, 3 * ramp(age, 2, 10) * (1 - under) + 2 * studies);
+        add(Axis.HEAD_PITCH, 12 * studies);
+        // Like an owl: to one side at the player, to the other one while the hand looks for it, and slowly round it.
+        set(Axis.HEAD_ROLL, (26 * ramp(age, 5, 9) * (1 - ramp(age, 20, 24)) - 18 * under * (1 - out) + 34 * studies * Math.sin((age - TAKES) * 0.13)
+                - 16 * forth) * (1 - done));
+        set(Axis.LIDS, blink < 5 ? 1 : 0.42 * ramp(age, 3, 10) * (1 - ramp(age, 30, 36)) + 0.25 * studies * (1 - back));
+        haste = age >= THROWS - 5 && age < THROWS + 8 ? 0.7 : 0;
+        if (age == 13 || age == THROWS + 16) {
             cues.add(Cue.RUFFLE);
         }
-        if (age == TAKES + 14) {
+        if (age == 5) {
+            cues.add(Cue.HOOT);
+        }
+        if (age == TAKES + 26) {
             cues.add(Cue.MUTTER);
         }
         if (age == THROWS) {

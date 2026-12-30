@@ -7,6 +7,7 @@ import derti.oculus.Permissions;
 import derti.oculus.applications.mycelium.Infection;
 import derti.oculus.applications.mycelium.Infection.Stage;
 import derti.oculus.applications.mycelium.MyceliumManager;
+import derti.oculus.applications.npc.DreamManager;
 import derti.oculus.config.Messages;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -28,8 +29,10 @@ public final class MyceliumSubCommand implements SubCommand {
     private final MyceliumManager mycelium;
     private final Messages messages;
     private final PlayerTargets targets;
+    private final DreamManager dreams;
 
-    public MyceliumSubCommand(MyceliumManager mycelium, Messages messages, PlayerTargets targets) {
+    public MyceliumSubCommand(MyceliumManager mycelium, Messages messages, PlayerTargets targets, DreamManager dreams) {
+        this.dreams = dreams;
         this.mycelium = mycelium;
         this.messages = messages;
         this.targets = targets;
@@ -60,6 +63,13 @@ public final class MyceliumSubCommand implements SubCommand {
                             Placeholder.unparsed("count", Integer.toString(mycelium.removeMarksOf(target.uuid()))));
                     return Command.SINGLE_SUCCESS;
                 }))
+                // At once and without a bed, to see it.
+                .then(VirusSubCommand.action(messages, targets, "dream", (sender, target) -> {
+                    Player player = org.bukkit.Bukkit.getPlayer(target.uuid());
+                    boolean begun = player != null && dreams.show(player);
+                    messages.send(sender, begun ? "mycelium-admin-dream" : "mycelium-admin-no-dream", Placeholder.unparsed("player", target.name()));
+                    return begun ? Command.SINGLE_SUCCESS : 0;
+                }))
                 .then(VirusSubCommand.action(messages, targets, "check", this::check));
     }
 
@@ -78,6 +88,7 @@ public final class MyceliumSubCommand implements SubCommand {
         messages.send(sender, message, Placeholder.unparsed("player", target.name()),
                 Placeholder.unparsed("stage", mycelium.stage(target.uuid()).name().toLowerCase(java.util.Locale.ROOT)),
                 Placeholder.unparsed("percent", Integer.toString((int) (mycelium.progress(target.uuid()) * 100))),
+                Placeholder.unparsed("whole", Integer.toString((int) mycelium.percent(target.uuid()))),
                 Placeholder.unparsed("spread", Integer.toString(infection.spread())),
                 Placeholder.unparsed("left", MyceliumManager.duration(Math.max(0, left))));
         return Command.SINGLE_SUCCESS;

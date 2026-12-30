@@ -34,23 +34,24 @@ final class Mycel {
         colors("PQn9", 0xF2E6C4, 0xD6C294, 0x0A1030, 0x3C82CF);
     }
 
+    /** After a picture the user has given: a fat cap with big spots on a leaning stem. The body of it is {@link Shroom}. */
     private static final String[] MUSHROOM = {
-            "................",
-            ".....ooooo......",
-            "....ohhlllooo...",
-            "....ohsslllmmo..",
-            "....Gohsslllmmo.",
-            ".....Gohlllltmo.",
-            ".....eGohllssmdo",
-            "....eewGohllsmdo",
-            "...kewfgGohlmmdo",
-            "...kwwfkgGohmmdo",
-            "..kewfk..gGohdo.",
-            "..kwwfk...gGooo.",
-            ".kewfk.....oo...",
-            ".kwefk..........",
-            "..kkk...........",
-            "................"};
+            "....ooooooo.....",
+            "..oohhllllmoo...",
+            ".ohsslltsslmdo..",
+            ".ohsslllsslmmdo.",
+            "ohhllhlllllmmsdo",
+            "olllllllsslmdsdo",
+            "osslhlllsslmmddo",
+            "osslllllllmmdddo",
+            ".olmmmmmmmddddo.",
+            "..oGGkgwekGGoo..",
+            "....kgwefk......",
+            "...kwwefk.......",
+            "..kwwwwefk......",
+            "..kwwwwefk......",
+            "..kewwwefk......",
+            "...kkkkkk......."};
 
     private static final String[] TINCTURE = {
             "................",
@@ -553,8 +554,57 @@ final class Mycel {
 
     /** The pictures are among the icons; here vanilla items learn to look like them. Without the mark they stay as they are. */
     static void write() throws IOException {
-        vanilla("warped_fungus", "oculus_mushroom", "mycel/mushroom");
-        vanilla("dragon_breath", "oculus_tincture", "mycel/tincture");
+        vanilla("warped_fungus", "oculus_mushroom", """
+                {
+                          "type": "minecraft:select",
+                          "property": "minecraft:display_context",
+                          "cases": [
+                            { "when": ["gui", "on_shelf"], "model": { "type": "minecraft:model", "model": "oculus:item/mycel/mushroom" } }
+                          ],
+                          "fallback": { "type": "minecraft:model", "model": "oculus:item/mycel/mushroom_solid" }
+                        }""");
+        vanilla("dragon_breath", "oculus_tincture", "{ \"type\": \"minecraft:model\", \"model\": \"oculus:item/mycel/tincture\" }");
+        Shroom.write();
+        dream();
+    }
+
+    /** The darkness of a dream: a box that is seen from the inside, the lids of the eyes, and what floats there. */
+    private static void dream() throws IOException {
+        plain("void", 0x000000, """
+                { "from": [-16, -16, -16], "to": [32, 32, -16], "faces": { "south": { "uv": [0, 0, 16, 16], "texture": "#all" } } },
+                    { "from": [-16, -16, 32], "to": [32, 32, 32], "faces": { "north": { "uv": [0, 0, 16, 16], "texture": "#all" } } },
+                    { "from": [-16, -16, -16], "to": [-16, 32, 32], "faces": { "east": { "uv": [0, 0, 16, 16], "texture": "#all" } } },
+                    { "from": [32, -16, -16], "to": [32, 32, 32], "faces": { "west": { "uv": [0, 0, 16, 16], "texture": "#all" } } },
+                    { "from": [-16, -16, -16], "to": [32, -16, 32], "faces": { "up": { "uv": [0, 0, 16, 16], "texture": "#all" } } },
+                    { "from": [-16, 32, -16], "to": [32, 32, 32], "faces": { "down": { "uv": [0, 0, 16, 16], "texture": "#all" } } }""");
+        plain("lid", 0x000000, """
+                { "from": [0, 0, 8], "to": [16, 16, 8], "faces": { "north": { "uv": [0, 0, 16, 16], "texture": "#all" }, "south": { "uv": [0, 0, 16, 16], "texture": "#all" } } }""");
+        StringBuilder faces = new StringBuilder();
+        for (String side : new String[] {"north", "south", "west", "east", "up", "down"}) {
+            faces.append(faces.isEmpty() ? "" : ", ").append("\"").append(side).append("\": { \"uv\": [0, 0, 16, 16], \"texture\": \"#all\" }");
+        }
+        plain("spark", 0x5BA4F6, "{ \"from\": [7, 7, 7], \"to\": [9, 9, 9], \"light_emission\": 15, \"shade\": false, \"faces\": { " + faces + " } }");
+    }
+
+    private static void plain(String name, int color, String elements) throws IOException {
+        BufferedImage picture = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int i = 0; i < 256; i++) {
+            picture.setRGB(i % 16, i / 16, 0xFF000000 | color);
+        }
+        PackGenerator.image("assets/oculus/textures/item/dream/" + name + ".png", picture);
+        PackGenerator.write("assets/oculus/models/item/dream/" + name + ".json", """
+                {
+                  "textures": { "all": "oculus:item/dream/%1$s", "particle": "oculus:item/dream/%1$s" },
+                  "elements": [
+                    %2$s
+                  ]
+                }
+                """.formatted(name, elements));
+        PackGenerator.write("assets/oculus/items/dream/" + name + ".json", """
+                {
+                  "model": { "type": "minecraft:model", "model": "oculus:item/dream/%s" }
+                }
+                """.formatted(name));
     }
 
     private static void vanilla(String item, String mark, String model) throws IOException {
@@ -564,7 +614,7 @@ final class Mycel {
                     "type": "minecraft:select",
                     "property": "minecraft:custom_model_data",
                     "cases": [
-                      { "when": "%s", "model": { "type": "minecraft:model", "model": "oculus:item/%s" } }
+                      { "when": "%s", "model": %s }
                     ],
                     "fallback": { "type": "minecraft:model", "model": "minecraft:item/%s" }
                   }

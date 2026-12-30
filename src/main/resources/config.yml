@@ -1404,6 +1404,94 @@ mycelium:
   cough: { food: 4, cooldown-seconds: 600 }
   # Сколько событий помнит общая память.
   memory-size: 100
+  # Сны заражённых: темнота, гриб, который говорит загадками, и пробуждение. Только с ресурспаком. Настойка сны отгоняет.
+  # Посмотреть сразу: /oculus mycelium dream <ник>.
+  dream:
+    enabled: true
+    # Заражение считается от 0 % (съел гриб) до 100 % (последняя стадия, stages.deep-minutes).
+    # До rare-until процентов сон приходит в rare-chance ночах из ста, дальше всё чаще, а при 100 % — каждую ночь.
+    rare-until: 50
+    rare-chance: 10
+    # Кто говорит во сне.
+    name: "Грибница"
+    # Сны идут по порядку, после последнего снова первый. В каждом до пяти вопросов; сон кончается, когда заданы все.
+    # Можно писать <player>, [pause], [pause:40], [slow], [fast], [normal].
+    talks:
+      - greeting:
+          - "[slow]Не щурься. [normal]Здесь нечему слепить."
+          - "Ты долго шёл к нам. [pause]Или это мы росли к тебе?"
+        questions:
+          - ask: "Что ты?"
+            reply:
+              - "То, что растёт, пока на него не смотрят."
+              - "А что растёт в тебе, <player>, пока ты спишь?"
+          - ask: "Где я?"
+            reply:
+              - "Под каждым своим шагом. [pause]Ты ведь слышал, как пол иногда дышит?"
+              - "Странно. Спрашиваешь «где», будто сам стоишь на месте."
+          - ask: "Почему я?"
+            reply:
+              - "Почему корень находит воду? Он не ищет. Он ждёт, пока вода устанет течь мимо."
+              - "Тебе протянули гриб. [pause]Почему ты открыл рот?"
+        farewell:
+          - "Вопросы кончились. Остались ответы, но они тяжёлые."
+          - "[slow]Один мы спрячем у тебя."
+      - greeting:
+          - "Ты вернулся. [pause]Или ты и не уходил?"
+        questions:
+          - ask: "Кто говорит?"
+            reply:
+              - "Когда шумит лес, какое из деревьев говорит?"
+          - ask: "Сколько вас?"
+            reply:
+              - "Сосчитай капли в реке. [pause]Получилось одна?"
+              - "Вчера было на одного меньше. Угадай, на кого."
+          - ask: "Когда это кончится?"
+            reply:
+              - "Кольцо тоже спросило об этом. [pause]Оно до сих пор ищет свой край."
+          - ask: "Что тебе нужно?"
+            reply:
+              - "То же, что порогу. Чтобы через него перешагнули."
+              - "А что нужно тому, кто стучит изнутри?"
+        farewell:
+          - "Чужие шаги. Кто-то ходит там, где ты лежишь."
+          - "[fast]Просыпайся, пока ты там один."
+      - greeting:
+          - "Тише. [pause]Слышишь? Это ты растёшь."
+        questions:
+          - ask: "Зачем всё это?"
+            reply:
+              - "Зачем мосту второй берег?"
+          - ask: "Куда ты меня ведёшь?"
+            reply:
+              - "Вниз. [pause]Семя тоже думало, что его хоронят."
+          - ask: "Чей это голос?"
+            reply:
+              - "Прислушайся. Он произносит слова на миг раньше, чем ты их поймёшь."
+              - "Разве чужой голос так умеет?"
+          - ask: "Мне бояться?"
+            reply:
+              - "Те, что в железе, велят бояться нас. А кого велит бояться их железо, когда гаснет свет?"
+        farewell:
+          - "Мы ещё не сказали главного. [pause]Ты ещё не спросил."
+      - greeting:
+          - "Три раза ты спрашивал. [pause]Теперь слушай, как спрашиваем мы."
+        questions:
+          - ask: "Это сон?"
+            reply:
+              - "Если да, то чей?"
+          - ask: "Я умер?"
+            reply:
+              - "Лист падает каждую осень. [pause]Спроси дерево, умерло ли оно."
+          - ask: "Кто здесь ещё?"
+            reply:
+              - "Они спят рядом, и каждый думает, что он один."
+              - "Один из них сейчас видит во сне тебя. Помахать ему?"
+          - ask: "Что будет потом?"
+            reply:
+              - "Потом ты откроешь глаза и решишь, что проснулся."
+        farewell:
+          - "[slow]Не ищи нас. [pause]Просто не мешай ногам идти."
   # Эффект на экране в начале новой стадии. Только с ресурспаком. "" — выключить.
   post-effect: "oculus:mycelium"
   sounds:
@@ -1417,6 +1505,18 @@ mycelium:
     mark:    { key: "minecraft:block.nylium.place",            volume: 0.8,  pitch: 0.8 }
     cough:   { key: "minecraft:entity.panda.sneeze",           volume: 0.7,  pitch: 0.7 }
     calm:    { key: "minecraft:block.amethyst_block.chime",    volume: 0.8,  pitch: 0.7 }
+    # Сон: темнота, огонёк вдали, пролёт, остановка у лица, голос, выбор вопроса, рывок в голову, сердце, вздрог, дыхание.
+    dream-fall:   { key: "minecraft:ambient.warped_forest.mood", volume: 1.0, pitch: 0.5 }
+    dream-light:  { key: "minecraft:block.amethyst_block.resonate", volume: 0.8, pitch: 0.6 }
+    dream-fly:    { key: "minecraft:entity.phantom.flap",      volume: 1.0,  pitch: 0.7 }
+    dream-arrive: { key: "minecraft:block.amethyst_block.chime", volume: 1.0, pitch: 0.5 }
+    dream-voice:  { key: "minecraft:block.fungus.step",        volume: 0.7,  pitch: 0.6 }
+    dream-select: { key: "minecraft:block.fungus.hit",         volume: 0.5,  pitch: 1.5 }
+    dream-choose: { key: "minecraft:block.fungus.place",       volume: 0.7,  pitch: 1.1 }
+    dream-rush:   { key: "minecraft:entity.warden.sonic_charge", volume: 0.7, pitch: 1.3 }
+    dream-heart:  { key: "minecraft:entity.warden.heartbeat",  volume: 0.7,  pitch: 0.9 }
+    dream-wake:   { key: "minecraft:entity.player.hurt_drown", volume: 0.7,  pitch: 0.9 }
+    dream-breath: { key: "minecraft:entity.player.breath",     volume: 0.8,  pitch: 1.0 }
   # Слоты не настраиваются: к ним на фоне из пака ведут нити.
   gui:
     colors:
@@ -2049,10 +2149,12 @@ npc:
       hiss:    { key: "minecraft:entity.cat.hiss",            volume: 0.9,  pitch: 0.6 }
       swing:   { key: "minecraft:entity.player.attack.sweep", volume: 0.9,  pitch: 0.6 }
       blow:    { key: "minecraft:entity.player.attack.knockback", volume: 1.0, pitch: 0.6 }
-      # Сцена покупки: бросок, вещь отскочила от рук игрока, поймана.
+      # Сцена покупки: бросок, вещь отскочила от рук игрока, поймана, появилась из-под крыла, бьётся в руках.
       toss:    { key: "minecraft:entity.snowball.throw",      volume: 0.7,  pitch: 0.6 }
       fumble:  { key: "minecraft:block.fungus.hit",           volume: 0.9,  pitch: 1.0 }
       catch:   { key: "minecraft:entity.item.pickup",         volume: 0.7,  pitch: 0.8 }
+      shine:   { key: "minecraft:block.amethyst_block.chime",  volume: 0.8,  pitch: 0.6 }
+      heart:   { key: "minecraft:entity.warden.heartbeat",     volume: 0.5,  pitch: 0.8 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы
@@ -2322,10 +2424,12 @@ messages:
   mycelium-wait: "<#7F9FD0>Нити ещё не отдохнули. Осталось:</#7F9FD0> <#9FE0FF><left></#9FE0FF>"
   # Команды администратора
   mycelium-admin-given: "<prefix><gray>Выдано:</gray> <item> <white>× <count></white>"
+  mycelium-admin-dream: "<prefix><white><player></white><gray> видит сон.</gray>"
+  mycelium-admin-no-dream: "<prefix><white><player></white><gray>: сейчас нельзя. Игрок должен быть в сети, с ресурспаком, стоять на земле и ни с кем не говорить.</gray>"
   mycelium-admin-none: "<prefix><white><player></white><gray>: мицелия нет.</gray>"
   mycelium-admin-unnoticed: "<prefix><white><player></white><gray>: заражён, имплант заметит это через</gray> <white><left></white>"
   mycelium-admin-fight: "<prefix><white><player></white><gray>: имплант борется, осталось</gray> <white><left></white>"
-  mycelium-admin-infected: "<prefix><white><player></white><gray>: стадия</gray> <white><stage></white><gray>, пройдено <percent>%, заразил: <spread></gray>"
+  mycelium-admin-infected: "<prefix><white><player></white><gray>: стадия</gray> <white><stage></white><gray>, пройдено <percent>%, всего заражение <whole>%, заразил: <spread></gray>"
   mycelium-admin-calm: "<prefix><white><player></white><gray>: стадия</gray> <white><stage></white><gray>, спит ещё</gray> <white><left></white>"
   mycelium-admin-cleared: "<prefix><white><player></white> <gray>больше не заражён.</gray>"
   mycelium-admin-unmarked: "<prefix><gray>Стёрто меток игрока</gray> <white><player></white><gray>: <count></gray>"

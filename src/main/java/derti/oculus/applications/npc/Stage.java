@@ -1,0 +1,137 @@
+package derti.oculus.applications.npc;
+
+import derti.oculus.applications.npc.NpcPose.Part;
+import derti.oculus.applications.npc.NpcPose.Placed;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Where a scene is played for one player: things only they see, and the way from the places of the scene, where +Z is
+ * ahead, to those of the world.
+ */
+final class Stage {
+
+    /** Ticks between two places of a thing. */
+    static final int GLIDE = 3;
+    /** The camera stays this far from walls. */
+    private static final double WALL = 0.3;
+
+    private final JavaPlugin plugin;
+    private final Player viewer;
+    private final Location origin;
+    final float yaw;
+    private final Quaternionf root;
+    private final List<ItemDisplay> things = new ArrayList<>();
+    private final Map<Part, ItemDisplay> body = new EnumMap<>(Part.class);
+
+    /** @param origin with the yaw of what is ahead */
+    Stage(JavaPlugin plugin, Player viewer, Location origin) {
+        this.plugin = plugin;
+        this.viewer = viewer;
+        this.origin = origin.clone();
+        yaw = origin.getYaw();
+        this.origin.setRotation(0, 0); // things are turned by their transformations
+        root = new Quaternionf().rotationY((float) Math.toRadians(-yaw));
+    }
+
+    // ── places ───────────────────────────────────────────────────
+
+    Vector3f local(Vector place) {
+        return new Quaternionf(root).conjugate().transform(place.clone().subtract(origin.toVector()).toVector3f());
+    }
+
+    Location world(Vector3f place) {
+        Vector3f turned = root.transform(new Vector3f(place));
+        return origin.clone().add(turned.x, turned.y, turned.z);
+    }
+
+    /** Of a camera; when there is a wall before what it looks at, it comes nearer. */
+    Location world(View view) {
+        Location eye = world(view.eye());
+        if (!view.own()) {
+            Location aim = world(view.aim());
+            Vector way = eye.toVector().subtract(aim.toVector());
+            double free = free(aim, way);
+            if (free < way.length()) {
+                eye = aim.add(way.normalize().multiply(Math.max(0.4, free)));
+            }
+        }
+        eye.setRotation(yaw + view.yaw(), view.pitch());
+        return eye;
+    }
+
+    /** How far one can go this way before a wall, at most as long as it is. */
+    static double free(Location from, Vector way) {
+        double wanted = way.length();
+        if (wanted < 0.01) {
+            return wanted;
+        }
+        RayTraceResult hit = from.getWorld().rayTraceBlocks(from, way, wanted + WALL, FluidCollisionMode.NEVER, true);
+        return hit == null ? wanted : Math.max(0, hit.getHitPosition().distance(from.toVector()) - WALL);
+    }
+
+    // ── things ───────────────────────────────────────────────────
+
+    ItemDisplay thing(ItemStack item) {
+        ItemDisplay display = origin.getWorld().spawn(origin, ItemDisplay.class, created -> {
+            created.setVisibleByDefault(false);
+            created.setPersistent(false);
+            created.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            created.setItemStack(item);
+            created.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(), new Quaternionf()));
+        });
+        viewer.showEntity(plugin, display);
+        things.add(display);
+        return display;
+    }
+
+    void move(Display thing, Vector3f at, Quaternionf turn, Vector3f size, int ticks) {
+        put(thing, root.transform(new Vector3f(at)), new Quaternionf(root).mul(turn), size, ticks);
+    }
+
+    private static void put(Display display, Vector3f at, Quaternionf turn, Vector3f size, int ticks) {
+        display.setInterpolationDelay(0);
+        display.setInterpolationDuration(ticks);
+        display.setTransformation(new Transformation(at, turn, size, new Quaternionf()));
+    }
+
+    /** The player as others see them. @param models of their skin, see {@link SkinLibrary#item} */
+    void body(SkinLibrary skins, String models) {
+        Part.USUAL.forEach(part -> body.put(part, thing(skins.item(models, part))));
+    }
+
+    /** @param places turned to {@link #yaw} already */
+    void pose(Map<Part, Placed> places, int ticks) {
+        places.forEach((part, placed) -> put(body.get(part), placed.at(), placed.turn(), new Vector3f(NpcPose.SCALE), ticks));
+    }
+
+    void brightness(Display.@Nullable Brightness light) {
+        things.forEach(thing -> thing.setBrightness(light));
+    }
+
+    /** Whoever sees through their own eyes does not see their head. */
+    void behead() {
+        body.get(Part.HEAD).setItemStack(null);
+    }
+
+    void clear() {
+        things.forEach(ItemDisplay::remove);
+        things.clear();
+        body.clear();
+    }
+}

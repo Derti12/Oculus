@@ -716,7 +716,7 @@ final class Conversation {
         return !models.isEmpty() && settings.cameraMoves() && !terms.gives().item().isEmpty() && figure.minds(player) && figure.fist() != null;
     }
 
-    private static NpcSkin skin(Player player) {
+    static NpcSkin skin(Player player) {
         return player.getPlayerProfile().getProperties().stream().filter(property -> property.getName().equals("textures")).findFirst()
                 .map(property -> new NpcSkin(property.getValue(), null, Skins.slim(property.getValue()))).orElse(NpcSkin.DEFAULT);
     }

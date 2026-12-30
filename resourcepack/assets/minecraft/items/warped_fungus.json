@@ -3,7 +3,14 @@
     "type": "minecraft:select",
     "property": "minecraft:custom_model_data",
     "cases": [
-      { "when": "oculus_mushroom", "model": { "type": "minecraft:model", "model": "oculus:item/mycel/mushroom" } }
+      { "when": "oculus_mushroom", "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:display_context",
+          "cases": [
+            { "when": ["gui", "on_shelf"], "model": { "type": "minecraft:model", "model": "oculus:item/mycel/mushroom" } }
+          ],
+          "fallback": { "type": "minecraft:model", "model": "oculus:item/mycel/mushroom_solid" }
+        } }
     ],
     "fallback": { "type": "minecraft:model", "model": "minecraft:item/warped_fungus" }
   }

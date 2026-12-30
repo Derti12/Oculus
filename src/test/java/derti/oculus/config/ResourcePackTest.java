@@ -301,7 +301,7 @@ class ResourcePackTest {
     /** Models named in the code rather than in the config. */
     @Test
     void modelsUsedByTheCodeExist() {
-        List<String> names = new ArrayList<>(List.of("core/glitch", "tool/repair"));
+        List<String> names = new ArrayList<>(List.of("core/glitch", "tool/repair", "mycel/mushroom_solid", "dream/void", "dream/lid", "dream/spark"));
         for (int i = 0; i < 6; i++) {
             names.add("repair/node_" + i);
         }
@@ -340,10 +340,60 @@ class ResourcePackTest {
                     .getAsJsonObject().getAsJsonObject("model");
             var marked = model.getAsJsonArray("cases").get(0).getAsJsonObject();
             assertEquals(config().getStringList(base + "custom-model-data"), List.of(marked.get("when").getAsString()));
-            assertEquals("oculus:item/mycel/" + item, marked.getAsJsonObject("model").get("model").getAsString());
+            var shown = marked.getAsJsonObject("model");
+            if (item.equals("mushroom")) { // flat only in a slot
+                assertEquals("oculus:item/mycel/mushroom_solid", shown.getAsJsonObject("fallback").get("model").getAsString());
+                assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/mycel/mushroom_solid.json")));
+                shown = shown.getAsJsonArray("cases").get(0).getAsJsonObject().getAsJsonObject("model");
+            }
+            assertEquals("oculus:item/mycel/" + item, shown.get("model").getAsString());
             assertEquals("minecraft:item/" + vanilla, model.getAsJsonObject("fallback").get("model").getAsString());
             assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/mycel/" + item + ".json")));
         }
+    }
+
+    /** Of single faces; the client takes only elements between -16 and 32 and pictures that are there. */
+    @Test
+    void theMushroomIsASoundModel() throws Exception {
+        var model = JsonParser.parseString(Files.readString(ASSETS.resolve("models/item/mycel/mushroom_solid.json"))).getAsJsonObject();
+        var picture = ImageIO.read(ASSETS.resolve("textures/item/mycel/mushroom_solid.png").toFile());
+        assertTrue(model.getAsJsonArray("elements").size() > 100);
+        for (var each : model.getAsJsonArray("elements")) {
+            var faces = each.getAsJsonObject().getAsJsonObject("faces");
+            assertEquals(1, faces.size());
+            for (var face : faces.entrySet()) {
+                var uv = face.getValue().getAsJsonObject().getAsJsonArray("uv");
+                int x = (int) Math.round(uv.get(0).getAsDouble() / 16 * picture.getWidth());
+                int y = (int) Math.round(uv.get(1).getAsDouble() / 16 * picture.getHeight());
+                assertEquals(255, picture.getRGB(x, y) >>> 24, "a hole in the picture at " + x + " " + y);
+            }
+        }
+    }
+
+    /** Every dream has questions that can be asked with the keys, and answers to them. */
+    @Test
+    void dreamsAreComplete() throws Exception {
+        var talks = config().getMapList("mycelium.dream.talks");
+        assertTrue(talks.size() >= 2);
+        for (Map<?, ?> talk : talks) {
+            assertFalse(((List<?>) talk.get("greeting")).isEmpty());
+            assertFalse(((List<?>) talk.get("farewell")).isEmpty());
+            List<?> questions = (List<?>) talk.get("questions");
+            assertTrue(!questions.isEmpty() && questions.size() <= 5);
+            for (Object question : questions) {
+                assertFalse(((Map<?, ?>) question).get("ask").toString().isBlank());
+                assertFalse(((List<?>) ((Map<?, ?>) question).get("reply")).isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void dreamsAreRareUntilHalfAndCertainInTheEnd() {
+        var dream = new MyceliumSettings.Dream(true, 10, 50, "", List.of());
+        assertEquals(10, dream.chance(0), 0.001);
+        assertEquals(10, dream.chance(50), 0.001);
+        assertEquals(55, dream.chance(75), 0.001);
+        assertEquals(100, dream.chance(100), 0.001);
     }
 
     /** Everything the windows of the mycelium look up by id. */

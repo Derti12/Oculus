@@ -45,7 +45,7 @@ resource-pack:
 `Terminal` — корпус и экран, `Vault` и `Bank` — корпус и экран банка, `Office` — отделение
 банка для игроков без импланта, `Hud` —
 таблички, буквы и лица Люми, `Heat` — шкала нагрева и пот, `Holo` — голограммы: досье, уведомления, доска
-контрактов, `Guard` — дубинка, наручники и паяльник механика, `Npc` — механик и шрифт разговора с ним, `Mycel` — окна мицелия. Запуск из папки проекта:
+контрактов, `Guard` — дубинка, наручники и паяльник механика, `Npc` — механик и шрифт разговора с ним, `Mycel` — окна мицелия и темнота сна, `Shroom` — объёмный гриб. Запуск из папки проекта:
 
 ```
 java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java resourcepack <папка для превью>
@@ -71,6 +71,8 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Шейдер имплантации | `post_effect/implant_blur.json` |
 | Помехи при сбое | `post_effect/glitch.json` |
 | Начало новой стадии мицелия | `post_effect/mycelium.json` |
+| Объёмный гриб (в руках, на земле, в сценах) | `models/item/mycel/mushroom_solid.json`, собирает `tools/Shroom.java`; в инвентаре гриб плоский |
+| Сон: темнота, веки, искры | `dream/void`, `dream/lid`, `dream/spark` в `items/`, `models/item/`, `textures/item/` |
 | Синий гриб и настойка | `textures/item/mycel/` (`…_detail.png`; рисунки 16×16 буквами в `tools/Mycel.java`, в стиле самой игры); их показывают `warped_fungus.json` и `dragon_breath.json` в `assets/minecraft/items/` |
 
 Основной слой иконки (`vault.png`) окрашивается в цвет темы: плагин передаёт его в

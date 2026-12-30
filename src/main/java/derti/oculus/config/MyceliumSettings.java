@@ -38,6 +38,7 @@ public record MyceliumSettings(
         Marks marks,
         Cough cough,
         int memorySize,
+        Dream dream,
         @Nullable Key postEffect,
         Gui gui,
         Map<String, SoundSpec> sounds
@@ -57,6 +58,32 @@ public record MyceliumSettings(
     public record Cough(int food, int cooldownSeconds) {
     }
 
+    /**
+     * What the infected dream of.
+     *
+     * @param rareChance percent of the nights with a dream, as long as the infection is not more than {@code rareUntil} percent
+     * @param talks      in the order in which one player dreams them
+     */
+    public record Dream(boolean enabled, int rareChance, int rareUntil, String name, List<Talk> talks) {
+
+        /** In percent: rare at first, then more and more, always at the end. */
+        public double chance(double infection) {
+            if (infection >= 100) {
+                return 100;
+            }
+            return rareChance + (100.0 - rareChance) * Math.clamp((infection - rareUntil) / Math.max(1.0, 100 - rareUntil), 0, 1);
+        }
+    }
+
+    public record Talk(List<String> greeting, List<Question> questions, List<String> farewell) {
+    }
+
+    public record Question(String ask, List<String> reply) {
+    }
+
+    /** The answers have a number key each. */
+    private static final int QUESTIONS = 5;
+
     /** @param icons by what they stand for, see {@link #ICONS}; their slots are drawn on the background */
     public record Gui(Map<String, String> titles, Map<String, IconSpec> icons, TextColor primary, TextColor secondary, TextColor muted) {
 
@@ -72,7 +99,8 @@ public record MyceliumSettings(
     public static final List<String> ICONS = List.of("status", "sense", "whisper", "mark", "cough", "memory", "network", "close",
             "entry-whisper", "entry-death", "entry-joined", "entry-mark", "entry-mark-own", "member", "member-away", "empty");
     public static final List<String> TITLES = List.of("main", "memory", "marks", "network");
-    public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "mark", "cough", "calm");
+    public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "mark", "cough", "calm",
+            "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-heart", "dream-wake", "dream-breath");
 
     public @Nullable SoundSpec sound(String id) {
         return sounds.get(id);
@@ -137,11 +165,47 @@ public record MyceliumSettings(
                         reader.intIn(b + ".marks.days", 7, 1, 3650), reader.intIn(b + ".marks.range", 32, 4, 128)),
                 new Cough(food(reader, "cough", 4), reader.intIn(b + ".cough.cooldown-seconds", 600, 0, 1_000_000)),
                 reader.intIn(b + ".memory-size", 100, 1, 1000),
+                new Dream(reader.config().getBoolean(b + ".dream.enabled", true), reader.intIn(b + ".dream.rare-chance", 10, 0, 100),
+                        reader.intIn(b + ".dream.rare-until", 50, 0, 99), reader.string(b + ".dream.name", "???"), talks(reader, b + ".dream.talks")),
                 effect.isBlank() ? null : reader.key(effect, b + ".post-effect"),
                 new Gui(titles, icons, reader.color(b + ".gui.colors.primary", TextColor.color(0x9FE0FF)),
                         reader.color(b + ".gui.colors.secondary", TextColor.color(0x7F9FD0)),
                         reader.color(b + ".gui.colors.muted", TextColor.color(0x50629A))),
                 sounds);
+    }
+
+    private static List<Talk> talks(ConfigReader reader, String path) {
+        List<Talk> talks = new ArrayList<>();
+        for (Map<?, ?> each : reader.config().getMapList(path)) {
+            List<Question> questions = new ArrayList<>();
+            if (each.get("questions") instanceof List<?> written) {
+                for (Object question : written) {
+                    if (question instanceof Map<?, ?> map && map.get("ask") != null && !texts(map.get("reply")).isEmpty()) {
+                        questions.add(new Question(map.get("ask").toString(), texts(map.get("reply"))));
+                    } else {
+                        reader.warn(path, "a question needs 'ask' and 'reply', ignored: " + question);
+                    }
+                }
+            }
+            if (questions.isEmpty()) {
+                reader.warn(path, "a dream without questions, ignored");
+                continue;
+            }
+            if (questions.size() > QUESTIONS) {
+                reader.warn(path, "a dream has more than " + QUESTIONS + " questions, the rest is ignored");
+                questions = questions.subList(0, QUESTIONS);
+            }
+            talks.add(new Talk(texts(each.get("greeting")), List.copyOf(questions), texts(each.get("farewell"))));
+        }
+        return List.copyOf(talks);
+    }
+
+    /** One text or several ones. */
+    private static List<String> texts(@Nullable Object written) {
+        if (written == null) {
+            return List.of();
+        }
+        return written instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of(written.toString());
     }
 
     private static int food(ConfigReader reader, String what, int usual) {

@@ -872,6 +872,11 @@ public final class NpcManager implements Listener {
         }
     }
 
+    /** Whether the player talks to somebody. */
+    boolean talks(Player player) {
+        return conversations.containsKey(player.getUniqueId());
+    }
+
     /** Runs it now or, when the player looks through the camera of a conversation, soon after that. */
     public void afterTalk(Player player, Runnable action) {
         if (conversations.containsKey(player.getUniqueId())) {

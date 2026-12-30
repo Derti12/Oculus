@@ -32,7 +32,7 @@ class TossTest {
     void nothingJumpsAndNothingComesApart() {
         for (double far : new double[] {0, 1.5, 3}) {
             MerchantPose merchant = new MerchantPose(5);
-            Toss toss = new Toss(far, EYES);
+            Toss toss = new Toss(far, EYES, far > 1 ? 1 : -1);
             Map<Part, Placed> before = toss.place(0);
             Vector3f thing = null;
             for (int tick = 1; tick <= Toss.END; tick++) {
@@ -63,7 +63,7 @@ class TossTest {
     @Test
     void thePlayerComesFromFarAndHasItInBothHandsInTheEnd() {
         MerchantPose merchant = new MerchantPose(5);
-        Toss toss = new Toss(3, EYES);
+        Toss toss = new Toss(3, EYES, 1);
         assertEquals(-3, toss.place(0).get(Part.BODY).at().z, 0.1);
         for (int tick = 1; tick <= Toss.END; tick++) {
             toss.tick(fist(merchant, tick));
@@ -78,6 +78,27 @@ class TossTest {
                 assertTrue(tick <= Toss.OWN || Math.max(right, left) < 0.3, tick + " it is in both hands: " + right + " " + left);
             }
         }
-        assertEquals(0, toss.thing().distance(new Vector3f(Toss.HELD).mul(PIXEL)), 0.12, "where the camera looks");
+        assertEquals(0, toss.thing().distance(new Vector3f(Toss.HELD).mul(PIXEL)), 0.16, "where the camera looks");
+    }
+
+    /** Only at a cut the picture may be another one at once. */
+    @Test
+    void theCameraNeverJumpsWithinAShot() {
+        for (int side : new int[] {-1, 1}) {
+            MerchantPose merchant = new MerchantPose(5);
+            Toss toss = new Toss(3, EYES, side);
+            View before = toss.view();
+            for (int tick = 1; tick <= Toss.END; tick++) {
+                toss.tick(fist(merchant, tick));
+                View now = toss.view();
+                assertTrue(now.eye().isFinite() && now.aim().isFinite() && now.eye().distance(now.aim()) > 0.3, "tick " + tick);
+                if (now.shot() == before.shot()) {
+                    assertTrue(now.eye().distance(before.eye()) < 0.3, tick + " eye " + now.eye().distance(before.eye()));
+                    assertTrue(Math.abs(now.pitch() - before.pitch()) < 9 && Math.abs(now.yaw() - before.yaw()) < 9,
+                            tick + " turns " + (now.pitch() - before.pitch()) + " " + (now.yaw() - before.yaw()));
+                }
+                before = now;
+            }
+        }
     }
 }

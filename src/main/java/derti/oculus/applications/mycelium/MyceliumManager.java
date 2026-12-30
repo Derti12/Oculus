@@ -160,6 +160,18 @@ public final class MyceliumManager implements Listener {
         return to <= from ? 1 : Math.clamp((infection.growth(now()) - from) / (double) (to - from), 0.0, 1.0);
     }
 
+    /** How much of the body belongs to it, from 0 to 100. */
+    public double percent(UUID playerId) {
+        long whole = settings().growth().deep();
+        Infection infection = infection(playerId);
+        return !infection.infected() ? 0 : whole <= 0 ? 100 : Math.min(100, infection.growth(now()) * 100.0 / whole);
+    }
+
+    /** Whether it can speak to the player in their sleep; a tincture keeps it quiet. */
+    public boolean dreams(UUID playerId) {
+        return settings().enabled() && infection(playerId).infected() && !infection(playerId).calm(now());
+    }
+
     /** Whether the player has the interface of the mycelium, also while it is calm. */
     public boolean hasInterface(Player player) {
         return settings().enabled() && stage(player.getUniqueId()).atLeast(Stage.BLOOM);

@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The camera of a conversation: an empty display that only this player's client knows about. It
@@ -40,6 +41,7 @@ final class TalkCamera {
 
     /** The client learns about the display first and looks through it then. */
     private static final int WARM_UP = 3;
+    private static final int HANDOVER = 3;
     /** Ticks the client is behind the server. */
     private static final int LAG = 3;
     /** Angles travel in 1/256 of a turn; what stands in front of the camera must have exactly the same. */
@@ -67,6 +69,9 @@ final class TalkCamera {
     private final Vector way;
     private final Vector open;
     private Location scene;
+    private @Nullable FilmCamera film;
+    /** Ticks until the usual camera is where the scene has ended. */
+    private int handover;
     private boolean still;
     /** The nearest the camera may come to a head, and to the middle between two people compared with the usual. */
     private static final double NEAREST = 0.95;
@@ -279,60 +284,44 @@ final class TalkCamera {
 
     // ── a scene ──────────────────────────────────────────────────
 
-    /** Is there at once. @param drifts whether it goes on slowly then */
-    void cut(Location place, boolean drifts) {
-        scene(place, 2, !drifts);
-        cut = true;
-        display.setTeleportDuration(0);
-    }
-
-    void glide(Location place, int ticks) {
-        scene(place, ticks, true);
-        cut = false;
-        display.setTeleportDuration(LAG);
-    }
-
-    private void scene(Location place, int ticks, boolean stays) {
-        from = now();
-        fromEyes = false;
+    /** The scene says where it is in every tick. @param cut another picture than before */
+    void film(Location place, boolean cut) {
+        if (film == null) {
+            film = new FilmCamera(viewer, packets);
+            cut = true;
+        }
+        handover = 0;
+        film.move(place, cut);
         shot = Shot.SCENE;
-        zoom = NpcCard.ZOOM_USUAL;
         scene = place;
-        to = place;
-        still = stays;
+        zoom = NpcCard.ZOOM_USUAL;
+    }
+
+    /** From where the scene has ended the usual camera goes on. */
+    void endFilm() {
+        if (film == null) {
+            return;
+        }
+        from = exact(scene.clone());
+        to = from;
+        still = true;
+        cut = false;
+        fromEyes = false;
+        glideTicks = 0;
         glideAge = 0;
-        glideTicks = ticks;
         driftAge = 0;
+        display.setTeleportDuration(0);
+        display.teleport(from);
+        handover = HANDOVER;
     }
 
     Vector way() {
         return way.clone();
     }
 
-    Location both() {
-        return wide.clone();
-    }
-
-    /** Both, from farther away. */
-    Location approach() {
-        return zoomed(Shot.WIDE, NpcCard.ZOOM_MIN);
-    }
-
-    /** The other one alone; the player is not in the picture. */
-    Location merchant() {
-        return mechanic(npcFeet, way, open, 44, frame.distance, frame.look, frame.rise, npc);
-    }
-
-    /** The whole player, a little from the front. */
-    Location catching() {
-        return mechanic(feet, way.clone().multiply(-1), open, 50, 2.3, 1.2, 0.1, wide);
-    }
-
-    /** As the player sees it. */
-    Location own(Vector aim) {
-        Location place = feet.clone().add(way.clone().multiply(0.12)).add(0, EYES, 0);
-        place.setDirection(aim.clone().subtract(place.toVector()));
-        return exact(place);
+    /** To the side where there is room for the camera. */
+    Vector open() {
+        return open.clone();
     }
 
     Vector eyesOfOther() {
@@ -344,6 +333,16 @@ final class TalkCamera {
             packets.look(viewer, display);
         }
         if (age <= WARM_UP) {
+            return;
+        }
+        if (handover > 0) {
+            if (--handover > 0) {
+                return; // it stands still until somebody looks through it
+            }
+            display.setTeleportDuration(cut ? 0 : LAG);
+            packets.look(viewer, display);
+            dropFilm();
+        } else if (film != null) {
             return;
         }
         if (!arrived()) {
@@ -381,7 +380,7 @@ final class TalkCamera {
     }
 
     boolean arrived() {
-        return age > WARM_UP && glideAge >= glideTicks + LAG + 1;
+        return age > WARM_UP && film == null && glideAge >= glideTicks + LAG + 1;
     }
 
     /** Whether he may speak: on the way between two shots he does, but not while the player still leaves their own eyes. */
@@ -420,7 +419,15 @@ final class TalkCamera {
         if (age >= WARM_UP) {
             packets.restore(viewer);
         }
+        dropFilm();
         discard();
+    }
+
+    private void dropFilm() {
+        if (film != null) {
+            film.remove();
+            film = null;
+        }
     }
 
     /** For a player who has left: there is nobody to give the eyes back to. */

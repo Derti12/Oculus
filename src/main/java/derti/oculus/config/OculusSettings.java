@@ -36,6 +36,7 @@ public record OculusSettings(
         PackHostSettings packHost,
         VirusSettings virus,
         MyceliumSettings mycelium,
+        NightmareSettings nightmare,
         DossierSettings dossier,
         NoticeSettings notices,
         HeatSettings heat,

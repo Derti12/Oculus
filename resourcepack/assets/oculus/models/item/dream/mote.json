@@ -1,0 +1,6 @@
+{
+  "textures": { "all": "oculus:item/dream/mote", "particle": "oculus:item/dream/mote" },
+  "elements": [
+    { "from": [7, 7, 7], "to": [9, 9, 9], "light_emission": 9, "shade": false, "faces": { "north": { "uv": [0, 0, 16, 16], "texture": "#all" }, "south": { "uv": [0, 0, 16, 16], "texture": "#all" }, "west": { "uv": [0, 0, 16, 16], "texture": "#all" }, "east": { "uv": [0, 0, 16, 16], "texture": "#all" }, "up": { "uv": [0, 0, 16, 16], "texture": "#all" }, "down": { "uv": [0, 0, 16, 16], "texture": "#all" } } }
+  ]
+}

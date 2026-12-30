@@ -72,6 +72,7 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Помехи при сбое | `post_effect/glitch.json` |
 | Начало новой стадии мицелия | `post_effect/mycelium.json` |
 | Сон: темнота, веки, искры | `dream/void`, `dream/lid`, `dream/spark` в `items/`, `models/item/`, `textures/item/` |
+| Кошмар: кресло, круг прожектора, имплант, дыра от него, пылинки | `dream/seat`, `dream/spotlight`, `dream/implant`, `dream/hole`, `dream/mote` там же; ткань `velvet.png`, `velvet_back.png` |
 | Тень | `npc/shadow_1` … `npc/shadow_4` в `items/`, `models/item/`; кожа `textures/item/npc/shadow_*.png`, от едва заметной до полной |
 | Грибы на окнах Oculus | `textures/gui/growth_1…3.png` и `growth_bank_1…3.png` |
 | Синий гриб и настойка | `textures/item/mycel/` (`…_detail.png`; рисунки 16×16 буквами в `tools/Mycel.java`, в стиле самой игры); их показывают `warped_fungus.json` и `dragon_breath.json` в `assets/minecraft/items/` |

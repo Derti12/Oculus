@@ -3,8 +3,11 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The interface of the mycelium: no casing and no screen, but a dark blue body that has grown around the slots, with
@@ -640,6 +643,7 @@ final class Mycel {
         vanilla("warped_fungus", "oculus_mushroom", "{ \"type\": \"minecraft:model\", \"model\": \"oculus:item/mycel/mushroom\" }");
         vanilla("dragon_breath", "oculus_tincture", "{ \"type\": \"minecraft:model\", \"model\": \"oculus:item/mycel/tincture\" }");
         dream();
+        nightmare();
         shadow();
     }
 
@@ -738,12 +742,136 @@ final class Mycel {
         plain("spark", 0x5BA4F6, "{ \"from\": [7, 7, 7], \"to\": [9, 9, 9], \"light_emission\": 15, \"shade\": false, \"faces\": { " + faces + " } }");
     }
 
-    private static void plain(String name, int color, String elements) throws IOException {
+    /** An empty theater: a seat, the round light of a lamp in front of the camera, and the implant with its wires. */
+    private static void nightmare() throws IOException {
+        // Its front is north; things turn it around.
+        Map<String, String> seat = new LinkedHashMap<>();
+        seat.put("velvet", "dream/velvet");
+        seat.put("back", "dream/velvet_back");
+        seat.put("frame", "dream/seat_frame");
+        StringBuilder parts = new StringBuilder();
+        box(parts, 2, 0, 6, 14, 4.4, 13, "frame", "frame");
+        box(parts, 0.1, 4.4, 1.2, 15.9, 7.2, 12.4, "velvet", "velvet"); // to sit on
+        box(parts, 0.6, 3.6, 2, 15.4, 4.4, 12, "frame", "frame");
+        box(parts, 0.1, 6, 12, 15.9, 19.5, 15, "velvet", "back"); // the back, round at the top
+        box(parts, 0.9, 19.5, 12, 15.1, 21, 15, "velvet", "back");
+        box(parts, 2.2, 21, 12.2, 13.8, 22, 14.8, "velvet", "back");
+        box(parts, 4.6, 22, 12.4, 11.4, 22.6, 14.6, "velvet", "back");
+        for (int side = 0; side < 2; side++) {
+            double x = side * 17.4 - 1.5;
+            box(parts, x, 3, 2.4, x + 1.6, 10.4, 13.4, "back", "back");
+            box(parts, x - 0.2, 10.4, 1.6, x + 1.8, 11.4, 13.6, "frame", "frame");
+        }
+        model("seat", seat, parts.toString());
+        PackGenerator.image("assets/oculus/textures/item/dream/velvet.png", velvet(new int[] {0x7E1A10, 0xA32817, 0xBC331D, 0xD04126}));
+        PackGenerator.image("assets/oculus/textures/item/dream/velvet_back.png", velvet(new int[] {0x5A100B, 0x741A10, 0x862113, 0x982A19}));
+        PackGenerator.image("assets/oculus/textures/item/dream/seat_frame.png", velvet(new int[] {0x150B0A, 0x1E100D, 0x271511, 0x331C15}));
+
+        BufferedImage light = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        Random random = new Random(3);
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                double far = Math.hypot(x - 31.5, y - 31.5) + random.nextDouble() * 0.7;
+                int solid = far > 29.5 ? 255 : far > 28 ? 170 : far > 26.5 ? 80 : 0;
+                light.setRGB(x, y, solid << 24);
+            }
+        }
+        PackGenerator.image("assets/oculus/textures/item/dream/spotlight.png", light);
+        StringBuilder mask = new StringBuilder();
+        for (double[] at : new double[][] {{-16, -16, 32, 4}, {-16, 12, 32, 32}, {-16, 4, 4, 12}, {12, 4, 32, 12}, {4, 4, 12, 12}}) {
+            String texture = at[0] == 4 && at[1] == 4 ? "light" : "black";
+            element(mask, at[0], at[1], 8, at[2], at[3], 8, face("north", texture, 0, 0, 16, 16) + ", " + face("south", texture, 0, 0, 16, 16), "");
+        }
+        Map<String, String> pictures = new LinkedHashMap<>();
+        pictures.put("black", "dream/lid");
+        pictures.put("light", "dream/spotlight");
+        model("spotlight", pictures, mask.toString());
+
+        // In pixels of the body. Its wires are in the head until it is pulled out.
+        StringBuilder implant = new StringBuilder();
+        box(implant, 7.4, 6, 6, 8.6, 10, 10, "metal", "metal");
+        box(implant, 8.6, 6.6, 6.6, 9, 9.4, 9.4, "rim", "rim");
+        element(implant, 9, 7.2, 7.2, 9.3, 8.8, 8.8, all("glow"), "\"light_emission\": 15, \"shade\": false, ");
+        for (double[] wire : new double[][] {{6.7, 9.1, 3.2}, {8.9, 8.4, 2.4}, {7.8, 6.7, 3.9}}) {
+            element(implant, wire[2], wire[1], wire[0], 7.4, wire[1] + 0.45, wire[0] + 0.45, all(wire[2] == 2.4 ? "glow" : "wire"), "");
+        }
+        Map<String, String> colors = new LinkedHashMap<>();
+        colors.put("metal", "dream/implant_metal");
+        colors.put("rim", "dream/implant_rim");
+        colors.put("glow", "dream/implant_glow");
+        colors.put("wire", "dream/implant_wire");
+        model("implant", colors, implant.toString());
+        paint("implant_metal", 0x4A5260);
+        paint("implant_rim", 0x8E9AAC);
+        paint("implant_glow", 0x5FE6FF);
+        paint("implant_wire", 0xB4402E);
+        plain("hole", 0x2A0808, "{ \"from\": [7.9, 6.4, 6.4], \"to\": [8.1, 9.6, 9.6], \"faces\": { " + all("all") + " } }");
+        plain("mote", 0x9A3A22, "{ \"from\": [7, 7, 7], \"to\": [9, 9, 9], \"light_emission\": 9, \"shade\": false, \"faces\": { " + all("all") + " } }");
+    }
+
+    /** Woven, a little lighter towards the top. */
+    private static BufferedImage velvet(int[] ramp) {
+        BufferedImage picture = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        Random random = new Random(ramp[0]);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                boolean edge = x == 0 || x == 15 || y == 15;
+                int shade = edge ? 0 : y == 0 || y == 1 && x % 3 != 0 ? 3 : (x + y / 3) % 4 == 0 ? 1 : 2;
+                shade = Math.max(0, shade - (random.nextInt(9) == 0 || y > 11 && !edge && random.nextInt(3) == 0 ? 1 : 0));
+                picture.setRGB(x, y, 0xFF000000 | ramp[shade]);
+            }
+        }
+        return picture;
+    }
+
+    /** @param front of the sides that are seen from the front and from above, {@code back} of the others */
+    private static void box(StringBuilder out, double x0, double y0, double z0, double x1, double y1, double z1, String front, String back) {
+        element(out, x0, y0, z0, x1, y1, z1, String.join(", ", face("north", front, 0, 0, 16, 16), face("up", front, 0, 0, 16, 16), face("south", back, 0, 0, 16, 16),
+                face("west", back, 0, 0, 4, 16), face("east", back, 12, 0, 16, 16), face("down", back, 0, 0, 16, 16)), "");
+    }
+
+    private static void element(StringBuilder out, double x0, double y0, double z0, double x1, double y1, double z1, String faces, String more) {
+        out.append(out.isEmpty() ? "" : ",\n        ").append(String.format(Locale.ROOT,
+                "{ \"from\": [%.2f, %.2f, %.2f], \"to\": [%.2f, %.2f, %.2f], %s\"faces\": { %s } }", x0, y0, z0, x1, y1, z1, more, faces));
+    }
+
+    private static String face(String side, String texture, int u0, int v0, int u1, int v1) {
+        return "\"%s\": { \"uv\": [%d, %d, %d, %d], \"texture\": \"#%s\" }".formatted(side, u0, v0, u1, v1, texture);
+    }
+
+    private static String all(String texture) {
+        return Stream.of("north", "south", "west", "east", "up", "down").map(side -> face(side, texture, 0, 0, 16, 16)).collect(Collectors.joining(", "));
+    }
+
+    /** One color. */
+    private static void paint(String name, int color) throws IOException {
         BufferedImage picture = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         for (int i = 0; i < 256; i++) {
             picture.setRGB(i % 16, i / 16, 0xFF000000 | color);
         }
         PackGenerator.image("assets/oculus/textures/item/dream/" + name + ".png", picture);
+    }
+
+    private static void model(String name, Map<String, String> textures, String elements) throws IOException {
+        String particle = textures.values().iterator().next();
+        PackGenerator.write("assets/oculus/models/item/dream/" + name + ".json", """
+                {
+                  "textures": { %s, "particle": "oculus:item/%s" },
+                  "elements": [
+                    %s
+                  ]
+                }
+                """.formatted(textures.entrySet().stream().map(each -> "\"" + each.getKey() + "\": \"oculus:item/" + each.getValue() + "\"")
+                .collect(Collectors.joining(", ")), particle, elements));
+        PackGenerator.write("assets/oculus/items/dream/" + name + ".json", """
+                {
+                  "model": { "type": "minecraft:model", "model": "oculus:item/dream/%s" }
+                }
+                """.formatted(name));
+    }
+
+    private static void plain(String name, int color, String elements) throws IOException {
+        paint(name, color);
         PackGenerator.write("assets/oculus/models/item/dream/" + name + ".json", """
                 {
                   "textures": { "all": "oculus:item/dream/%1$s", "particle": "oculus:item/dream/%1$s" },

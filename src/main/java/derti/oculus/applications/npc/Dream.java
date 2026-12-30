@@ -16,35 +16,25 @@ import org.bukkit.Color;
 import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.Particle;
-import org.bukkit.WeatherType;
-import org.bukkit.block.data.type.Bed;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A dream of somebody who carries the mycelium: darkness, the mushroom that comes and answers questions with riddles,
- * and waking up with a start. The player stands beside the bed all the time. The darkness is a black box high above
- * the world, where nothing else is; only their client looks there.
+ * A dream of somebody who carries the mycelium: darkness, and the mushroom that comes, answers questions with riddles
+ * and flies into their head.
  */
-final class Dream {
+final class Dream extends Vision {
 
-    private enum Phase { FLOATING, TALKING, GOING, WAKING }
+    private enum Phase { FLOATING, TALKING, GOING }
 
-    /** Above the highest block, so that neither clouds nor buildings are in the box. */
-    private static final int ABOVE = 70;
-    /** The client learns about the things before it looks at them. */
-    private static final int WARM_UP = 3;
     private static final int SPARKS = 44;
     private static final int SPARK_STEP = 30;
-    /** The box is a model of three blocks. */
-    private static final float BOX = 7.5f;
     private static final float LID_AT = 0.16f;
     private static final int REFRESH = 10;
     private static final int CLICK_GAP = 6;
@@ -53,10 +43,6 @@ final class Dream {
     private static final int MENU_TIMEOUT = 60 * 20;
     private static final int ANSWER_WIDTH = 190;
     private static final float ANGLE = 360f / 256;
-    private static final double BED = 0.5625;
-    private static final double[] WAKING_ANGLES = {38, 55, 20, 70, 0, -25, 90, -50, 115, -80};
-    private static final double WAKING_FAR = 2.5;
-    private static final double WAKING_NEAREST = 1.2;
 
     private static final Particle.DustOptions BRIGHT = new Particle.DustOptions(Color.fromRGB(0x86CCFF), 0.5f);
     private static final Particle.DustOptions DEEP = new Particle.DustOptions(Color.fromRGB(0x3F7BE6), 0.7f);
@@ -64,34 +50,18 @@ final class Dream {
     private static final TalkLook LOOK = new TalkLook(TalkStyle.OCULUS, TextColor.color(0x3C82CF), TextColor.color(0x86CCFF),
             NamedTextColor.WHITE, TextColor.color(0x7F9FD0), TextColor.color(0xC4E6FB), TextColor.color(0x0A1030), TextColor.color(0x5BA4F6));
 
-    private final JavaPlugin plugin;
-    private final Player player;
     private final MyceliumSettings settings;
     private final MyceliumSettings.Talk talk;
     private final double lettersPerSecond;
     private final String hint;
-    private final SkinLibrary skins;
-    private final String models;
-    private final ActionBar actionBar;
-    private final CameraPackets packets;
-    private final FilmCamera camera;
-    private final @Nullable Location bed;
-    private final Location stood;
-    private final int slot;
-    private final boolean ignored;
 
     private final DreamPath path = new DreamPath();
-    /** What the player looks from in the dark. */
-    private final Location eyes;
-    private final Stage dark;
     private final ItemDisplay thing;
     private final List<ItemDisplay> lids = new ArrayList<>();
     private final List<ItemDisplay> sparks = new ArrayList<>();
     private final Interaction clicks;
 
     private Phase phase = Phase.FLOATING;
-    private int age;
-    private boolean looking;
     // the conversation
     private final List<MyceliumSettings.Question> left;
     private final Deque<Markup> lines = new ArrayDeque<>();
@@ -108,52 +78,24 @@ final class Dream {
     private @Nullable TalkScreen screen;
     private int menuAge;
     private int clickedAt;
-    // waking up
-    private @Nullable Waking waking;
-    private @Nullable Stage room;
-    private double angle;
     private boolean forward;
     private boolean backward;
     private boolean jump;
-    private boolean sneak;
 
-    /** @param bed where the player has slept; {@code null}: they wake up on the ground */
-    Dream(JavaPlugin plugin, Player player, @Nullable Location bed, MyceliumSettings settings, MyceliumSettings.Talk talk,
-          double lettersPerSecond, String hint, SkinLibrary skins, ActionBar actionBar, CameraPackets packets) {
-        this.plugin = plugin;
-        this.player = player;
-        this.bed = bed;
+    Dream(JavaPlugin plugin, Player player, MyceliumSettings settings, MyceliumSettings.Talk talk,
+          double lettersPerSecond, String hint, ActionBar actionBar, CameraPackets packets) {
+        // The answers hang there at such angles.
+        super(plugin, player, Math.round(Location.normalizeYaw(player.getLocation().getYaw()) / ANGLE) * ANGLE, new Vector3f(), actionBar, packets);
         this.settings = settings;
         this.talk = talk;
         this.lettersPerSecond = lettersPerSecond;
         this.hint = hint;
-        this.skins = skins;
-        this.actionBar = actionBar;
-        this.packets = packets;
-        models = skins.wear(Conversation.skin(player));
         left = new ArrayList<>(talk.questions());
-        stood = player.getLocation();
-        slot = player.getInventory().getHeldItemSlot();
-        ignored = player.isSleepingIgnored();
         Input input = player.getCurrentInput();
         forward = input.isForward();
         backward = input.isBackward();
         jump = input.isJump();
-        sneak = input.isSneak();
 
-        player.closeInventory();
-        player.clearActiveItem();
-        player.getInventory().setHeldItemSlot(Conversation.NEUTRAL_SLOT);
-        player.setSleepingIgnored(true); // the others can still sleep through the night
-        player.setPlayerWeather(WeatherType.CLEAR); // rain falls up there too
-        actionBar.hold(player);
-        actionBar.held(player, Component.empty());
-
-        eyes = stood.clone();
-        eyes.setY(Math.max(stood.getWorld().getMaxHeight(), stood.getY()) + ABOVE);
-        eyes.setRotation(Math.round(Location.normalizeYaw(stood.getYaw()) / ANGLE) * ANGLE, 0); // the answers hang there at such angles
-        dark = new Stage(plugin, player, eyes);
-        dark.move(dark.thing(SkinLibrary.item("dream/void")), new Vector3f(), new Quaternionf(), new Vector3f(BOX), 0);
         for (int i = 0; i < 2; i++) {
             lids.add(dark.thing(SkinLibrary.item("dream/lid")));
         }
@@ -164,9 +106,8 @@ final class Dream {
         thing = dark.thing(SkinLibrary.item("mycel/mushroom"));
         dark.brightness(new Display.Brightness(15, 15));
         drawLids(0);
-        camera = new FilmCamera(player, packets);
         // Near the player, or the server would take no click on it; their client believes that it is around the camera.
-        clicks = stood.getWorld().spawn(stood, Interaction.class, created -> {
+        clicks = stood().getWorld().spawn(stood(), Interaction.class, created -> {
             created.setVisibleByDefault(false);
             created.setPersistent(false);
             created.setInteractionWidth(3);
@@ -175,56 +116,31 @@ final class Dream {
         player.showEntity(plugin, clicks);
     }
 
-    Player player() {
-        return player;
-    }
-
-    Location stood() {
-        return stood;
-    }
-
     // ── time ─────────────────────────────────────────────────────
 
-    /** @return false when it is over */
-    boolean tick() {
-        age++;
-        if (age < WARM_UP) {
-            return true;
-        }
-        if (phase == Phase.WAKING) {
-            return wake();
-        }
+    @Override
+    boolean film() {
         path.tick();
-        float yaw = eyes.getYaw() + path.yaw();
         Location eye = dark.world(path.eye());
-        eye.setRotation(yaw, path.pitch());
+        eye.setRotation(place.getYaw() + path.yaw(), path.pitch());
         if (phase != Phase.TALKING || !looking || path.age() <= DreamPath.TALKS + 1) {
             camera.move(eye, !looking);
         }
         looking = true;
-        if (age % 10 == 0) {
-            FilmCamera.pretend(player, clicks, eyes.clone().subtract(0, 1.5, 0));
+        if (age() % 10 == 0) {
+            FilmCamera.pretend(player, clicks, place.clone().subtract(0, 1.5, 0));
         }
         drawLids(2);
         drawSparks();
         drawThing();
         hear();
-        switch (phase) {
-            case FLOATING -> {
-                if (path.talks()) {
-                    phase = Phase.TALKING;
-                    say(talk.greeting(), this::ask);
-                }
-            }
-            case TALKING -> talk();
-            default -> {
-                if (path.gone() >= DreamPath.OVER) {
-                    startle();
-                    return phase == Phase.WAKING;
-                }
-            }
+        if (phase == Phase.TALKING) {
+            talk();
+        } else if (phase == Phase.FLOATING && path.talks()) {
+            phase = Phase.TALKING;
+            say(talk.greeting(), this::ask);
         }
-        return true;
+        return path.gone() < DreamPath.OVER;
     }
 
     private void hear() {
@@ -247,12 +163,13 @@ final class Dream {
         }
     }
 
-    /** Where the player hears it: their ears are at the camera. */
+    @Override
+    @Nullable SoundSpec sound(String id) {
+        return settings.sound(id);
+    }
+
     private void play(String id, float pitch) {
-        @Nullable SoundSpec sound = settings.sound(id);
-        if (sound != null) {
-            sound.play(player, phase == Phase.WAKING || eyes.getWorld() != player.getWorld() ? stood : eyes, sound.pitch() * pitch);
-        }
+        play(id, new Vector3f(), pitch);
     }
 
     // ── what is seen in the dark ─────────────────────────────────
@@ -376,7 +293,7 @@ final class Dream {
             return;
         }
         menuAge = 0;
-        screen = new TalkScreen(plugin, player, eyes, LOOK, true);
+        screen = new TalkScreen(plugin, player, place, LOOK, true);
         screen.openMenu(left.stream().map(question -> Text.fit(question.ask(), ANSWER_WIDTH)).toList(), 0);
     }
 
@@ -414,89 +331,12 @@ final class Dream {
         path.go();
     }
 
-    // ── waking up ────────────────────────────────────────────────
-
-    /** Out of the dark into the room. When there is no place for a camera, the player just opens their eyes. */
-    private void startle() {
-        phase = Phase.WAKING;
-        closeMenu();
-        actionBar.held(player, Component.empty());
-        Location floor = floor();
-        Stage around = new Stage(plugin, player, floor);
-        waking = new Waking(slept() ? BED : 0, around.local(stood.toVector()).x);
-        double best = 0;
-        for (double each : WAKING_ANGLES) {
-            double room = Math.min(free(around, waking, each), free(around, waking.standing(), each));
-            if (room > best + 0.15) {
-                best = room;
-                angle = each;
-            }
-        }
-        if (best < WAKING_NEAREST) {
-            waking = null;
-            play("dream-wake", 1);
-            return;
-        }
-        room = around;
-        room.body(skins, skins.ready(models) ? models : SkinLibrary.USUAL);
-        if (floor.getBlock().getLightLevel() < 6) { // at night nobody would see anything
-            room.brightness(new Display.Brightness(6, floor.getBlock().getLightFromSky()));
-        }
-        room.pose(waking.place(room.yaw), 0);
-    }
-
-    private static double free(Stage around, Waking waking, double angle) {
-        Location aim = around.world(waking.aim());
-        return Stage.free(aim, around.world(waking.eye(angle, WAKING_FAR)).toVector().subtract(aim.toVector()));
-    }
-
-    private boolean slept() {
-        return bed != null && bed.getBlock().getBlockData() instanceof Bed;
-    }
-
-    /** Under the middle of the bed, with the way from the pillow to the foot of it. */
-    private Location floor() {
-        if (bed != null && bed.getBlock().getBlockData() instanceof Bed data) {
-            Vector toHead = data.getFacing().getDirection();
-            Location middle = bed.getBlock().getLocation().add(0.5, 0, 0.5).add(toHead.clone().multiply(data.getPart() == Bed.Part.HEAD ? -0.5 : 0.5));
-            return middle.setDirection(toHead.multiply(-1));
-        }
-        Location ground = stood.clone();
-        ground.setPitch(0);
-        return ground;
-    }
-
-    private boolean wake() {
-        if (waking == null || room == null) {
-            return false;
-        }
-        waking.tick();
-        int now = waking.age();
-        if (now <= 2) { // the client learns about the body; it is still dark
-            return true;
-        }
-        View view = View.of(0, waking.eye(angle, WAKING_FAR), waking.aim());
-        camera.move(room.world(view), now == 3);
-        if (now == 4) {
-            dark.clear();
-        }
-        room.pose(waking.place(room.yaw), 2);
-        if (now == Waking.STARTS) {
-            play("dream-wake", 1);
-        } else if (waking.inhales()) {
-            play("dream-breath", 0.95f + 0.1f * ThreadLocalRandom.current().nextFloat());
-        }
-        if (now > Waking.STARTS && now < Waking.LEAVES && now % 22 == 0) {
-            play("dream-heart", 1);
-        }
-        return now < Waking.END;
-    }
-
     // ── input ────────────────────────────────────────────────────
 
+    @Override
     void click() {
-        boolean held = age - clickedAt < CLICK_GAP;
-        clickedAt = age;
+        boolean held = age() - clickedAt < CLICK_GAP;
+        clickedAt = age();
         if (!held) {
             confirm();
         }
@@ -521,7 +361,7 @@ final class Dream {
         }
     }
 
-    /** The wheel or a number key. */
+    @Override
     void slot(int wanted) {
         if (screen == null || wanted == Conversation.NEUTRAL_SLOT) {
             return;
@@ -540,7 +380,9 @@ final class Dream {
         }
     }
 
+    @Override
     void input(Input input) {
+        super.input(input);
         if (input.isForward() && !forward && screen != null) {
             select(screen.selected() - 1);
         }
@@ -548,49 +390,18 @@ final class Dream {
             select(screen.selected() + 1);
         }
         boolean jumped = input.isJump() && !jump;
-        boolean ducked = input.isSneak() && !sneak;
         forward = input.isForward();
         backward = input.isBackward();
         jump = input.isJump();
-        sneak = input.isSneak();
         if (jumped) {
             confirm();
-        } else if (ducked) {
-            leave();
         }
     }
 
-    /** Wakes up now; when the player does that already, it is over. */
-    private void leave() {
-        lines.clear();
-        line = null;
-        if (phase == Phase.WAKING) {
-            waking = null;
-        } else {
-            startle();
-        }
-    }
-
-    // ── the end ──────────────────────────────────────────────────
-
-    /** Gives the player everything back. @param connected false when they have just left the server */
+    @Override
     void close(boolean connected) {
         closeMenu();
-        player.getInventory().setHeldItemSlot(slot);
-        player.setSleepingIgnored(ignored);
-        actionBar.release(player);
-        if (connected) {
-            player.resetPlayerWeather();
-            if (looking) {
-                packets.restore(player);
-            }
-            camera.remove();
-            player.sendActionBar(Component.empty());
-        }
-        dark.clear();
-        if (room != null) {
-            room.clear();
-        }
+        super.close(connected);
         clicks.remove();
     }
 }

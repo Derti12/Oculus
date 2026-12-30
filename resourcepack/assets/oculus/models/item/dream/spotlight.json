@@ -1,0 +1,10 @@
+{
+  "textures": { "black": "oculus:item/dream/lid", "light": "oculus:item/dream/spotlight", "particle": "oculus:item/dream/lid" },
+  "elements": [
+    { "from": [-16.00, -16.00, 8.00], "to": [32.00, 4.00, 8.00], "faces": { "north": { "uv": [0, 0, 16, 16], "texture": "#black" }, "south": { "uv": [0, 0, 16, 16], "texture": "#black" } } },
+        { "from": [-16.00, 12.00, 8.00], "to": [32.00, 32.00, 8.00], "faces": { "north": { "uv": [0, 0, 16, 16], "texture": "#black" }, "south": { "uv": [0, 0, 16, 16], "texture": "#black" } } },
+        { "from": [-16.00, 4.00, 8.00], "to": [4.00, 12.00, 8.00], "faces": { "north": { "uv": [0, 0, 16, 16], "texture": "#black" }, "south": { "uv": [0, 0, 16, 16], "texture": "#black" } } },
+        { "from": [12.00, 4.00, 8.00], "to": [32.00, 12.00, 8.00], "faces": { "north": { "uv": [0, 0, 16, 16], "texture": "#black" }, "south": { "uv": [0, 0, 16, 16], "texture": "#black" } } },
+        { "from": [4.00, 4.00, 8.00], "to": [12.00, 12.00, 8.00], "faces": { "north": { "uv": [0, 0, 16, 16], "texture": "#light" }, "south": { "uv": [0, 0, 16, 16], "texture": "#light" } } }
+  ]
+}

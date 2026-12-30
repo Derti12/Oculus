@@ -7,6 +7,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import derti.oculus.Permissions;
 import derti.oculus.applications.core.FirmwareManager;
+import derti.oculus.applications.npc.DreamManager;
 import derti.oculus.applications.virus.VirusManager;
 import derti.oculus.config.ConfigManager;
 import derti.oculus.config.Messages;
@@ -24,7 +25,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 
 /**
- * {@code /oculus implant give|remove|check|firmware <player>}. Targets may be offline: the implant is
+ * {@code /oculus implant give|remove|check|firmware|dream <player>}. Targets may be offline: the implant is
  * a stored status, and an offline player's activation sequence plays when they next join.
  */
 public final class ImplantSubCommand implements SubCommand {
@@ -39,10 +40,12 @@ public final class ImplantSubCommand implements SubCommand {
     private final PlayerTargets targets;
     private final FirmwareManager firmware;
     private final VirusManager virus;
+    private final DreamManager dreams;
 
     public ImplantSubCommand(ImplantManager implants, ImplantActivation activation, GuiManager gui,
                              Messages messages, ConfigManager config, PlayerTargets targets,
-                             FirmwareManager firmware, VirusManager virus) {
+                             FirmwareManager firmware, VirusManager virus, DreamManager dreams) {
+        this.dreams = dreams;
         this.virus = virus;
         this.firmware = firmware;
         this.implants = implants;
@@ -60,6 +63,8 @@ public final class ImplantSubCommand implements SubCommand {
                 .then(action("give", this::give))
                 .then(action("remove", this::remove))
                 .then(action("check", this::check))
+                // At once and without a bed, to see it.
+                .then(action("dream", this::dream))
                 .then(Commands.literal("firmware").then(Commands.argument(TARGET, StringArgumentType.word())
                         .suggests(targets.suggestions())
                         .then(Commands.argument("level", IntegerArgumentType.integer(1))
@@ -128,6 +133,12 @@ public final class ImplantSubCommand implements SubCommand {
         }
         messages.send(sender, "implant-removed", player);
         return Command.SINGLE_SUCCESS;
+    }
+
+    private int dream(CommandSender sender, PlayerTargets.Target target) {
+        boolean begun = target.online() != null && dreams.showNightmare(target.online());
+        messages.send(sender, begun ? "implant-dream-shown" : "implant-dream-impossible", Placeholder.unparsed("player", target.name()));
+        return begun ? Command.SINGLE_SUCCESS : 0;
     }
 
     private int check(CommandSender sender, PlayerTargets.Target target) {

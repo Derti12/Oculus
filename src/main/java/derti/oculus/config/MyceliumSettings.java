@@ -103,8 +103,9 @@ public record MyceliumSettings(
      *
      * @param rareChance percent of the nights with a dream, as long as the infection is not more than {@code rareUntil} percent
      * @param talks      in the order in which one player dreams them
+     * @param thoughts   of the player who has just woken up, one of them
      */
-    public record Dream(boolean enabled, int rareChance, int rareUntil, String name, List<Talk> talks) {
+    public record Dream(boolean enabled, int rareChance, int rareUntil, String name, List<Talk> talks, List<String> thoughts) {
 
         /** In percent: rare at first, then more and more, always at the end. */
         public double chance(double infection) {
@@ -140,7 +141,7 @@ public record MyceliumSettings(
             "entry-whisper", "entry-death", "entry-joined", "entry-mark", "entry-mark-own", "member", "member-away", "empty", "tile", "covered");
     public static final List<String> TITLES = List.of("main", "memory", "marks", "network");
     public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "mark", "cough", "calm",
-            "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-heart", "dream-wake", "dream-breath",
+            "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-heart",
             "pick", "feed", "shadow-come", "shadow-voice", "shadow-leave");
 
     public @Nullable SoundSpec sound(String id) {
@@ -208,7 +209,8 @@ public record MyceliumSettings(
                 new Cough(food(reader, "cough", 4), reader.intIn(b + ".cough.cooldown-seconds", 600, 0, 1_000_000)),
                 reader.intIn(b + ".memory-size", 100, 1, 1000),
                 new Dream(reader.config().getBoolean(b + ".dream.enabled", true), reader.intIn(b + ".dream.rare-chance", 10, 0, 100),
-                        reader.intIn(b + ".dream.rare-until", 50, 0, 99), reader.string(b + ".dream.name", "???"), talks(reader, b + ".dream.talks")),
+                        reader.intIn(b + ".dream.rare-until", 50, 0, 99), reader.string(b + ".dream.name", "???"), talks(reader, b + ".dream.talks"),
+                        List.copyOf(reader.config().getStringList(b + ".dream.thoughts"))),
                 new Shadow(reader.config().getBoolean(b + ".shadow.enabled", true), often,
                         Math.max(often, reader.intIn(b + ".shadow.max-minutes", 60, 1, 100_000)), scenes(reader, b + ".shadow.scenes")),
                 new Symbiosis(reader.doubleIn(b + ".symbiosis.sense-factor", 1.5, 1, 10), reader.config().getBoolean(b + ".symbiosis.implant-shade", true),

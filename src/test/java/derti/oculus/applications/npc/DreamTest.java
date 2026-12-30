@@ -77,42 +77,61 @@ class DreamTest {
         assertFalse(path.shown());
     }
 
-    private static Vector3f end(Placed limb, float pixels) {
-        return limb.turn().transform(new Vector3f(0, -pixels * PIXEL, 0)).add(limb.at());
+    /** The nightmare: the picture is calm where it must be, and the implant goes from the temple into the hand. */
+    @Test
+    void theDoubleTearsTheImplantOut() {
+        NightmarePath path = new NightmarePath();
+        assertTrue(path.dark());
+        View last = null;
+        Vector3f implant = null;
+        Map<Part, Placed> before = null;
+        int tugs = 0;
+        for (int tick = 1; tick <= NightmarePath.OVER; tick++) {
+            path.tick();
+            View view = path.view();
+            assertEquals(tick < NightmarePath.LIGHT || tick >= NightmarePath.BLACK, path.dark());
+            assertEquals(tick >= NightmarePath.OWN, view.own());
+            if (last != null && last.shot() == view.shot()) {
+                assertTrue(Math.abs(view.yaw() - last.yaw()) < 14, tick + " the head turns too fast");
+                assertTrue(view.eye().distance(last.eye()) < 0.06, tick + " the camera jumps");
+                if (!view.own()) { // the round light hangs before the camera
+                    assertEquals(last.yaw(), view.yaw(), 0.01);
+                    assertEquals(last.pitch(), view.pitch(), 0.01);
+                }
+            }
+            last = view;
+            tugs += path.tug() > 0 ? 1 : 0;
+            Map<Part, Placed> now = path.placeCopy();
+            for (Part part : Part.USUAL) {
+                assertTrue(path.place().get(part).at().isFinite() && now.get(part).at().isFinite() && now.get(part).turn().isFinite(), tick + " " + part);
+                assertTrue(before == null || now.get(part).at().distance(before.get(part).at()) < 0.4, tick + " jumps: " + part);
+            }
+            before = now;
+            Vector3f at = path.torn().at();
+            assertTrue(implant == null || at.distance(implant) < 0.45, tick + " the implant jumps " + (implant == null ? 0 : at.distance(implant)));
+            implant = at;
+            Vector3f fist = now.get(Part.RIGHT_FOREARM).turn().transform(new Vector3f(0, -6 * PIXEL, 0)).add(now.get(Part.RIGHT_FOREARM).at());
+            if (tick > NightmarePath.SEES) {
+                assertTrue(at.distance(fist) < 0.32, tick + " it is not in the hand: " + at.distance(fist));
+            }
+            if (tick < NightmarePath.TUGS[0]) {
+                assertTrue(at.distance(path.hole().at()) < 0.06, tick + " it is still in the head");
+            }
+            if (tick >= NightmarePath.SEES && tick < NightmarePath.BLACK) {
+                Vector3f way = new Vector3f(view.aim()).sub(view.eye());
+                assertTrue(Math.toDegrees(way.angle(path.hole().at().sub(view.eye()))) < 30, tick + " the player sees it");
+            }
+        }
+        assertEquals(3, tugs);
+        assertTrue(implant.distance(path.hole().at()) > 0.4, "it is out");
+        assertTrue(NightmarePath.OVER < 20 * 16, "short enough to be seen again");
     }
 
     @Test
-    void thePlayerSitsUpHoldsTheChestAndStandsBesideTheBed() {
-        for (double top : new double[] {0, 0.5625}) {
-            for (int side : new int[] {-1, 1}) {
-                Waking waking = new Waking(top, side);
-                Map<Part, Placed> before = waking.place(0);
-                assertTrue(before.get(Part.HEAD).at().z < -0.3, "the head is on the pillow");
-                int breaths = 0;
-                for (int tick = 1; tick <= Waking.END; tick++) {
-                    waking.tick();
-                    breaths += waking.inhales() ? 1 : 0;
-                    Map<Part, Placed> now = waking.place(0);
-                    for (Part part : Part.USUAL) {
-                        assertTrue(now.get(part).at().isFinite() && now.get(part).turn().isFinite(), tick + " " + part);
-                        assertTrue(now.get(part).at().distance(before.get(part).at()) < 0.45, tick + " jumps: " + part);
-                    }
-                    for (String which : List.of("RIGHT_", "LEFT_")) {
-                        assertEquals(0, end(now.get(Part.valueOf(which + "ARM")), 4).distance(now.get(Part.valueOf(which + "FOREARM")).at()), 0.002);
-                        assertEquals(0, end(now.get(Part.valueOf(which + "LEG")), 6).distance(now.get(Part.valueOf(which + "SHIN")).at()), 0.002);
-                        assertTrue(end(now.get(Part.valueOf(which + "SHIN")), 6).y > -0.06, tick + " a foot is in the floor");
-                    }
-                    if (tick > Waking.STARTS + 10) {
-                        Placed body = now.get(Part.BODY);
-                        Vector3f heart = body.turn().transform(new Vector3f(0, 7.5f * PIXEL, 2 * PIXEL)).add(body.at());
-                        assertTrue(end(now.get(Part.RIGHT_FOREARM), 6).distance(heart) < 0.25, tick + " the hand is at the chest");
-                    }
-                    before = now;
-                }
-                assertTrue(breaths >= 5, "breathes heavily: " + breaths);
-                assertEquals(side * 14 * PIXEL, before.get(Part.BODY).at().x, 0.05);
-                assertEquals(1.55, before.get(Part.HEAD).at().y, 0.25);
-            }
-        }
+    void nobodySitsBesideThePlayerAtFirst() {
+        List<NightmarePath.Chair> chairs = NightmarePath.chairs();
+        assertTrue(chairs.stream().anyMatch(chair -> chair.at().distance(new Vector3f()) < 0.001), "the player has a seat");
+        assertTrue(chairs.stream().anyMatch(chair -> chair.at().distance(new Vector3f(NightmarePath.APART, 0, 0)) < 0.001), "the double too");
+        assertFalse(new NightmarePath().copied());
     }
 }

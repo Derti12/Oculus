@@ -1435,7 +1435,7 @@ mycelium:
   cough: { food: 4, cooldown-seconds: 600 }
   # Сколько событий помнит общая память.
   memory-size: 100
-  # Сны заражённых: темнота, гриб, который говорит загадками, и пробуждение. Только с ресурспаком. Настойка сны отгоняет.
+  # Сны заражённых: темнота и гриб, который говорит загадками. Потом игрок просыпается как обычно. Только с ресурспаком. Настойка сны отгоняет.
   # Посмотреть сразу: /oculus mycelium dream <ник>.
   dream:
     enabled: true
@@ -1445,6 +1445,13 @@ mycelium:
     rare-chance: 10
     # Кто говорит во сне.
     name: "Грибница"
+    # Мысль игрока над хотбаром сразу после сна, одна наугад. [] — без неё.
+    thoughts:
+      - "<#8FA8D8><italic>Во рту привкус сырой земли. Я ведь ничего не ел…</italic></#8FA8D8>"
+      - "<#8FA8D8><italic>Под веками всё ещё что-то светится синим…</italic></#8FA8D8>"
+      - "<#8FA8D8><italic>За ухом шевельнулось. Нет… показалось.</italic></#8FA8D8>"
+      - "<#8FA8D8><italic>Голос стих. А дышит кто-то в такт со мной…</italic></#8FA8D8>"
+      - "<#8FA8D8><italic>Под ногтями грязь. Откуда она?..</italic></#8FA8D8>"
     # Сны идут по порядку, после последнего снова первый. В каждом до пяти вопросов; сон кончается, когда заданы все.
     # Можно писать <player>, [pause], [pause:40], [slow], [fast], [normal].
     talks:
@@ -1628,7 +1635,7 @@ mycelium:
     mark:    { key: "minecraft:block.nylium.place",            volume: 0.8,  pitch: 0.8 }
     cough:   { key: "minecraft:entity.panda.sneeze",           volume: 0.7,  pitch: 0.7 }
     calm:    { key: "minecraft:block.amethyst_block.chime",    volume: 0.8,  pitch: 0.7 }
-    # Сон: темнота, огонёк вдали, пролёт, остановка у лица, голос, выбор вопроса, рывок в голову, сердце, вздрог, дыхание.
+    # Сон: темнота, огонёк вдали, пролёт, остановка у лица, голос, выбор вопроса, рывок в голову, сердце.
     dream-fall:   { key: "minecraft:ambient.warped_forest.mood", volume: 1.0, pitch: 0.5 }
     dream-light:  { key: "minecraft:block.amethyst_block.resonate", volume: 0.8, pitch: 0.6 }
     dream-fly:    { key: "minecraft:entity.phantom.flap",      volume: 1.0,  pitch: 0.7 }
@@ -1638,8 +1645,6 @@ mycelium:
     dream-choose: { key: "minecraft:block.fungus.place",       volume: 0.7,  pitch: 1.1 }
     dream-rush:   { key: "minecraft:entity.warden.sonic_charge", volume: 0.7, pitch: 1.3 }
     dream-heart:  { key: "minecraft:entity.warden.heartbeat",  volume: 0.7,  pitch: 0.9 }
-    dream-wake:   { key: "minecraft:entity.player.hurt_drown", volume: 0.7,  pitch: 0.9 }
-    dream-breath: { key: "minecraft:entity.player.breath",     volume: 0.8,  pitch: 1.0 }
     # Гриб сорван с приложения; корни накормили; тень пришла, говорит, исчезла.
     pick:         { key: "minecraft:block.fungus.break",       volume: 0.8,  pitch: 1.2 }
     feed:         { key: "minecraft:block.moss.step",          volume: 0.7,  pitch: 0.7 }
@@ -1969,6 +1974,34 @@ implant-notices:
   overheat:
     title: "ПЕРЕГРЕВ"
     lines: ["<#FF5468>Имплант обжигает изнутри</#FF5468>", "<gray>срочно покиньте Незер</gray>"]
+
+# ── Кошмар носителей импланта ────────────────────────────────────
+# Иногда вместо спокойной ночи: тьма, прожектор, пустой зал — и на соседнем кресле сидит сам игрок и вырывает себе
+# имплант. Потом игрок просыпается как обычно. Только с ресурспаком; присесть — проснуться сразу.
+# Не чаще раза за ночь; если у игрока есть и мицелий, сон грибницы и этот кошмар приходят каждый со своим шансом.
+# Посмотреть сразу: /oculus implant dream <ник>.
+implant-dream:
+  enabled: true
+  # В скольких ночах из ста он приходит.
+  chance: 10
+  # Мысль игрока над хотбаром сразу после кошмара, одна наугад. [] — без неё.
+  thoughts:
+    - "<#D88F8F><italic>Висок ноет. Имплант на месте… Вроде бы на месте.</italic></#D88F8F>"
+    - "<#D88F8F><italic>Почему пальцы сжаты так, будто я что-то держал?..</italic></#D88F8F>"
+    - "<#D88F8F><italic>Писк уже стих. А я его всё равно слышу…</italic></#D88F8F>"
+    - "<#D88F8F><italic>Он посмотрел на меня. С облегчением…</italic></#D88F8F>"
+    - "<#D88F8F><italic>Кожа вокруг импланта горячая. Не трогать. Только не трогать…</italic></#D88F8F>"
+  # Темнота, включился прожектор, свет мигнул, скрежет сбоку, рывок, стон, имплант вырван, сердце, писк.
+  sounds:
+    dark:    { key: "minecraft:ambient.cave",                     volume: 0.8, pitch: 0.5 }
+    lamp:    { key: "minecraft:block.copper_bulb.turn_on",        volume: 1.0, pitch: 0.5 }
+    flicker: { key: "minecraft:block.copper_bulb.turn_off",       volume: 0.7, pitch: 1.4 }
+    scratch: { key: "minecraft:block.grindstone.use",             volume: 0.35, pitch: 1.6 }
+    tug:     { key: "minecraft:block.chain.break",                volume: 1.0, pitch: 0.6 }
+    groan:   { key: "minecraft:entity.player.hurt",               volume: 0.6, pitch: 0.6 }
+    tear:    { key: "minecraft:entity.item.break",                volume: 1.0, pitch: 0.6 }
+    heart:   { key: "minecraft:entity.warden.heartbeat",          volume: 0.7, pitch: 1.0 }
+    squeal:  { key: "minecraft:block.note_block.bit",             volume: 0.5, pitch: 2.0 }
 
 # ── Жара в Незере ───────────────────────────────────────────────
 # Команды: /netherheat help | status | on | off (включать и выключать — право oculus.netherheat.admin).
@@ -2494,6 +2527,8 @@ messages:
   implant-not-installed: "<prefix><gray>У</gray> <white><player></white> <gray>нет импланта.</gray>"
   implant-check-installed: "<prefix><white><player></white> <dark_gray>⁄⁄</dark_gray> <white>имплант установлен</white><newline><dark_gray>  ›</dark_gray> <gray>UUID:</gray> <white><uuid></white><newline><dark_gray>  ›</dark_gray> <gray>Серийный №:</gray> <white><serial></white><newline><dark_gray>  ›</dark_gray> <gray>Вживлён:</gray> <white><installed_at></white><newline><dark_gray>  ›</dark_gray> <gray>Состояние:</gray> <white><state></white>"
   implant-check-missing: "<prefix><white><player></white> <dark_gray>⁄⁄</dark_gray> <gray>импланта нет</gray> <dark_gray>(<uuid>)</dark_gray>"
+  implant-dream-shown: "<prefix><white><player></white><gray> видит кошмар.</gray>"
+  implant-dream-impossible: "<prefix><white><player></white><gray>: сейчас нельзя. Игрок должен быть в сети, с ресурспаком, стоять на земле и ни с кем не говорить.</gray>"
   implant-state-active: "активен"
   implant-state-pending: "ожидает активации"
   # Непрочитанные записи

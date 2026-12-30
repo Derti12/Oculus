@@ -184,7 +184,7 @@ public final class Oculus extends JavaPlugin {
                 new Workshop(configManager, playerStorage, implantManager, virusManager, firmwareManager, bankManager,
                         id -> configManager.settings().mycelium().enabled() && myceliumManager.infection(id).infected()),
                 implantActivation, packTracker, skins, actionBar, guardManager);
-        dreamManager = new DreamManager(this, configManager, myceliumManager, npcManager, packTracker, skins, actionBar, guardManager);
+        dreamManager = new DreamManager(this, configManager, myceliumManager, implantManager, npcManager, packTracker, skins, actionBar, guardManager);
         shadowManager = new ShadowManager(this, configManager, myceliumManager, implantManager, npcManager, dreamManager, packTracker,
                 guardManager, lumyApp::say);
         CoreApp coreApp = new CoreApp(guiManager, firmwareManager, virusManager, mechanicManager, playerStorage, lumyApp,
@@ -243,7 +243,7 @@ public final class Oculus extends JavaPlugin {
         }, List.of(
                 new ReloadSubCommand(this, messages),
                 new ImplantSubCommand(implantManager, implantActivation, guiManager, messages, configManager, playerTargets,
-                        firmwareManager, virusManager),
+                        firmwareManager, virusManager, dreamManager),
                 new VirusSubCommand(virusManager, implantManager, messages, playerTargets),
                 new MyceliumSubCommand(myceliumManager, messages, playerTargets, dreamManager, shadowManager),
                 new MechanicSubCommand(mechanicManager, messages, playerTargets),

@@ -301,7 +301,8 @@ class ResourcePackTest {
     /** Models named in the code rather than in the config. */
     @Test
     void modelsUsedByTheCodeExist() {
-        List<String> names = new ArrayList<>(List.of("core/glitch", "tool/repair", "mycel/mushroom", "dream/void", "dream/lid", "dream/spark"));
+        List<String> names = new ArrayList<>(List.of("core/glitch", "tool/repair", "mycel/mushroom", "dream/void", "dream/lid", "dream/spark",
+                "dream/seat", "dream/spotlight", "dream/implant", "dream/hole", "dream/mote"));
         for (int i = 0; i < 6; i++) {
             names.add("repair/node_" + i);
         }
@@ -386,7 +387,7 @@ class ResourcePackTest {
 
     @Test
     void dreamsAreRareUntilHalfAndCertainInTheEnd() {
-        var dream = new MyceliumSettings.Dream(true, 10, 50, "", List.of());
+        var dream = new MyceliumSettings.Dream(true, 10, 50, "", List.of(), List.of());
         assertEquals(10, dream.chance(0), 0.001);
         assertEquals(10, dream.chance(50), 0.001);
         assertEquals(55, dream.chance(75), 0.001);
@@ -400,6 +401,10 @@ class ResourcePackTest {
         MyceliumSettings.ICONS.forEach(id -> assertTrue(yaml.isConfigurationSection("mycelium.gui.icons." + id), id));
         MyceliumSettings.TITLES.forEach(id -> assertTrue(yaml.isString("mycelium.gui.titles." + id), id));
         MyceliumSettings.SOUNDS.forEach(id -> assertTrue(yaml.isString("mycelium.sounds." + id + ".key"), id));
+        NightmareSettings.SOUNDS.forEach(id -> assertTrue(yaml.isString("implant-dream.sounds." + id + ".key"), id));
+        for (String thoughts : List.of("mycelium.dream.thoughts", "implant-dream.thoughts")) {
+            assertFalse(yaml.getStringList(thoughts).isEmpty(), thoughts);
+        }
         assertFalse(yaml.getStringList("mycelium.tincture.recipe").isEmpty());
         assertFalse(yaml.getStringList("mycelium.symptoms.whispers").isEmpty());
     }

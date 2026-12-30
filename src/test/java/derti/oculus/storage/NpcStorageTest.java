@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import derti.oculus.applications.npc.Npc;
 import derti.oculus.applications.npc.NpcCard;
+import derti.oculus.applications.npc.Stance;
 import derti.oculus.applications.npc.TalkStyle;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -69,7 +70,8 @@ class NpcStorageTest {
                 NpcCard.Line.of(NpcCard.Step.pause(4)).withEmotion("think")), "О работе. 2", "cure");
         NpcCard card = new NpcCard(false, "Борис", new NpcCard.Look("nick", "dGV4", "sig", true), 80,
                 new NpcCard.Route(List.of(new NpcCard.Point(1.5, 64, -2.25, 90, 5), new NpcCard.Point(3, 64, 0, 0, 0)), true, true, 3.1),
-                Map.of(NpcCard.START, new NpcCard.Topic(List.of(line), List.of(answer)), "О работе. 2", new NpcCard.Topic(List.of(), List.of())), TalkStyle.PAPER);
+                Map.of(NpcCard.START, new NpcCard.Topic(List.of(line), List.of(answer)), "О работе. 2", new NpcCard.Topic(List.of(), List.of())), TalkStyle.PAPER,
+                new Stance.Manner(Stance.EDGE, Stance.Temper.NERVOUS, -15, 5));
         Npc npc = new Npc("npc-1", "world", 1, 2, 3, 4);
         Npc plain = new Npc("mechanic-1", "world", 5, 2, 3, 4);
         Map<Npc, NpcCard> all = new LinkedHashMap<>();

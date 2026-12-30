@@ -917,7 +917,7 @@ final class Conversation {
         if (guide != null && !leaving) {
             lead();
         }
-        if (leaving || choosing ? !camera.arrived() : !camera.ready()) {
+        if ((leaving || choosing ? !camera.arrived() : !camera.ready()) || !leaving && !figure.risen()) { // he gets up first
             if (!leaving && age % REFRESH == 0) {
                 quiet();
             }
@@ -1002,7 +1002,7 @@ final class Conversation {
     }
 
     private void confirm() {
-        if (leaving || (choosing ? !camera.arrived() : !camera.ready())) {
+        if (leaving || !figure.risen() || (choosing ? !camera.arrived() : !camera.ready())) {
             return;
         }
         if (choosing) {

@@ -25,6 +25,7 @@ import derti.oculus.applications.npc.NpcCard.Step;
 import derti.oculus.applications.npc.NpcEditor;
 import derti.oculus.applications.npc.NpcManager;
 import derti.oculus.applications.npc.Skins;
+import derti.oculus.applications.npc.Stance;
 import derti.oculus.applications.npc.TalkStyle;
 import derti.oculus.config.Messages;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -152,6 +153,31 @@ public final class OwnNpcCommand {
                             npcs.update(job.npc(), card -> card.withStyle(TalkStyle.of(wanted)));
                             return "Плашки диалога: " + TalkStyle.of(wanted).label() + ".";
                         }))))
+                .then(Commands.literal("pose").then(Commands.argument("pose", StringArgumentType.word())
+                        .suggests(suggest(context -> Stance.OPTIONS.stream().map(NpcOption::id))).executes(run((context, job) -> {
+                            String wanted = string(context, "pose");
+                            if (Stance.OPTIONS.stream().noneMatch(option -> option.id().equals(wanted))) {
+                                return "Такой позы нет. Есть: " + String.join(", ", Stance.OPTIONS.stream().map(NpcOption::id).toList()) + ".";
+                            }
+                            npcs.update(job.npc(), card -> card.withManner(card.manner().withStance(Stance.of(wanted))));
+                            return "Поза: " + Stance.of(wanted).label() + ".";
+                        }))))
+                .then(Commands.literal("temper").then(Commands.argument("temper", StringArgumentType.word())
+                        .suggests(suggest(context -> Stance.Temper.OPTIONS.stream().map(NpcOption::id))).executes(run((context, job) -> {
+                            String wanted = string(context, "temper");
+                            if (Stance.Temper.OPTIONS.stream().noneMatch(option -> option.id().equals(wanted))) {
+                                return "Такого характера нет. Есть: calm, usual, nervous.";
+                            }
+                            npcs.update(job.npc(), card -> card.withManner(card.manner().withTemper(Stance.Temper.of(wanted))));
+                            return "Характер движений: " + Stance.Temper.of(wanted).label() + ".";
+                        }))))
+                .then(Commands.literal("shift").then(Commands.argument("forward", IntegerArgumentType.integer(-Stance.Manner.SHIFT_MAX, Stance.Manner.SHIFT_MAX))
+                        .then(Commands.argument("up", IntegerArgumentType.integer(-Stance.Manner.SHIFT_MAX, Stance.Manner.SHIFT_MAX)).executes(run((context, job) -> {
+                            int forward = number(context, "forward");
+                            int up = number(context, "up");
+                            npcs.update(job.npc(), card -> card.withManner(card.manner().withShift(forward, up)));
+                            return "Сдвиг позы: вперёд " + forward + " см, вверх " + up + " см.";
+                        })))))
                 .then(step("here", (context, job) -> npcs.settle(job.npc(), job.player().getLocation()) ? "Теперь его место здесь."
                         : "Сейчас не получится: он с кем-то говорит."))
                 .then(step("play", (context, job) -> npcs.rehearse(job.player(), job.npc(), null, () -> { }) ? null

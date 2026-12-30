@@ -18,9 +18,10 @@ import org.jspecify.annotations.Nullable;
  * @param zoom     percent, for the whole conversation
  * @param topics   parts of the dialogue by their names; it begins with {@link #START}
  * @param style    what the interface of a conversation looks like
+ * @param manner   how he spends his time while nobody talks to him
  */
 public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zoom, Route route, Map<String, Topic> topics,
-                      TalkStyle style) {
+                      TalkStyle style, Stance.Manner manner) {
 
     public static final String START = "start";
     /** Where an answer leads, besides to a topic. */
@@ -301,6 +302,10 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
     }
 
+    public NpcCard(boolean mechanic, String name, @Nullable Look look, int zoom, Route route, Map<String, Topic> topics, TalkStyle style) {
+        this(mechanic, name, look, zoom, route, topics, style, Stance.Manner.USUAL);
+    }
+
     public NpcCard {
         zoom = Math.clamp(zoom, ZOOM_MIN, ZOOM_MAX);
         topics = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(topics));
@@ -328,27 +333,31 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
     }
 
     public NpcCard withName(String other) {
-        return new NpcCard(mechanic, other, look, zoom, route, topics, style);
+        return new NpcCard(mechanic, other, look, zoom, route, topics, style, manner);
     }
 
     public NpcCard withLook(@Nullable Look other) {
-        return new NpcCard(mechanic, name, other, zoom, route, topics, style);
+        return new NpcCard(mechanic, name, other, zoom, route, topics, style, manner);
     }
 
     public NpcCard withZoom(int other) {
-        return new NpcCard(mechanic, name, look, other, route, topics, style);
+        return new NpcCard(mechanic, name, look, other, route, topics, style, manner);
     }
 
     public NpcCard withRoute(Route other) {
-        return new NpcCard(mechanic, name, look, zoom, other, topics, style);
+        return new NpcCard(mechanic, name, look, zoom, other, topics, style, manner);
     }
 
     private NpcCard withTopics(Map<String, Topic> other) {
-        return new NpcCard(mechanic, name, look, zoom, route, other, style);
+        return new NpcCard(mechanic, name, look, zoom, route, other, style, manner);
     }
 
     public NpcCard withStyle(TalkStyle other) {
-        return new NpcCard(mechanic, name, look, zoom, route, topics, other);
+        return new NpcCard(mechanic, name, look, zoom, route, topics, other, manner);
+    }
+
+    public NpcCard withManner(Stance.Manner other) {
+        return new NpcCard(mechanic, name, look, zoom, route, topics, style, other);
     }
 
     // ── dialogue ─────────────────────────────────────────────────
@@ -572,6 +581,14 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         if (style != TalkStyle.OCULUS) {
             entry.put("style", style.id());
         }
+        if (!manner.equals(Stance.Manner.USUAL)) {
+            Map<String, Object> pose = new LinkedHashMap<>();
+            pose.put("stance", manner.stance().id());
+            pose.put("temper", manner.temper().id());
+            pose.put("forward", manner.forward());
+            pose.put("up", manner.up());
+            entry.put("pose", pose);
+        }
         if (!route.equals(Route.NONE)) {
             Map<String, Object> way = new LinkedHashMap<>();
             way.put("walks", route.on());
@@ -706,7 +723,8 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             });
         }
         return new NpcCard(flag(entry, "mechanic", true), text(entry, "name"), look, (int) number(entry, "zoom", ZOOM_USUAL), route, topics,
-                TalkStyle.of(text(entry, "style")));
+                TalkStyle.of(text(entry, "style")), entry.get("pose") instanceof Map<?, ?> pose ? new Stance.Manner(Stance.of(text(pose, "stance")),
+                Stance.Temper.of(text(pose, "temper")), (int) number(pose, "forward", 0), (int) number(pose, "up", 0)) : Stance.Manner.USUAL);
     }
 
     private static @Nullable Spot readSpot(@Nullable Object value) {

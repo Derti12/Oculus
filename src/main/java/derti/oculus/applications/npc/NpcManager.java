@@ -333,6 +333,7 @@ public final class NpcManager implements Listener {
     private void enter(Npc npc, NpcCard card) {
         NpcFigure figure = new NpcFigure(plugin, npc, settings());
         npcs.put(npc, figure);
+        figure.manner(card.manner());
         cards.put(npc.id(), card);
         strolls.put(npc.id(), new Stroll(card.route()));
         if (card.look() != null) {
@@ -403,6 +404,7 @@ public final class NpcManager implements Listener {
             return;
         }
         cards.put(id, now);
+        figure.manner(now.manner());
         if (!now.route().equals(before.route())) {
             strolls.put(id, new Stroll(now.route()));
             if (before.route().on() && !now.route().on() && !figure.busy()) {
@@ -460,7 +462,7 @@ public final class NpcManager implements Listener {
     /** Shows an emotion for some seconds. @return seconds, 0 when he is not there or talks */
     public int preview(Player player, String id, String emotion) {
         NpcPose.Gesture gesture = Catalog.GESTURES.get(emotion);
-        return gesture != null && preview(player, id, gesture) ? 1 + Math.max(60, gesture.ticks) / 20 : 0;
+        return gesture != null && preview(player, id, gesture) ? 1 + (Math.max(60, gesture.ticks) + java.util.Objects.requireNonNull(figure(id)).rises()) / 20 : 0;
     }
 
     /** @return false in another world than his */
@@ -616,6 +618,12 @@ public final class NpcManager implements Listener {
         }
     }
 
+    /** The stance he cannot take well where he is: there is no wall or no edge. */
+    @Nullable Stance misplaced(String id) {
+        NpcFigure figure = figure(id);
+        return figure == null || figure.busy() ? null : figure.misplaced();
+    }
+
     private boolean able(Player player) {
         return packets != null && player.getGameMode() != GameMode.SPECTATOR && !player.isDead() && !player.isSleeping()
                 && !guards.isDetained(player) && !guards.isStunned(player);
@@ -640,7 +648,7 @@ public final class NpcManager implements Listener {
             messages.actionBar(player, "npc-stand");
             return null;
         }
-        Conversation talk = new Conversation(plugin, player, figure, card, figure.feet(player.getWorld()),
+        Conversation talk = new Conversation(plugin, player, figure, card, figure.stand(player.getWorld()),
                 settings(), workshop, actionBar, packets, packs.hasOculusPack(player));
         conversations.put(player.getUniqueId(), talk);
         return talk;

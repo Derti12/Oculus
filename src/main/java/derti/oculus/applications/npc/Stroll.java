@@ -16,6 +16,8 @@ final class Stroll {
     private static final double DEEP = 3.5;
     /** Blocks up or down in a tick. */
     private static final double CLIMB = 0.3;
+    /** Seconds at a point for which it is worth sitting down. */
+    private static final int SETTLES = 8;
 
     private final Route route;
     private int target;
@@ -51,6 +53,9 @@ final class Stroll {
         if (left < 0.02) {
             return true;
         }
+        if (!figure.ready()) {
+            return false; // he gets up first
+        }
         Location to = now.clone().add(x / left * step, 0, z / left * step);
         if (!world.isChunkLoaded(to.getBlockX() >> 4, to.getBlockZ() >> 4)) {
             return false;
@@ -66,6 +71,9 @@ final class Stroll {
     private void arrive(NpcFigure figure, Location now, Point point) {
         if (point.stay() > 0) {
             pause = point.stay() * 20;
+            if (point.stay() < SETTLES && route.points().size() > 1) {
+                figure.stay(pause);
+            }
             now.setYaw(point.yaw());
             figure.move(now);
         }

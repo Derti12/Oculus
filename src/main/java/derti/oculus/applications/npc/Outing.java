@@ -70,6 +70,7 @@ final class Outing {
 
     /** One tick; only for somebody who has a body now and talks to nobody. */
     void tick(NpcFigure figure, World world) {
+        figure.stay(20); // he does not sit down before he is back
         Errand now = errands.peek();
         if (now != null) {
             if (!now.there()) {

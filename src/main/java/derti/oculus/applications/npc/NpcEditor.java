@@ -63,6 +63,10 @@ public final class NpcEditor {
     private static final String STAY = "stay";
     private static final String SIGN = "sign";
     private static final String STYLE = "style";
+    private static final String STANCE = "stance";
+    private static final String TEMPER = "temper";
+    private static final String FORWARD = "forward";
+    private static final String UP = "up";
     private static final String REPLY = "reply";
     private static final String THEN = "then";
     /** Instead of a place an answer leads to: questions of its own. */
@@ -288,14 +292,14 @@ public final class NpcEditor {
         int answers = card.topics().values().stream().mapToInt(topic -> topic.answers().size()).sum();
         window.text("Реплик: " + lines + " · ответов: " + answers + " · тем: " + card.topicNames().size() + "\nМаршрут: "
                 + (card.route().points().isEmpty() ? "нет" : card.route().points().size() + " точек, " + (card.route().on() ? "ходит" : "стоит"))
-                + "\nСкин: " + label(Skins.label(card.look()), LABEL) + " · зум камеры: " + card.zoom() + "%\nПлашки диалога: " + card.style().label());
+                + "\nПоза: " + card.manner().stance().label() + "\nСкин: " + label(Skins.label(card.look()), LABEL) + " · зум камеры: " + card.zoom() + "%\nПлашки диалога: " + card.style().label());
         window.accent("Карта диалога", "Все ветки сразу: реплики, ответы и куда они ведут. Всё меняется прямо там", HALF, p -> map(p, id, NpcCard.START));
         window.accent("Диалог списком", "То же самое по одной теме, без картинок", HALF, p -> {
             views.remove(p);
             topic(p, id, NpcCard.START);
         });
         window.accent("Маршрут", "Где он ходит", HALF, p -> route(p, id));
-        window.button("Внешность", "Имя, скин, плашки диалога, камера", HALF, p -> look(p, id));
+        window.button("Внешность", "Имя, скин, поза, плашки диалога, камера", HALF, p -> look(p, id));
         window.button("▶ Поговорить", "Как увидит игрок. Подойди к нему ближе 6 блоков", HALF, p -> rehearse(p, id, null, q -> open(q, id)));
         window.button("Поставить сюда", "Новое место – там, где ты стоишь", HALF, p -> {
             if (!npcs.settle(id, p.getLocation())) {
@@ -350,9 +354,9 @@ public final class NpcEditor {
                     .withStyle(TalkStyle.of(text(view, STYLE, now.style().id()))));
             wanted[0] = text(view, SKIN, skin).strip();
         };
-        window.accent("Сохранить", "", HALF, p -> {
+        BiConsumer<Player, Consumer<Player>> dress = (p, next) -> {
             if (wanted[0].equals(skin)) {
-                open(p, id);
+                next.accept(p);
                 return;
             }
             skins.find(wanted[0], found -> {
@@ -362,11 +366,54 @@ public final class NpcEditor {
                     note(p, found.problem());
                 }
                 if (p.isOnline()) {
-                    open(p, id);
+                    next.accept(p);
                 }
             });
-        });
+        };
+        window.button("Поза: " + card.manner().stance().label(), "Сидит, стоит у стены, караулит… и какой у него характер", WIDE, p -> dress.accept(p, q -> pose(q, id)));
+        window.accent("Сохранить", "", HALF, p -> dress.accept(p, q -> open(q, id)));
         window.open(1, "Назад", p -> open(p, id));
+    }
+
+    /** How he spends his time while nobody talks to him. */
+    private void pose(Player player, String id) {
+        if (gone(player, id)) {
+            return;
+        }
+        NpcCard card = npcs.card(id);
+        Stance.Manner now = card.manner();
+        Window window = new Window(player, "Поза");
+        if (card.look() != null && card.look().merchant()) {
+            window.text("У торговца своя стойка, поза на него не действует.");
+        }
+        Stance lost = npcs.misplaced(id);
+        if (lost != null) {
+            window.text(Component.text(lost == Stance.WALL ? "Сзади него нет стены ближе полутора блоков. Поставь его к ней спиной."
+                    : "Перед ним нет края, с которого можно свесить ноги. Поставь его на блок лицом к краю.", NamedTextColor.GOLD));
+        }
+        window.input(choice(STANCE, "Поза", Stance.OPTIONS, now.stance().id()));
+        window.input(choice(TEMPER, "Характер движений", Stance.Temper.OPTIONS, now.temper().id()));
+        int most = Stance.Manner.SHIFT_MAX;
+        window.range(FORWARD, "Сдвиг вперёд, см", -most, most, 5, now.forward());
+        window.range(UP, "Сдвиг вверх, см", -most, most, 5, now.up());
+        window.text("Стену за спиной и край блока он находит сам, сдвиг нужен только для поправки. В блоке 100 см.\nПеред разговором он встаёт, потом возвращается в позу.");
+        window.save = view -> npcs.update(id, old -> old.withManner(new Stance.Manner(Stance.of(text(view, STANCE, now.stance().id())),
+                Stance.Temper.of(text(view, TEMPER, now.temper().id())), number(view, FORWARD, now.forward()), number(view, UP, now.up()))));
+        window.accent("Применить", "Окно останется открытым", HALF, p -> pose(p, id));
+        window.accent("Применить и посмотреть", "Окно закроется", HALF, p -> {
+            p.closeDialog();
+            Stance missing = npcs.misplaced(id);
+            if (missing != null) {
+                note(p, missing == Stance.WALL ? "Сзади него нет стены: поставь его к ней спиной." : "Перед ним нет края: поставь его на блок лицом к краю.");
+            }
+        });
+        window.open(2, "Назад", p -> look(p, id));
+    }
+
+    private static DialogInput choice(String key, String label, List<NpcOption> options, String now) {
+        return DialogInput.singleOption(key, Component.text(label), options.stream().map(option ->
+                SingleOptionDialogInput.OptionEntry.create(option.id(), Component.text(option.name()), option.id().equals(now))).toList())
+                .width(WIDE).build();
     }
 
     // ── dialogue ─────────────────────────────────────────────────

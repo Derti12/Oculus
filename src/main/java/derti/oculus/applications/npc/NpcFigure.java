@@ -3,6 +3,7 @@ package derti.oculus.applications.npc;
 import derti.oculus.applications.npc.NpcPose.Build;
 import derti.oculus.applications.npc.NpcPose.Gesture;
 import derti.oculus.applications.npc.NpcPose.Part;
+import derti.oculus.applications.npc.Stance.Manner;
 import derti.oculus.config.NpcSettings;
 import derti.oculus.hud.ResourcePackTracker;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
@@ -24,6 +25,7 @@ import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Transformation;
@@ -56,6 +58,14 @@ final class NpcFigure {
     private static final double STANDS = 0.004;
     /** The merchant waits only this part of the usual time between two things he does out of boredom. */
     private static final double RESTLESS = 0.4;
+    /** Ticks he stays on his feet after a conversation. */
+    private static final int LINGERS = 75;
+    /** Between two things he does in his stance. */
+    private static final int BORED = 7 * SECOND;
+    /** Ticks for one of them. */
+    private static final double ACT = 90;
+    /** Height of the box that catches clicks when he sits. */
+    private static final float LOW = 1.35f;
 
     private final JavaPlugin plugin;
     /** {@code null} for the body of an NPC of another plugin. */
@@ -119,6 +129,26 @@ final class NpcFigure {
     private float headPitch;
     /** Whether they are towards somebody. */
     private boolean sees;
+    /** How he spends his time, and what he sits in now: that changes only while he is on his feet. */
+    private Manner manner = Manner.USUAL;
+    private Stance stance = Stance.STAND;
+    private Seat seat = Seat.NONE;
+    /** 0 in his stance, 1 on his feet, and whether he gets up now. */
+    private double risen = 1;
+    private boolean rising;
+    /** Ticks he stays on his feet though nobody talks to him. */
+    private int upright;
+    /** What he does out of boredom in his stance, below zero: nothing; and ticks of it. */
+    private int act = -1;
+    private double acted;
+    private boolean swapped;
+    /** Everybody breathes at his own time. */
+    private double clock = ThreadLocalRandom.current().nextDouble(10_000);
+    /** Degrees between the way he was put and the way he sits. */
+    private float turn;
+    /** How far he is from his place: forward and up, in pixels. */
+    private double shiftZ;
+    private double shiftY;
     /** Players he talks to; he looks at the first one. */
     private final List<Player> partners = new ArrayList<>();
 
@@ -138,7 +168,7 @@ final class NpcFigure {
         this.host = host;
         this.models = models;
         build(models);
-        patience = settings.idleAfter() * 20;
+        patience = settings.idleAfter() * 20 + ThreadLocalRandom.current().nextInt(120);
         awake = patience;
         if (host != null) {
             follow(host);
@@ -213,6 +243,7 @@ final class NpcFigure {
 
     void settle(Npc home) {
         npc = home;
+        stay(SECOND); // he looks for a wall or an edge again
         x = home.x();
         y = home.y();
         z = home.z();
@@ -254,6 +285,7 @@ final class NpcFigure {
         if (goes || y != from.getY()) {
             shown = feet(from.getWorld());
             entities.forEach(entity -> entity.teleport(shown));
+            follow();
         }
     }
 
@@ -265,6 +297,249 @@ final class NpcFigure {
         return entities.contains(entity);
     }
 
+    // ── stance ───────────────────────────────────────────────────
+
+    void manner(Manner wanted) {
+        if (wanted.stance() == manner.stance() && !wanted.equals(manner) && down()) {
+            World world = world();
+            manner = wanted;
+            if (world != null && present() && risen <= 0) {
+                seat = Seat.find(world, place(world), manner); // only moved a little
+                turn = seat.turn();
+            }
+            return;
+        }
+        manner = wanted;
+    }
+
+    /** Whether he has no stance but the usual one: the merchant and bodies of other plugins. */
+    private boolean plainly() {
+        return owl != null || host != null;
+    }
+
+    /** Whether he sits, leans or is on his way there or back. */
+    private boolean down() {
+        return !plainly() && stance != Stance.STAND && risen < 1;
+    }
+
+    /** Whether he is on his feet and may begin to talk or to walk. */
+    boolean risen() {
+        return !down() || stance.upright || !present();
+    }
+
+    /** Ticks until then, about. */
+    int rises() {
+        return risen() ? 0 : (int) Math.ceil(stance.rise * (1 - risen));
+    }
+
+    /** For somebody who wants to lead him somewhere: gets him up. @return whether he can go */
+    boolean ready() {
+        stay(10);
+        return !down() || !present();
+    }
+
+    /** At least so many ticks on his feet. */
+    void stay(int ticks) {
+        upright = Math.max(upright, ticks);
+    }
+
+    /** Where he stands when he talks: not always where he lives. */
+    Location stand(World in) {
+        Location feet = feet(in);
+        if (!plainly() && stance != Stance.STAND && !walks()) {
+            feet.add(Seat.way(facing()).multiply(seat.standZ() * Seat.PIXEL)).add(0, seat.standY() * Seat.PIXEL, 0);
+        }
+        return feet;
+    }
+
+    /** The way he looks when nobody is near. */
+    private float facing() {
+        return Location.normalizeYaw(ahead + turn);
+    }
+
+    private Location place(World in) {
+        Location home = feet(in);
+        home.setYaw(ahead);
+        return home;
+    }
+
+    /** What is wrong with his place; {@code null}: nothing, or he is not there. */
+    @Nullable Stance misplaced() {
+        World world = world();
+        return plainly() || world == null || !present() || Seat.find(world, place(world), manner).found() ? null : manner.stance();
+    }
+
+    /** When somebody comes near he has been sitting there for a long time. */
+    private void settleDown() {
+        boolean sits = !plainly() && manner.stance() != Stance.STAND && partners.isEmpty() && upright <= 0 && shown != null;
+        stance = plainly() ? Stance.STAND : manner.stance();
+        act = -1;
+        risen = sits ? 0 : 1;
+        rising = false;
+        patience = sits ? ThreadLocalRandom.current().nextInt(BORED) : patience;
+        seat = sits ? Seat.find(shown.getWorld(), place(shown.getWorld()), manner) : Seat.NONE;
+        turn = seat.turn();
+        yaw = sits ? facing() : yaw;
+        double[] shift = sits ? StancePose.shift(0, seat) : new double[2];
+        shiftZ = shift[0];
+        shiftY = shift[1];
+        if (sits) {
+            pose = StancePose.of(stance, moment());
+        }
+    }
+
+    /** A tick of getting up, sitting down and what he does there. @return whether he may turn to somebody */
+    private boolean live(NpcSettings settings) {
+        clock += plainly() ? 1 : manner.temper().speed;
+        if (plainly()) {
+            return true;
+        }
+        if (partners.isEmpty() && upright > 0) {
+            upright--;
+        }
+        boolean up = !partners.isEmpty() || upright > 0 || walks() || preview > 0 && !StancePose.seated(gesture) || stance != manner.stance();
+        if (walks()) {
+            risen = Math.min(1, risen + 0.2); // another plugin has not asked
+            if (risen >= 1) {
+                seat = Seat.NONE;
+                turn = 0;
+            }
+        } else if (up) {
+            rising = true;
+            risen = stance.rise == 0 ? 1 : Math.min(1, risen + 1.0 / stance.rise);
+            act = -1;
+        } else if (risen >= 1) {
+            sitDown();
+        } else {
+            rising = false;
+            risen = Math.max(0, risen - 0.9 / stance.rise);
+            if (risen <= 0) {
+                rest(settings);
+            }
+        }
+        if (risen >= 1 && stance != manner.stance() && up) {
+            stance = Stance.STAND;
+            if (manner.stance() == Stance.STAND) {
+                seat = Seat.NONE;
+                turn = 0;
+            }
+            if (manner.stance() != Stance.STAND && partners.isEmpty() && upright <= 0 && !walks() && preview == 0) {
+                sitDown();
+            }
+        }
+        double[] shift = StancePose.shift(risen, seat);
+        double part = walks() ? 0.15 : NpcPose.EASE;
+        shiftZ += (shift[0] - shiftZ) * part;
+        shiftY += (shift[1] - shiftY) * part;
+        follow();
+        return risen();
+    }
+
+    /** Begins with it, once he looks the right way. */
+    private void sitDown() {
+        if (manner.stance() == Stance.STAND || !StancePose.seated(gesture) || shown == null) {
+            return;
+        }
+        Seat found = Seat.find(shown.getWorld(), place(shown.getWorld()), manner);
+        turn = found.turn();
+        if (Math.abs(Location.normalizeYaw(yaw - facing())) > 6) {
+            return; // he turns there first
+        }
+        boolean same = Math.hypot(shiftZ - found.standZ(), shiftY - found.standY()) < 1;
+        stance = manner.stance();
+        seat = same ? found : found.from(shiftZ, shiftY);
+        rising = false;
+        risen = 1 - 0.9 / stance.rise;
+        patience = SECOND * 3;
+    }
+
+    /** He is there: from now on he gets up as that place wants it, and does something from time to time. */
+    private void rest(NpcSettings settings) {
+        if (seat.passing()) {
+            seat = Seat.find(shown.getWorld(), place(shown.getWorld()), manner);
+            turn = seat.turn();
+        }
+        if (act >= 0) {
+            acted += manner.temper().speed;
+            if (gesture != Gesture.STAND || acted >= ACT) {
+                swapped ^= stance == Stance.WALL && act == 0 && acted >= ACT;
+                act = -1;
+            }
+            return;
+        }
+        if (!settings.idle() || gesture != Gesture.STAND || --patience > 0) {
+            return;
+        }
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        patience = (int) (BORED * manner.temper().pause * random.nextDouble(0.5, 1.6));
+        int next = random.nextInt(Stance.ACTS + 1);
+        if (next < Stance.ACTS) {
+            act = next;
+            acted = 0;
+        } else {
+            perform(Gesture.LOOK_AROUND);
+        }
+    }
+
+    private StancePose.Moment moment() {
+        return new StancePose.Moment(risen, rising, clock, act, acted / ACT, swapped, gesture, age, headYaw, headPitch, manner.temper(), seat);
+    }
+
+    private NpcPose wanted() {
+        if (!down()) {
+            return NpcPose.of(gesture, age, clock, headYaw, headPitch);
+        }
+        if (stance.upright && !StancePose.seated(gesture)) { // he talks already while his arms come down
+            return NpcPose.of(gesture, age, clock, headYaw, headPitch);
+        }
+        return StancePose.of(stance, moment());
+    }
+
+    /** From where he lives to where he is. */
+    private org.bukkit.util.Vector shift() {
+        return Seat.way(facing()).multiply(shiftZ * Seat.PIXEL).setY(shiftY * Seat.PIXEL);
+    }
+
+    private NpcPose.Placed moved(NpcPose.Placed placed) {
+        if (Math.abs(shiftZ) + Math.abs(shiftY) > 0.01) {
+            placed.at().add(shift().toVector3f());
+        }
+        return placed;
+    }
+
+    private Location eyes(Location feet) {
+        org.joml.Vector3f neck = pose.place(Part.HEAD, yaw).at();
+        return feet.clone().add(shift()).add(neck.x, neck.y + 4 * Seat.PIXEL, neck.z);
+    }
+
+    /** What can be clicked, the plain mannequin and the shadow are where he is, not where he lives. */
+    private void follow() {
+        if (plainly() || shown == null || box == null) {
+            return;
+        }
+        Location place = shown.clone().add(shift());
+        if (box.getLocation().distanceSquared(place) > 0.0025) {
+            box.teleport(place);
+        }
+        boolean low = down() && stance.low() && risen < 0.5;
+        box.setInteractionHeight(low ? LOW : build.height);
+        if (plain != null) {
+            if (plain.getLocation().distanceSquared(place) > 0.0025) {
+                place.setRotation(plain.getYaw(), plain.getPitch());
+                plain.teleport(place);
+            }
+            Pose crouches = low ? Pose.SNEAKING : Pose.STANDING;
+            if (plain.getPose() != crouches) {
+                plain.setPose(crouches);
+            }
+        }
+        ItemDisplay body = parts.get(Part.BODY);
+        float shadow = Math.hypot(shiftZ, shiftY) > 4 ? 0 : 0.5f;
+        if (body != null && body.getShadowRadius() != shadow) {
+            body.setShadowRadius(shadow);
+        }
+    }
+
     // ── entities ─────────────────────────────────────────────────
 
     /** Creates what is missing: an unloaded chunk takes the entities with it. */
@@ -274,6 +549,7 @@ final class NpcFigure {
         }
         remove();
         shown = feet;
+        settleDown();
         dressed = skins.ready(models);
         for (Part part : build.parts) {
             parts.put(part, model(feet, skins.item(models, part), part == Part.BODY));
@@ -301,6 +577,7 @@ final class NpcFigure {
         });
         entities.add(box);
         draw(0);
+        follow();
     }
 
     private ItemDisplay model(Location feet, @Nullable ItemStack item, boolean shadow) {
@@ -397,6 +674,7 @@ final class NpcFigure {
         perform(Gesture.STAND);
         patience = settings.idleAfter() * 20;
         awake = patience;
+        stay(LINGERS);
         guests.add(player.getUniqueId());
         around.add(player.getUniqueId());
         nodded.put(player.getUniqueId(), time);
@@ -482,10 +760,15 @@ final class NpcFigure {
         partners.removeIf(player -> !player.isOnline());
         time++;
         age++;
+        if (preview > 0 && !StancePose.seated(gesture) && !risen()) {
+            age = 0; // he gets up first
+            preview++;
+        }
         if (gesture.ticks > 0 && age >= gesture.ticks) {
             gesture = gesture == Gesture.STOW ? next : Gesture.STAND;
             age = 0;
         }
+        boolean ready = live(settings);
         Player partner = partners.isEmpty() ? null : partners.getFirst();
         if (partner == null && walks()) {
             patience = settings.idleAfter() * SECOND;
@@ -505,11 +788,11 @@ final class NpcFigure {
         }
         if (partner == null && gesture == Gesture.SLEEP) {
             if (!night(settings)) {
-                perform(Gesture.STRETCH);
+                perform(down() ? Gesture.LOOK_AROUND : Gesture.STRETCH);
             }
         } else if (partner == null && gesture == Gesture.STAND && awake <= 0 && night(settings)) {
             perform(Gesture.SLEEP);
-        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle()) {
+        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down()) {
             patience--;
             if (patience <= 0) {
                 Gesture[] bored = owl != null
@@ -518,7 +801,7 @@ final class NpcFigure {
                         : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
                 ThreadLocalRandom random = ThreadLocalRandom.current();
                 perform(bored[random.nextInt(bored.length)]);
-                patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4) * (owl != null ? RESTLESS : 1));
+                patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4) * (owl != null ? RESTLESS : manner.temper().pause));
             }
         }
         Player seen = partner;
@@ -528,7 +811,7 @@ final class NpcFigure {
         boolean kneels = build == Build.MERCHANT && partner != null && !walks();
         kneeling += ((kneels ? 1 : 0) - kneeling) * 0.14;
         sees = seen != null;
-        look(seen, partner != null && host == null);
+        look(seen, partner != null && host == null && ready);
         draw(GLIDE);
         if (owl != null) {
             owl.heard().forEach(cue -> sound(settings, cue));
@@ -597,12 +880,12 @@ final class NpcFigure {
 
     /** With his whole body at the one he talks to, only with his head at others. */
     private void look(@Nullable Player at, boolean talking) {
-        float wantedBody = ahead;
+        float wantedBody = facing();
         float wantedYaw = 0;
         float wantedPitch = 0;
         Location feet = parts.get(Part.BODY).getLocation();
         if (at != null && at.getWorld().equals(feet.getWorld())) {
-            Location eyes = feet.clone().add(0, build.eyes + (build.talking - build.eyes) * kneeling, 0);
+            Location eyes = owl != null ? feet.clone().add(0, build.eyes + (build.talking - build.eyes) * kneeling, 0) : eyes(feet);
             Location way = eyes.clone().setDirection(at.getEyeLocation().toVector().subtract(eyes.toVector()));
             if (talking) {
                 wantedBody = way.getYaw();
@@ -649,15 +932,15 @@ final class NpcFigure {
             turnPlain();
             return;
         }
-        pose.approach(NpcPose.of(gesture, age, time, headYaw, headPitch));
+        pose.approach(wanted());
         boolean free = gesture == Gesture.STAND || gesture == Gesture.NOD;
         NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : pose;
         int glide = walks() && ticks > 0 ? STEP_GLIDE : ticks;
-        parts.forEach((part, display) -> put(display, now.place(part, yaw), build.scale(part), glide));
+        parts.forEach((part, display) -> put(display, moved(now.place(part, yaw)), build.scale(part), glide));
         float out = (float) NpcPose.toolOut(gesture, age) * TOOL;
         if (tool != null && out > 0) {
             boolean hidden = tool.getItemStack().isEmpty();
-            put(tool, now.tool(yaw, out), out, hidden ? 0 : ticks);
+            put(tool, moved(now.tool(yaw, out)), out, hidden ? 0 : ticks);
             if (hidden) {
                 tool.setItemStack(SkinLibrary.item("tool/repair"));
             }

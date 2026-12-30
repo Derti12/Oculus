@@ -140,7 +140,7 @@ final class NpcPose {
     static final float ELBOW = 4;
     static final float HAND = 6;
     /** Part of the way to the wanted pose that is made in one tick. */
-    private static final float EASE = 0.4f;
+    static final float EASE = 0.4f;
     /** Ticks after which the tool is out of the pocket and at work. */
     static final int TOOL_READY = 22;
 
@@ -150,16 +150,25 @@ final class NpcPose {
     private static final int NAP = 170;
 
     private final float[][] angles = new float[Part.values().length][3];
-    /** The hips are out of their place while he walks, in pixels: to his left and up. */
+    /** The hips are out of their place while he walks or sits, in pixels: to his left and up. */
     private double aside;
     private double lift;
+    /** Forward, while he sits or leans. */
+    private double ahead;
 
     private NpcPose copy() {
         NpcPose pose = new NpcPose();
         for (int part = 0; part < angles.length; part++) {
             pose.angles[part] = angles[part].clone();
         }
+        pose.hips(aside, lift, ahead);
         return pose;
+    }
+
+    void hips(double left, double up, double forward) {
+        aside = left;
+        lift = up;
+        ahead = forward;
     }
 
     float[] of(Part part) {
@@ -182,6 +191,7 @@ final class NpcPose {
 
     /** Moves towards another pose; that is why any gesture may be interrupted at any moment. */
     void approach(NpcPose wanted) {
+        hips(aside + (wanted.aside - aside) * EASE, lift + (wanted.lift - lift) * EASE, ahead + (wanted.ahead - ahead) * EASE);
         for (int part = 0; part < angles.length; part++) {
             for (int axis = 0; axis < 3; axis++) {
                 angles[part][axis] += (wanted.angles[part][axis] - angles[part][axis]) * EASE;
@@ -195,7 +205,7 @@ final class NpcPose {
      * @param yaw     where the head is turned to, relative to the body; positive is to his right
      * @param pitch   positive is down
      */
-    static NpcPose of(Gesture gesture, int age, long time, float yaw, float pitch) {
+    static NpcPose of(Gesture gesture, int age, double time, float yaw, float pitch) {
         NpcPose pose = new NpcPose();
         double breath = Math.sin(time * 0.08);
         pose.set(Part.HEAD, pitch, -yaw, 0);
@@ -406,8 +416,9 @@ final class NpcPose {
         double swing = Math.cos(phase * Math.PI * 2);
         double right = forward(phase, speed);
         double left = forward((phase + 0.5) % 1, speed);
-        pose.lift = (Math.max(height(right), height(left)) - 2 * SHANK) * much; // whichever leg reaches lower carries him
-        pose.aside = -0.45 * Math.sin(phase * Math.PI * 2) * much;
+        pose.lift = lift * (1 - much) + (Math.max(height(right), height(left)) - 2 * SHANK) * much; // whichever leg reaches lower carries him
+        pose.aside = aside * (1 - much) - 0.45 * Math.sin(phase * Math.PI * 2) * much;
+        pose.ahead = ahead * (1 - much);
         pose.leg(Part.RIGHT_LEG, Part.RIGHT_SHIN, right, much);
         pose.leg(Part.LEFT_LEG, Part.LEFT_SHIN, left, much);
 
@@ -539,13 +550,13 @@ final class NpcPose {
     Placed place(Part part, float yaw) {
         Quaternionf root = new Quaternionf().rotationY((float) Math.toRadians(-yaw));
         if (part == Part.RIGHT_LEG || part == Part.LEFT_LEG) {
-            Vector3f joint = new Vector3f((float) aside + (part == Part.RIGHT_LEG ? -2 : 2), 2 * (float) SHANK + (float) lift, 0);
+            Vector3f joint = new Vector3f((float) aside + (part == Part.RIGHT_LEG ? -2 : 2), 2 * (float) SHANK + (float) lift, (float) ahead);
             return new Placed(root.transform(joint).mul(PIXEL), root.mul(turn(part)));
         }
         if (part == Part.RIGHT_SHIN || part == Part.LEFT_SHIN) {
             return below(place(part == Part.RIGHT_SHIN ? Part.RIGHT_LEG : Part.LEFT_LEG, yaw), (float) SHANK, part);
         }
-        Vector3f hip = root.transform(new Vector3f((float) aside, 2 * (float) SHANK + (float) lift, 0));
+        Vector3f hip = root.transform(new Vector3f((float) aside, 2 * (float) SHANK + (float) lift, (float) ahead));
         Quaternionf body = root.mul(turn(Part.BODY));
         if (part == Part.BODY) {
             return new Placed(hip.mul(PIXEL), body);

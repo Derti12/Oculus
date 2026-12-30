@@ -28,6 +28,7 @@ import derti.oculus.applications.mycelium.MyceliumManager;
 import derti.oculus.applications.npc.NpcApi;
 import derti.oculus.applications.npc.NpcEditor;
 import derti.oculus.applications.npc.DreamManager;
+import derti.oculus.applications.npc.ShadowManager;
 import derti.oculus.applications.npc.NpcManager;
 import derti.oculus.applications.npc.Skins;
 import derti.oculus.applications.npc.SkinLibrary;
@@ -115,6 +116,7 @@ public final class Oculus extends JavaPlugin {
     private BoardManager boardManager;
     private NpcManager npcManager;
     private DreamManager dreamManager;
+    private ShadowManager shadowManager;
     private BackupManager backupManager;
 
     @Override
@@ -160,10 +162,13 @@ public final class Oculus extends JavaPlugin {
         bankManager = new BankManager(this, configManager, messages, playerTargets);
         ChatPrompt chatPrompt = new ChatPrompt(this, configManager, messages);
         BankApp bankApp = new BankApp(guiManager, bankManager, chatPrompt);
-        myceliumManager = new MyceliumManager(this, configManager, messages, playerStorage, implantManager, implantActivation,
+        myceliumManager = new MyceliumManager(this, configManager, messages, playerStorage, implantManager,
                 virusManager, guiManager, packTracker, actionBar, chatPrompt, new MyceliumItems(this, configManager),
                 new MyceliumStorage(getDataPath(), fileWriter, getLogger()));
         virusManager.onCleaned(myceliumManager::implantCleaned);
+        myceliumManager.onSymptom(player -> lumyApp.react(player, "mycelium"));
+        glitchManager.disturbed(myceliumManager::disturbs);
+        guiManager.overgrowth(myceliumManager);
         dossierManager = new DossierManager(this, configManager, messages, playerStorage,
                 new ScanStorage(getDataPath(), fileWriter, getLogger()), implantManager, accessGuard, firmwareManager,
                 virusManager, mechanicManager, guiManager, bankApp, chatPrompt);
@@ -176,9 +181,12 @@ public final class Oculus extends JavaPlugin {
         SkinLibrary skins = new SkinLibrary(this, packHost);
         guardManager = new GuardManager(this, configManager, messages, new GuardItems(this, configManager));
         npcManager = new NpcManager(this, configManager, messages, new NpcStorage(getDataPath(), fileWriter, getLogger()),
-                new Workshop(configManager, playerStorage, implantManager, virusManager, firmwareManager, bankManager),
+                new Workshop(configManager, playerStorage, implantManager, virusManager, firmwareManager, bankManager,
+                        id -> configManager.settings().mycelium().enabled() && myceliumManager.infection(id).infected()),
                 implantActivation, packTracker, skins, actionBar, guardManager);
         dreamManager = new DreamManager(this, configManager, myceliumManager, npcManager, packTracker, skins, actionBar, guardManager);
+        shadowManager = new ShadowManager(this, configManager, myceliumManager, implantManager, npcManager, dreamManager, packTracker,
+                guardManager, lumyApp::say);
         CoreApp coreApp = new CoreApp(guiManager, firmwareManager, virusManager, mechanicManager, playerStorage, lumyApp,
                 dossierManager);
         // CORE always starts: that is where an infected player reads the diagnosis and calls for help.
@@ -222,7 +230,7 @@ public final class Oculus extends JavaPlugin {
         getServer().getPluginManager().registerEvents(packTracker, this);
         for (Listener listener : List.of(glitchManager, virusManager, mechanicManager, lumyMoods, unreadNotifier,
                 contractManager, packHost, bankManager, chatPrompt, dossierManager, noticeManager, boardManager,
-                heatManager, guardManager, guardManager.items(), npcManager, myceliumManager, dreamManager)) {
+                heatManager, guardManager, guardManager.items(), npcManager, myceliumManager, dreamManager, shadowManager)) {
             getServer().getPluginManager().registerEvents(listener, this);
         }
 
@@ -237,7 +245,7 @@ public final class Oculus extends JavaPlugin {
                 new ImplantSubCommand(implantManager, implantActivation, guiManager, messages, configManager, playerTargets,
                         firmwareManager, virusManager),
                 new VirusSubCommand(virusManager, implantManager, messages, playerTargets),
-                new MyceliumSubCommand(myceliumManager, messages, playerTargets, dreamManager),
+                new MyceliumSubCommand(myceliumManager, messages, playerTargets, dreamManager, shadowManager),
                 new MechanicSubCommand(mechanicManager, messages, playerTargets),
                 new ContractSubCommand(contractsApp, contractManager, messages),
                 new BoardSubCommand(boardManager, messages),
@@ -284,6 +292,7 @@ public final class Oculus extends JavaPlugin {
         boardManager.start();
         npcManager.start();
         dreamManager.start();
+        shadowManager.start();
         myceliumManager.start();
         getServer().getServicesManager().register(OculusNpcApi.class, new NpcApi(npcManager), this, ServicePriority.Normal);
         backupManager.start();
@@ -297,6 +306,9 @@ public final class Oculus extends JavaPlugin {
         }
         if (npcManager != null) {
             npcManager.shutdown();
+        }
+        if (shadowManager != null) {
+            shadowManager.shutdown();
         }
         if (dreamManager != null) {
             dreamManager.shutdown();

@@ -98,6 +98,15 @@ public final class LumyApp implements OculusApp, Listener {
         perform(player, settings, spec.reaction(), face(event), tags);
     }
 
+    /** Words of a scene. @return false when she cannot be heard: no working implant, or she was muted */
+    public boolean say(Player player, String words) {
+        if (access.check(player) != null || storage.profile(player.getUniqueId()).lumyOff()) {
+            return false;
+        }
+        perform(player, config.settings().lumy(), new LumySettings.Reaction("scene", 1, List.of(words), List.of()), HudPlates.Face.SCARED);
+        return true;
+    }
+
     private void perform(Player player, LumySettings settings, LumySettings.Reaction reaction, HudPlates.Face face,
                          TagResolver... tags) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
@@ -122,7 +131,7 @@ public final class LumyApp implements OculusApp, Listener {
     private static HudPlates.Face face(String event) {
         return switch (event) {
             case "glitch", "virus" -> HudPlates.Face.GLITCH;
-            case "death", "storm", "infected", "night" -> HudPlates.Face.SCARED;
+            case "death", "storm", "infected", "night", "mycelium" -> HudPlates.Face.SCARED;
             case "join", "return", "find", "upgrade", "contract", "cured" -> HudPlates.Face.HAPPY;
             default -> HudPlates.Face.CALM;
         };

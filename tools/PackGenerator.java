@@ -116,6 +116,15 @@ public final class PackGenerator {
                     .append(".png\", \"height\": ").append(Terminal.HEIGHT).append(", \"ascent\": ").append(13 + Terminal.TOP)
                     .append(", \"chars\": [\"").append(Hud.code(Mycel.BACKGROUNDS + i)).append("\"] }");
         }
+        for (int i = 0; i < 6; i++) { // what it lets grow on the windows of an implant
+            boolean bank = i > 2;
+            String name = (bank ? "growth_bank_" : "growth_") + (i % 3 + 1);
+            image("assets/oculus/textures/gui/" + name + ".png", Mycel.growth(i % 3 + 1, bank));
+            font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:gui/").append(name)
+                    .append(".png\", \"height\": ").append(bank ? Vault.HEIGHT : Terminal.HEIGHT)
+                    .append(", \"ascent\": ").append(13 + (bank ? Vault.TOP : Terminal.TOP))
+                    .append(", \"chars\": [\"").append(Hud.code((bank ? 0xE610 : 0xE600) + i % 3)).append("\"] }");
+        }
         write("assets/oculus/font/gui.json", font.append("\n  ]\n}\n").toString());
         Hud.write();
         Heat.write();
@@ -424,6 +433,26 @@ public final class PackGenerator {
         }
         m.dispose();
         ImageIO.write(mycel, "png", folder.resolve("mycel.png").toFile());
+        BufferedImage shared = new BufferedImage(Vault.WIDTH * scale * 2, Vault.HEIGHT * scale * 2, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D o = shared.createGraphics();
+        for (int i = 0; i < 4; i++) {
+            boolean vault = i == 3;
+            int left = i % 2 * Vault.WIDTH * scale;
+            int above = i / 2 * Vault.HEIGHT * scale;
+            BufferedImage[] both = {vault ? Vault.window(THEMES[1]) : Terminal.window(THEMES[i == 0 ? 7 : 6], Terminal.Screen.MAIN),
+                    Mycel.growth(vault ? 3 : i + 1, vault)};
+            for (BufferedImage layer : both) {
+                o.drawImage(layer, left, above, layer.getWidth() * scale, layer.getHeight() * scale, null);
+            }
+            if (!vault) {
+                Map<Integer, String> tiles = new HashMap<>(main);
+                tiles.putAll(Map.of(26, "key/home", 35, "key/theme", 44, "key/lumi", 31, "mycel/status", 20, "mycel/covered"));
+                tiles.forEach((slot, icon) -> icon(o, icons.get(icon), left + (Terminal.SIDE + 8 + slot % 9 * 18) * scale,
+                        above + (Terminal.TOP + 18 + slot / 9 * 18) * scale, 16 * scale, 0xC0B070));
+            }
+        }
+        o.dispose();
+        ImageIO.write(shared, "png", folder.resolve("shared.png").toFile());
         int rgb = THEMES[7].rgb();
         BufferedImage hud = new BufferedImage(Hud.TITLE * 3, 420, BufferedImage.TYPE_INT_RGB);
         Graphics2D h = hud.createGraphics();

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -71,6 +72,7 @@ public final class DreamManager implements Listener {
     private final Map<UUID, Location> asleep = new HashMap<>();
     /** Something has interrupted them; they end with the next tick. */
     private final Set<UUID> interrupted = new HashSet<>();
+    private Consumer<Player> onOver = player -> { };
 
     public DreamManager(JavaPlugin plugin, ConfigManager config, MyceliumManager mycelium, NpcManager npcs, ResourcePackTracker packs,
                         SkinLibrary skins, ActionBar actionBar, GuardManager guards) {
@@ -84,6 +86,15 @@ public final class DreamManager implements Listener {
         this.guards = guards;
         seenKey = new NamespacedKey(plugin, "dreams");
         nightKey = new NamespacedKey(plugin, "dream_night");
+    }
+
+    /** What happens after a dream that was not broken off by leaving the server. */
+    public void onOver(Consumer<Player> listener) {
+        onOver = listener;
+    }
+
+    boolean dreaming(Player player) {
+        return dreams.containsKey(player.getUniqueId());
     }
 
     /** Plugin shutdown cancels the task. */
@@ -114,6 +125,9 @@ public final class DreamManager implements Listener {
             Location back = player.getLocation();
             back.setRotation(dream.stood().getYaw(), dream.stood().getPitch());
             player.teleport(back);
+        }
+        if (connected) {
+            onOver.accept(player);
         }
     }
 

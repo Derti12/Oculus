@@ -61,7 +61,7 @@ final class TossScene {
         var marks = bought.getData(DataComponentTypes.CUSTOM_MODEL_DATA);
         spores = marks != null && marks.strings().contains(MUSHROOM);
         merchant.perform(viewer, Gesture.LOOK_AROUND);
-        draw(0);
+        draw(0, true);
     }
 
     /** How far one can come from there on even ground. */
@@ -105,7 +105,7 @@ final class TossScene {
         boolean cut = view.shot() != shot;
         shot = view.shot();
         camera.film(stage.world(view), cut);
-        draw(age == Toss.OWN ? 0 : Stage.GLIDE);
+        draw(age == Toss.OWN ? 0 : toss.sharp() ? 1 : 2, cut);
         if (spores && toss.shown()) {
             glow(age);
         }
@@ -132,10 +132,12 @@ final class TossScene {
         }
     }
 
-    private void draw(int ticks) {
+    /** @param cut the thing turns to another camera, and nobody may see that */
+    private void draw(int ticks, boolean cut) {
         stage.pose(toss.place(stage.yaw), ticks);
         if (toss.shown()) {
-            stage.move(thing, toss.thing(), toss.facing(), new Vector3f(toss.size()), ticks);
+            // As quick as the fist it is in, or it would slip out of it.
+            stage.move(thing, toss.thing(), toss.facing(), new Vector3f(toss.size()), cut ? 0 : ticks > 0 && toss.age() <= Toss.THROWN ? merchant.glide() : ticks);
         }
     }
 

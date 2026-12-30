@@ -606,10 +606,13 @@ final class Conversation {
             case "install" -> {
                 if (workshop.hasImplant(player)) {
                     say("already", this::ask);
-                } else if (workshop.rejects(player)) {
-                    say("mycelium", this::ask);
                 } else {
-                    work("install", () -> say("installed", this::install, this::ask));
+                    Runnable work = () -> work("install", () -> say("installed", this::install, this::ask));
+                    if (workshop.overgrown(player)) { // he has seen better heads, but it is not his
+                        say("overgrown", work);
+                    } else {
+                        work.run();
+                    }
                 }
             }
             default -> say("bye", this::leave);
@@ -774,7 +777,7 @@ final class Conversation {
         }
         director.away();
         say(switch (answer.action()) {
-            case Catalog.IMPLANT -> possible == ActionResult.CANCELLED ? "already" : "mycelium";
+            case Catalog.IMPLANT -> "already";
             case Catalog.CURE -> possible == ActionResult.CANCELLED ? "healthy" : "poor";
             default -> "upgrade-poor";
         }, then);

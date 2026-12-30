@@ -89,7 +89,7 @@ class ResourcePackTest {
         Matcher files = Pattern.compile("oculus:(gui/\\w+\\.png)").matcher(font);
         while (files.find()) {
             var image = ImageIO.read(ASSETS.resolve("textures/" + files.group(1)).toFile());
-            boolean bank = files.group(1).matches("gui/(bank|office)_.*"); // the only windows with the bigger casing
+            boolean bank = files.group(1).matches("gui/(growth_)?(bank|office)_.*"); // the only windows with the bigger casing
             assertEquals(bank ? 224 : 206, image.getWidth(), files.group(1));
             assertEquals(bank ? 246 : 234, image.getHeight(), files.group(1));
         }
@@ -301,7 +301,7 @@ class ResourcePackTest {
     /** Models named in the code rather than in the config. */
     @Test
     void modelsUsedByTheCodeExist() {
-        List<String> names = new ArrayList<>(List.of("core/glitch", "tool/repair", "mycel/mushroom_solid", "dream/void", "dream/lid", "dream/spark"));
+        List<String> names = new ArrayList<>(List.of("core/glitch", "tool/repair", "mycel/mushroom", "dream/void", "dream/lid", "dream/spark"));
         for (int i = 0; i < 6; i++) {
             names.add("repair/node_" + i);
         }
@@ -341,31 +341,28 @@ class ResourcePackTest {
             var marked = model.getAsJsonArray("cases").get(0).getAsJsonObject();
             assertEquals(config().getStringList(base + "custom-model-data"), List.of(marked.get("when").getAsString()));
             var shown = marked.getAsJsonObject("model");
-            if (item.equals("mushroom")) { // flat only in a slot
-                assertEquals("oculus:item/mycel/mushroom_solid", shown.getAsJsonObject("fallback").get("model").getAsString());
-                assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/mycel/mushroom_solid.json")));
-                shown = shown.getAsJsonArray("cases").get(0).getAsJsonObject().getAsJsonObject("model");
-            }
             assertEquals("oculus:item/mycel/" + item, shown.get("model").getAsString());
             assertEquals("minecraft:item/" + vanilla, model.getAsJsonObject("fallback").get("model").getAsString());
             assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/mycel/" + item + ".json")));
         }
     }
 
-    /** Of single faces; the client takes only elements between -16 and 32 and pictures that are there. */
     @Test
-    void theMushroomIsASoundModel() throws Exception {
-        var model = JsonParser.parseString(Files.readString(ASSETS.resolve("models/item/mycel/mushroom_solid.json"))).getAsJsonObject();
-        var picture = ImageIO.read(ASSETS.resolve("textures/item/mycel/mushroom_solid.png").toFile());
-        assertTrue(model.getAsJsonArray("elements").size() > 100);
-        for (var each : model.getAsJsonArray("elements")) {
-            var faces = each.getAsJsonObject().getAsJsonObject("faces");
-            assertEquals(1, faces.size());
-            for (var face : faces.entrySet()) {
-                var uv = face.getValue().getAsJsonObject().getAsJsonArray("uv");
-                int x = (int) Math.round(uv.get(0).getAsDouble() / 16 * picture.getWidth());
-                int y = (int) Math.round(uv.get(1).getAsDouble() / 16 * picture.getHeight());
-                assertEquals(255, picture.getRGB(x, y) >>> 24, "a hole in the picture at " + x + " " + y);
+    void theShadowIsComplete() throws Exception {
+        for (int shade = 1; shade <= 4; shade++) {
+            var skin = ImageIO.read(ASSETS.resolve("textures/item/npc/shadow_" + shade + ".png").toFile());
+            int body = skin.getRGB(22, 24) >>> 24;
+            assertTrue(body > 25 && body < 240, "one looks through it: " + shade + " " + body);
+            for (String part : List.of("body", "head", "left_arm", "left_forearm", "left_leg", "left_shin", "right_arm", "right_forearm", "right_leg", "right_shin")) {
+                assertTrue(Files.isRegularFile(ASSETS.resolve("items/npc/shadow_" + shade + "/" + part + ".json")), part);
+                assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/npc/shadow_" + shade + "/" + part + ".json")), part);
+            }
+        }
+        var scenes = config().getMapList("mycelium.shadow.scenes");
+        assertTrue(scenes.size() >= 10);
+        for (var scene : scenes) {
+            for (Object condition : scene.get("when") instanceof List<?> list ? list : List.of()) {
+                assertTrue(MyceliumSettings.CONDITIONS.contains(condition.toString().replaceFirst("^!", "")), scene.get("id") + ": " + condition);
             }
         }
     }

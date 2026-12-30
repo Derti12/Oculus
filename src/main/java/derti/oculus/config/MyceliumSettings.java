@@ -2,9 +2,12 @@ package derti.oculus.config;
 
 import derti.oculus.applications.mycelium.Infection;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Material;
@@ -39,6 +42,10 @@ public record MyceliumSettings(
         Cough cough,
         int memorySize,
         Dream dream,
+        Shadow shadow,
+        Symbiosis symbiosis,
+        Soil soil,
+        boolean sunCough,
         @Nullable Key postEffect,
         Gui gui,
         Map<String, SoundSpec> sounds
@@ -57,6 +64,39 @@ public record MyceliumSettings(
 
     public record Cough(int food, int cooldownSeconds) {
     }
+
+    /**
+     * With an implant in the same head.
+     *
+     * @param senseFactor   how many times further the threads reach
+     * @param shade         the implant cools: the sun does not make things dearer
+     * @param glitchFactor  how many times more often the implant has glitches
+     * @param coveredChance percent: how often a mushroom sits on one of the applications
+     */
+    public record Symbiosis(double senseFactor, boolean shade, double glitchFactor, int coveredChance) {
+    }
+
+    /** @param seconds for one point of hunger @param upTo it does not feed those who have so many */
+    public record Soil(Set<Material> blocks, int seconds, int upTo) {
+    }
+
+    /**
+     * The mycelium awake: a shape only one player sees.
+     *
+     * @param minMinutes between two of its visits
+     */
+    public record Shadow(boolean enabled, int minMinutes, int maxMinutes, List<Scene> scenes) {
+    }
+
+    /** @param when all of these must hold, see {@link #CONDITIONS}; one with ! before it must not */
+    public record Scene(String id, List<String> when, boolean once, List<String> lines) {
+    }
+
+    /** The first three are stages: this one or a later one. */
+    public static final List<String> CONDITIONS = List.of("signs", "bloom", "deep", "implant", "night", "rain", "sun", "cave", "forest",
+            "nether", "hurt", "death", "dream", "alone", "others");
+    /** Begins a line that Lumi says. */
+    public static final String LUMI = "lumi:";
 
     /**
      * What the infected dream of.
@@ -97,10 +137,11 @@ public record MyceliumSettings(
     }
 
     public static final List<String> ICONS = List.of("status", "sense", "whisper", "mark", "cough", "memory", "network", "close",
-            "entry-whisper", "entry-death", "entry-joined", "entry-mark", "entry-mark-own", "member", "member-away", "empty");
+            "entry-whisper", "entry-death", "entry-joined", "entry-mark", "entry-mark-own", "member", "member-away", "empty", "tile", "covered");
     public static final List<String> TITLES = List.of("main", "memory", "marks", "network");
     public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "mark", "cough", "calm",
-            "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-heart", "dream-wake", "dream-breath");
+            "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-heart", "dream-wake", "dream-breath",
+            "pick", "feed", "shadow-come", "shadow-voice", "shadow-leave");
 
     public @Nullable SoundSpec sound(String id) {
         return sounds.get(id);
@@ -132,6 +173,7 @@ public record MyceliumSettings(
             reader.warn(b + ".symptoms.max-interval-seconds", "is smaller than min-interval-seconds, using " + min);
             max = min;
         }
+        int often = reader.intIn(b + ".shadow.min-minutes", 25, 1, 100_000);
         Map<String, IconSpec> icons = new LinkedHashMap<>();
         ICONS.forEach(id -> icons.put(id, reader.requireIcon(b + ".gui.icons." + id, Material.PAPER)));
         Map<String, String> titles = new LinkedHashMap<>();
@@ -167,6 +209,12 @@ public record MyceliumSettings(
                 reader.intIn(b + ".memory-size", 100, 1, 1000),
                 new Dream(reader.config().getBoolean(b + ".dream.enabled", true), reader.intIn(b + ".dream.rare-chance", 10, 0, 100),
                         reader.intIn(b + ".dream.rare-until", 50, 0, 99), reader.string(b + ".dream.name", "???"), talks(reader, b + ".dream.talks")),
+                new Shadow(reader.config().getBoolean(b + ".shadow.enabled", true), often,
+                        Math.max(often, reader.intIn(b + ".shadow.max-minutes", 60, 1, 100_000)), scenes(reader, b + ".shadow.scenes")),
+                new Symbiosis(reader.doubleIn(b + ".symbiosis.sense-factor", 1.5, 1, 10), reader.config().getBoolean(b + ".symbiosis.implant-shade", true),
+                        reader.doubleIn(b + ".symbiosis.glitch-factor", 1.5, 0, 20), reader.intIn(b + ".symbiosis.covered-chance", 25, 0, 100)),
+                new Soil(materials(reader, b + ".soil.blocks"), reader.intIn(b + ".soil.seconds", 20, 1, 3600), reader.intIn(b + ".soil.up-to", 14, 0, 20)),
+                reader.config().getBoolean(b + ".symptoms.sun-cough", true),
                 effect.isBlank() ? null : reader.key(effect, b + ".post-effect"),
                 new Gui(titles, icons, reader.color(b + ".gui.colors.primary", TextColor.color(0x9FE0FF)),
                         reader.color(b + ".gui.colors.secondary", TextColor.color(0x7F9FD0)),
@@ -198,6 +246,39 @@ public record MyceliumSettings(
             talks.add(new Talk(texts(each.get("greeting")), List.copyOf(questions), texts(each.get("farewell"))));
         }
         return List.copyOf(talks);
+    }
+
+    private static List<Scene> scenes(ConfigReader reader, String path) {
+        Map<String, Scene> scenes = new LinkedHashMap<>();
+        for (Map<?, ?> each : reader.config().getMapList(path)) {
+            String id = String.valueOf(each.get("id")).strip().toLowerCase(Locale.ROOT);
+            List<String> lines = texts(each.get("lines"));
+            if (!id.matches("[a-z0-9_-]+") || lines.isEmpty() || scenes.containsKey(id)) {
+                reader.warn(path, "a scene needs an 'id' of its own (a-z, 0-9, - and _) and 'lines', ignored: " + each.get("id"));
+                continue;
+            }
+            List<String> when = texts(each.get("when")).stream().map(word -> word.strip().toLowerCase(Locale.ROOT)).toList();
+            List<String> unknown = when.stream().filter(word -> !CONDITIONS.contains(word.replaceFirst("^!", ""))).toList();
+            if (!unknown.isEmpty()) {
+                reader.warn(path, "scene '" + id + "': unknown conditions " + unknown + ", ignored; there are " + CONDITIONS);
+                continue;
+            }
+            scenes.put(id, new Scene(id, when, Boolean.TRUE.equals(each.get("once")), lines));
+        }
+        return List.copyOf(scenes.values());
+    }
+
+    private static Set<Material> materials(ConfigReader reader, String path) {
+        Set<Material> materials = new HashSet<>();
+        for (String name : reader.config().getStringList(path)) {
+            Material material = Material.matchMaterial(name);
+            if (material == null || !material.isBlock()) {
+                reader.warn(path, "'" + name + "' is not a block, ignored");
+            } else {
+                materials.add(material);
+            }
+        }
+        return Set.copyOf(materials);
     }
 
     /** One text or several ones. */

@@ -37,14 +37,9 @@ public final class ImplantManager {
                 .map(data -> new ImplantInfo(serialOf(playerId), data.implantInstalledAt(), data.activationPending()));
     }
 
-    /** Whether the body belongs to the mycelium: no implant can live in it. */
-    public boolean rejects(UUID playerId) {
-        return storage.profile(playerId).mycelium().infected();
-    }
-
-    /** @return false if the player already had an implant or cannot have one (nothing changes then) */
+    /** @return false if the player already had an implant (nothing changes then) */
     public boolean install(UUID playerId) {
-        if (hasImplant(playerId) || rejects(playerId)) {
+        if (hasImplant(playerId)) {
             return false;
         }
         storage.setImplant(playerId, true, System.currentTimeMillis(), true);

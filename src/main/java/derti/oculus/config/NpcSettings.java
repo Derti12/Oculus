@@ -43,7 +43,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     /** What must be there; an empty one is skipped. */
     public static final List<String> SPEECH = List.of("greeting", "greeting-undecided", "greeting-known", "greeting-back",
             "greeting-again", "greeting-long", "greeting-patient", "greeting-infected", "wake", "who", "harm", "install",
-            "installed", "already", "mycelium", "cure-offer", "cure-work", "cured", "healthy", "poor", "fined", "no-bank", "upgrade-offer",
+            "installed", "already", "overgrown", "cure-offer", "cure-work", "cured", "healthy", "poor", "fined", "no-bank", "upgrade-offer",
             "upgrade-work", "upgraded", "upgrade-poor", "declined", "bye");
     /** He says only one line of these. */
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");

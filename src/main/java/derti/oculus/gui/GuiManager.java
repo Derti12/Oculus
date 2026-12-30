@@ -43,6 +43,7 @@ public final class GuiManager {
     private final Map<UUID, OculusMenu> openMenus = new HashMap<>();
     private final Map<String, Consumer<Player>> sideActions = new HashMap<>();
     private BiPredicate<String, Player> launchGuard = (id, player) -> false;
+    private @Nullable Overgrowth overgrowth;
 
     public GuiManager(JavaPlugin plugin, ConfigManager config, Messages messages, ItemFactory items,
                       AppRegistry apps, AccessGuard access, ImplantManager implants, ResourcePackTracker packs,
@@ -74,6 +75,18 @@ public final class GuiManager {
 
     boolean launchBlocked(String appId, Player player) {
         return launchGuard.test(appId, player);
+    }
+
+    public void overgrowth(Overgrowth mycelium) {
+        overgrowth = mycelium;
+    }
+
+    @Nullable Overgrowth overgrowth() {
+        return overgrowth;
+    }
+
+    int growth(Player player) {
+        return overgrowth == null ? 0 : overgrowth.level(player);
     }
 
     /** Checks access and opens the Oculus main menu. */

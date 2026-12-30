@@ -2,12 +2,14 @@ package derti.oculus.commands;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import derti.oculus.Permissions;
 import derti.oculus.applications.mycelium.Infection;
 import derti.oculus.applications.mycelium.Infection.Stage;
 import derti.oculus.applications.mycelium.MyceliumManager;
 import derti.oculus.applications.npc.DreamManager;
+import derti.oculus.applications.npc.ShadowManager;
 import derti.oculus.config.Messages;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -17,9 +19,10 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
- * {@code /oculus mycelium give mushroom|tincture [amount]}, {@code infect|clear|check|unmark <player>} and
+ * {@code /oculus mycelium give mushroom|tincture [amount]}, {@code infect|clear|check|unmark|dream <player>}, {@code shadow <player> [scene]} and
  * {@code stage <player> <stage>}. Players may be offline.
  */
 public final class MyceliumSubCommand implements SubCommand {
@@ -30,8 +33,11 @@ public final class MyceliumSubCommand implements SubCommand {
     private final Messages messages;
     private final PlayerTargets targets;
     private final DreamManager dreams;
+    private final ShadowManager shadows;
 
-    public MyceliumSubCommand(MyceliumManager mycelium, Messages messages, PlayerTargets targets, DreamManager dreams) {
+    public MyceliumSubCommand(MyceliumManager mycelium, Messages messages, PlayerTargets targets, DreamManager dreams,
+                              ShadowManager shadows) {
+        this.shadows = shadows;
         this.dreams = dreams;
         this.mycelium = mycelium;
         this.messages = messages;
@@ -70,7 +76,23 @@ public final class MyceliumSubCommand implements SubCommand {
                     messages.send(sender, begun ? "mycelium-admin-dream" : "mycelium-admin-no-dream", Placeholder.unparsed("player", target.name()));
                     return begun ? Command.SINGLE_SUCCESS : 0;
                 }))
+                .then(Commands.literal("shadow").then(Commands.argument("player", StringArgumentType.word()).suggests(targets.suggestions())
+                        .executes(context -> shadow(context.getSource().getSender(), StringArgumentType.getString(context, "player"), null))
+                        .then(Commands.argument("scene", StringArgumentType.word())
+                                .suggests((context, builder) -> {
+                                    shadows.scenes().stream().filter(id -> id.startsWith(builder.getRemainingLowerCase())).forEach(builder::suggest);
+                                    return builder.buildFuture();
+                                })
+                                .executes(context -> shadow(context.getSource().getSender(), StringArgumentType.getString(context, "player"),
+                                        StringArgumentType.getString(context, "scene"))))))
                 .then(VirusSubCommand.action(messages, targets, "check", this::check));
+    }
+
+    private int shadow(CommandSender sender, String name, @Nullable String scene) {
+        Player player = org.bukkit.Bukkit.getPlayerExact(name);
+        boolean comes = player != null && shadows.show(player, scene);
+        messages.send(sender, comes ? "mycelium-admin-shadow" : "mycelium-admin-no-shadow", Placeholder.unparsed("player", name));
+        return comes ? Command.SINGLE_SUCCESS : 0;
     }
 
     private int check(CommandSender sender, PlayerTargets.Target target) {

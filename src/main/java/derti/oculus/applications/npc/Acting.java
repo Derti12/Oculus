@@ -42,7 +42,7 @@ record Acting(Shot shot, Gesture gesture) {
         play("install", of(WIDE, WORK), of(NPC, WORK));
         play("installed", of(FACE, TALK));
         play("already", of(NPC, LAUGH));
-        play("mycelium", of(CLOSE, PEER), of(NPC, REFUSE), of(WIDE, SHRUG));
+        play("overgrown", of(CLOSE, PEER), of(NPC, NERVOUS), of(WIDE, SHRUG));
         play("cure-offer", of(WIDE, TALK), of(NPC, SHRUG), of(SHOULDER, CHEST));
         play("cure-work", of(WIDE, WORK), of(NPC, WORK));
         play("cured", of(FACE, TALK));

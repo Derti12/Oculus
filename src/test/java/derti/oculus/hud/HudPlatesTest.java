@@ -201,7 +201,9 @@ class HudPlatesTest {
             for (int theme = 0; theme < (office ? BankPanel.Kind.values().length : mycelium ? 2 : 10); theme++) {
                 assertEquals(0, advances.get(moves) + advances.get(0xE000 + 0x100 * screen.ordinal() + theme) + advances.get(moves + 1));
             }
-            assertEquals(0, width(Themes.title(Component.empty(), THEME, screen), advances));
+            for (int growth = 0; growth <= 3; growth++) { // what grows on a window must not move its title
+                assertEquals(0, width(Themes.title(Component.empty(), THEME, screen, growth), advances));
+            }
         }
     }
 }

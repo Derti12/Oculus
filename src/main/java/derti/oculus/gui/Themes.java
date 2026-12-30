@@ -18,6 +18,9 @@ public final class Themes {
     private static final char BANK_TO_TEXT = '\uF004';
     /** The first theme of the first screen; every kind of screen has 256 code points. */
     private static final int BACKGROUNDS = 0xE000;
+    /** What the mycelium lets grow on a casing: three pictures for the terminal, three for the bank. */
+    private static final int GROWTH = 0xE600;
+    private static final int BANK_GROWTH = 0xE610;
 
     /**
      * Kinds of window backgrounds, in the order of the font. {@code OFFICE} is the bank for players
@@ -43,13 +46,22 @@ public final class Themes {
                 .children(text.children().stream().map(child -> recolor(child, theme)).toList());
     }
 
-    /** Puts the window background of the theme under the content; only for clients with the pack. */
-    public static Component title(Component content, ThemeSpec theme, Screen screen) {
+    /**
+     * Puts the window background of the theme under the content; only for clients with the pack.
+     *
+     * @param growth how much of the mycelium is on it, from 0 to 3
+     */
+    public static Component title(Component content, ThemeSpec theme, Screen screen, int growth) {
         boolean bank = screen == Screen.BANK || screen == Screen.OFFICE;
-        char background = (char) (BACKGROUNDS + 0x100 * screen.ordinal() + theme.background());
-        return Component.text()
-                .append(Component.text("" + (bank ? TO_BANK_EDGE : TO_EDGE) + background + (bank ? BANK_TO_TEXT : TO_TEXT), NamedTextColor.WHITE).font(FONT))
-                .append(content)
-                .build();
+        String window = layer(bank, BACKGROUNDS + 0x100 * screen.ordinal() + theme.background());
+        if (growth > 0 && screen != Screen.OFFICE && screen != Screen.MYCELIUM) {
+            window += layer(bank, (bank ? BANK_GROWTH : GROWTH) + Math.min(growth, 3) - 1);
+        }
+        return Component.text().append(Component.text(window, NamedTextColor.WHITE).font(FONT)).append(content).build();
+    }
+
+    /** A picture as big as the window, and back to where the text begins. */
+    private static String layer(boolean bank, int glyph) {
+        return "" + (bank ? TO_BANK_EDGE : TO_EDGE) + (char) glyph + (bank ? BANK_TO_TEXT : TO_TEXT);
     }
 }

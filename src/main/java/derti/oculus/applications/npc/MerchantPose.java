@@ -35,7 +35,7 @@ final class MerchantPose {
     private enum Axis {
         HIP_X(0.05, 0.36), HIP_Y(0.06, 0.4), HIP_Z(0.06, 0.4), PITCH(0.07, 0.4), YAW(0.07, 0.42), ROLL(0.07, 0.36),
         SHOULDERS(0.1, 0.45),
-        HEAD_YAW(0.42, 0.95), HEAD_PITCH(0.4, 0.95), HEAD_ROLL(0.36, 0.85),
+        HEAD_YAW(0.34, 0.88), HEAD_PITCH(0.3, 0.85), HEAD_ROLL(0.3, 0.8),
         /** Of the head from the end of the neck: up, to the front, to his left. */
         NECK(0.2, 0.7), REACH(0.16, 0.65), SIDE(0.25, 0.8), LIDS(0.9, 1),
         STAFF_X(0.12, 0.6), STAFF_Y(0.45, 0.95), STAFF_Z(0.12, 0.6), STAFF_SIDE(0.1, 0.5), STAFF_LEAN(0.1, 0.5), STAFF_TWIST(0.1, 0.55),
@@ -96,6 +96,8 @@ final class MerchantPose {
     private boolean angry;
     /** From 0 to 1: how much quicker than usual those of QUICK are in this tick. */
     private double haste;
+    /** Whether something is so quick just now that it must not be smoothed on its way to the client. */
+    private boolean sharp;
     // where he looks; positive yaw is to his right
     private double gazeYaw;
     private double gazePitch;
@@ -148,6 +150,10 @@ final class MerchantPose {
         walkSpeed = speed;
     }
 
+    boolean sharp() {
+        return sharp;
+    }
+
     // ── a tick ───────────────────────────────────────────────────
 
     /**
@@ -171,6 +177,10 @@ final class MerchantPose {
         habits(gesture);
         act(gesture, age);
         shake(ruffle);
+        if (haste == 0) { // the head goes first, the shoulders come after it
+            add(Axis.YAW, 0.11 * Math.clamp(goal[Axis.HEAD_YAW.ordinal()], -90, 90));
+            add(Axis.HIP_X, 0.012 * Math.clamp(goal[Axis.HEAD_YAW.ordinal()], -90, 90));
+        }
         double yawBefore = at(Axis.HEAD_YAW);
         for (Axis axis : AXES) {
             int i = axis.ordinal();
@@ -194,6 +204,8 @@ final class MerchantPose {
             at[Axis.STAFF_Y.ordinal()] = 0;
             speed[Axis.STAFF_Y.ordinal()] = 0;
         }
+        sharp = haste > 0.3 || Math.abs(speed[Axis.HEAD_YAW.ordinal()]) > 12 || Math.abs(speed[Axis.HEAD_ROLL.ordinal()]) > 9
+                || speed[Axis.STAFF_Y.ordinal()] < -1.5;
         tip.swing(crook(TIP), time);
         ring.swing(crook(RING), time + 40);
     }
@@ -267,6 +279,8 @@ final class MerchantPose {
     private void glance(boolean sees, double yaw, double pitch) {
         if (sees) {
             gazeHeld++;
+            gazeYaw += (yaw - gazeYaw) * 0.07; // small ways slowly, big ones at once
+            gazePitch += (pitch - gazePitch) * 0.07;
             if (Math.abs(yaw - gazeYaw) > 8 || Math.abs(pitch - gazePitch) > 6 || gazeHeld > 30) {
                 gazeYaw = yaw;
                 gazePitch = pitch;
@@ -348,15 +362,15 @@ final class MerchantPose {
         }
         if (age < 26) {
             double much = Math.sin(Math.PI * age / 26);
-            double wave = Math.sin(age * 2.1);
-            add(Axis.RIGHT_WING, much * (16 + 20 * wave));
-            add(Axis.LEFT_WING, much * (16 - 20 * wave));
+            double wave = Math.sin(age * 1.2);
+            add(Axis.RIGHT_WING, much * (20 + 30 * wave));
+            add(Axis.LEFT_WING, much * (20 - 30 * wave));
             add(Axis.CLOAK, much * (9 + 10 * wave));
             add(Axis.YAW, 9 * much * wave);
             add(Axis.ROLL, 6 * much * wave);
             add(Axis.SHOULDERS, 1.6 * much);
             add(Axis.NECK, -0.8 * much);
-            add(Axis.HEAD_ROLL, 12 * much * Math.sin(age * 1.6));
+            add(Axis.HEAD_ROLL, 17 * much * Math.sin(age * 1.2 - 0.9));
             set(Axis.LIDS, 1);
         }
     }
@@ -381,8 +395,12 @@ final class MerchantPose {
             }
             case LOOK_AROUND -> {
                 double[] places = {-70, 40, 125, -20, -140, 0};
-                set(Axis.HEAD_YAW, places[Math.min(places.length - 1, age * places.length / gesture.ticks)] * hold);
-                add(Axis.NECK, 2 * hold);
+                double part = age * places.length / (double) gesture.ticks;
+                int which = Math.min(places.length - 1, (int) part);
+                double creeps = 7 * (part - which); // he looks along something before the head jumps on
+                set(Axis.HEAD_YAW, (places[which] + creeps) * hold);
+                add(Axis.HEAD_PITCH, 5 * Math.sin(which * 2.4) * hold);
+                add(Axis.NECK, (which % 2 == 0 ? 2.4 : 1.2) * hold);
             }
             case START -> {
                 double fright = ramp(age, 0, 2) * (1 - ramp(age, 14, gesture.ticks));
@@ -461,10 +479,10 @@ final class MerchantPose {
                 set(Axis.LIDS, blink < 5 ? 1 : 0.4);
             }
             case LAUGH -> {
-                double shudder = Math.sin(age * 1.15);
+                double shudder = Math.sin(age * 0.85);
                 add(Axis.PITCH, -7 + 5 * shudder);
                 add(Axis.SHOULDERS, 1.2 + 1.6 * shudder);
-                add(Axis.HEAD_PITCH, -13 + 6 * shudder);
+                add(Axis.HEAD_PITCH, -13 + 6 * Math.sin(age * 0.85 - 0.8));
                 add(Axis.RIGHT_WING, 8 + 6 * shudder);
                 add(Axis.LEFT_WING, 8 - 6 * shudder);
                 set(Axis.LIDS, 0.45);
@@ -520,7 +538,7 @@ final class MerchantPose {
             case KNOCK -> {
                 int beat = age % 18;
                 boolean lifts = age < 45 && beat > 3 && beat < 12;
-                set(Axis.STAFF_Y, lifts ? 6.5 : -9);
+                set(Axis.STAFF_Y, lifts ? 7 * ramp(beat, 2, 10) : -5); // slowly up, and down at once
                 add(Axis.HIP_Y, lifts ? 1 : -0.6);
                 add(Axis.HEAD_PITCH, lifts ? -6 : 5);
                 add(Axis.NECK, hold);
@@ -529,7 +547,7 @@ final class MerchantPose {
                 set(Axis.RIGHT_WING, mix(3, -9, hold));
                 set(Axis.LEFT_WING, mix(3, -9, hold));
                 add(Axis.CLOAK, -4 * hold);
-                add(Axis.SHOULDERS, 2 * hold + 0.5 * hold * Math.sin(age * 1.9)); // shivers
+                add(Axis.SHOULDERS, 2 * hold + 0.5 * hold * Math.sin(age * 1.2)); // shivers
                 add(Axis.NECK, -2.6 * hold);
                 add(Axis.HIP_Y, -2 * hold);
                 add(Axis.PITCH, 6 * hold);
@@ -573,7 +591,7 @@ final class MerchantPose {
             }
             case GROAN -> { // all his weight on the crook, and up again
                 double sinks = ramp(age, 4, 26) * (1 - ramp(age, 48, 66));
-                double strain = age > 46 && age < 66 ? Math.sin(age * 2.3) : 0;
+                double strain = age > 46 && age < 66 ? Math.sin(age * 1.3) : 0;
                 add(Axis.HIP_Y, -5 * sinks + 0.5 * strain);
                 add(Axis.PITCH, 14 * sinks + 2 * strain);
                 add(Axis.SHOULDERS, 2.2 * sinks);
@@ -608,8 +626,8 @@ final class MerchantPose {
                 set(Axis.HEAD_ROLL, 16 * wide * sway);
                 add(Axis.CLOAK, 16 * wide);
                 add(Axis.SHOULDERS, 2 * wide);
-                add(Axis.RIGHT_WING, (74 + 5 * Math.sin(age * 1.3)) * wide);
-                add(Axis.LEFT_WING, (74 - 5 * Math.sin(age * 1.3)) * wide);
+                add(Axis.RIGHT_WING, (74 + 6 * Math.sin(age * 0.9)) * wide);
+                add(Axis.LEFT_WING, (74 - 6 * Math.sin(age * 0.9)) * wide);
                 set(Axis.LIDS, 0);
                 if (age == 4 || age == 40) {
                     cues.add(Cue.HISS);
@@ -675,34 +693,41 @@ final class MerchantPose {
         }
     }
 
-    /** Lifts the left wing, looks for something under it, has a look at what he has found and throws it from below. */
-
-    /** Looks at the player, lifts a wing, looks for it, turns it before his own eyes, weighs it in his hand and throws. */
+    /** Looks at the player, lifts a wing, digs under it, turns the thing before his own eyes, weighs it in his hand and throws. */
     private void toss(int age) {
-        double under = ramp(age, 20, 34);
-        double out = ramp(age, TAKES, TAKES + 13);
-        double studies = ramp(age, TAKES + 10, TAKES + 22) * (1 - ramp(age, 84, 94));
-        double weighs = ramp(age, 84, 92) * (1 - ramp(age, 98, 104));
-        double back = ramp(age, 98, THROWS - 4);
-        double forth = ramp(age, THROWS - 3, THROWS + 2);
-        double done = ramp(age, THROWS + 14, Gesture.TOSS.ticks - 4);
-        double rummage = under * (1 - out) * Math.sin(age * 0.95);
-        double open = ramp(age, 12, 28) * (1 - 0.7 * ramp(age, TAKES + 12, TAKES + 30));
-        set(Axis.HOLD, 1 - ramp(age, 14, 22) + done);
-        hand(mix(mix(mix(mix(3, 7, under), 2.5, out), 7, back), 1, forth) - 2 * studies + rummage,
-                mix(mix(mix(mix(-8, -9, under), 1, out), -13, back), 1, forth) + 5 * studies + 2.4 * weighs * Math.sin(age * 0.8) + 1.2 * rummage,
-                mix(mix(mix(mix(8, -4, under), 13, out), -4, back), 17, forth) - 2.5 * studies);
-        add(Axis.LEFT_WING, (78 * open + 4 * rummage) * (1 - forth) + 34 * forth * (1 - done));
-        add(Axis.YAW, (-18 * under * (1 - out) - 16 * back * (1 - forth) + 22 * forth) * (1 - done));
-        add(Axis.PITCH, (4 * ramp(age, 2, 12) * (1 - under) - 8 * back * (1 - forth) + 9 * forth) * (1 - done));
-        add(Axis.HIP_Y, (1.5 * forth - 1.5 * back) * (1 - done));
-        add(Axis.REACH, 3 * ramp(age, 2, 10) * (1 - under) + 2 * studies);
-        add(Axis.HEAD_PITCH, 12 * studies);
+        double leans = snap(age, 2, 8) * (1 - ramp(age, 18, 32));
+        double gathers = pulse(age, 7, 9); // the wing goes down before it flies open
+        double open = snap(age, 14, 11) * (1 - 0.7 * ramp(age, TAKES + 10, TAKES + 30));
+        double under = ramp(age, 17, 27);
+        double digs = pulse(age, 24, 9) + 1.4 * pulse(age, 32, 9);
+        double found = snap(age, 41, 3) * (1 - snap(age, TAKES, 5));
+        double out = snap(age, TAKES, 9);
+        double studies = ramp(age, TAKES + 8, TAKES + 22) * (1 - ramp(age, 82, 91));
+        double weighs = pulse(age, 85, 8) + 0.75 * pulse(age, 92, 7);
+        double back = ramp(age, 97, THROWS - 5);
+        double forth = snap(age, THROWS - 3, 5);
+        double done = ramp(age, THROWS + 14, Gesture.TOSS.ticks - 2);
+        set(Axis.HOLD, 1 - ramp(age, 12, 21) + done);
+        hand(mix(mix(mix(mix(3, 7, under), 2.5, out), 7, back), 1, forth) - 2 * studies - 1.5 * digs,
+                mix(mix(mix(mix(-8, -9, under), 1, out), -13, back), 1, forth) + 5 * studies + 3 * weighs - 3 * digs,
+                mix(mix(mix(mix(8, -4, under), 13, out), -4, back), 17, forth) - 2.5 * studies - 2 * digs);
+        add(Axis.LEFT_WING, (78 * open - 11 * gathers + 7 * digs) * (1 - forth) + 40 * forth * (1 - done));
+        add(Axis.RIGHT_WING, 14 * back * (1 - done));
+        add(Axis.CLOAK, 12 * forth * (1 - done));
+        add(Axis.SHOULDERS, 1.6 * digs + 1.8 * back * (1 - forth));
+        add(Axis.YAW, (-18 * under * (1 - out) - 6 * digs - 20 * back * (1 - forth) + 26 * forth) * (1 - done));
+        add(Axis.ROLL, 4 * digs - 5 * back * (1 - forth));
+        add(Axis.PITCH, (5 * leans - 11 * back * (1 - forth) + 12 * forth) * (1 - done));
+        add(Axis.HIP_Y, (1.5 * forth - 2.4 * back * (1 - forth) - 1.2 * digs - 0.5 * weighs) * (1 - done));
+        add(Axis.HIP_Z, (-1.8 * back * (1 - forth) + 2.2 * forth) * (1 - done));
+        add(Axis.REACH, 3 * leans + 2 * studies);
+        add(Axis.NECK, 1.6 * found);
+        add(Axis.HEAD_PITCH, 12 * studies - 5 * weighs);
         // Like an owl: to one side at the player, to the other one while the hand looks for it, and slowly round it.
-        set(Axis.HEAD_ROLL, (26 * ramp(age, 5, 9) * (1 - ramp(age, 20, 24)) - 18 * under * (1 - out) + 34 * studies * Math.sin((age - TAKES) * 0.13)
-                - 16 * forth) * (1 - done));
-        set(Axis.LIDS, blink < 5 ? 1 : 0.42 * ramp(age, 3, 10) * (1 - ramp(age, 30, 36)) + 0.25 * studies * (1 - back));
-        haste = age >= THROWS - 5 && age < THROWS + 8 ? 0.7 : 0;
+        set(Axis.HEAD_ROLL, (26 * snap(age, 4, 4) * (1 - ramp(age, 18, 24)) - 18 * under * (1 - found) * (1 - out)
+                + 30 * studies * Math.sin((age - TAKES) * 0.11) - 16 * forth) * (1 - done));
+        set(Axis.LIDS, blink < 5 ? 1 : (0.45 * leans + 0.3 * studies * (1 - back) + 0.3 * back * (1 - forth)) * (1 - found));
+        haste = age >= THROWS - 4 && age < THROWS + 7 ? 0.7 : age >= TAKES && age < TAKES + 5 ? 0.35 : 0;
         if (age == 13 || age == THROWS + 16) {
             cues.add(Cue.RUFFLE);
         }
@@ -715,6 +740,18 @@ final class MerchantPose {
         if (age == THROWS) {
             cues.add(Cue.TOSS);
         }
+    }
+
+    /** Starts at once and arrives softly: for what is quick. */
+    static double snap(int age, int from, int ticks) {
+        double left = 1 - Math.clamp((age - from) / (double) ticks, 0, 1);
+        return 1 - left * left * left;
+    }
+
+    /** There and back again. */
+    static double pulse(int age, int from, int ticks) {
+        double part = Math.clamp((age - from) / (double) ticks, 0, 1);
+        return Math.pow(Math.sin(Math.PI * part), 2);
     }
 
     private void groan(int age, int when) {

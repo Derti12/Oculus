@@ -1,6 +1,8 @@
 package derti.oculus.applications.npc;
 
+import static derti.oculus.applications.npc.MerchantPose.pulse;
 import static derti.oculus.applications.npc.MerchantPose.ramp;
+import static derti.oculus.applications.npc.MerchantPose.snap;
 import static derti.oculus.applications.npc.MerchantPose.turn;
 
 import derti.oculus.applications.npc.NpcPose.Gesture;
@@ -112,19 +114,25 @@ final class Toss {
             from = new Vector3f(fist);
             thing = new Vector3f(fist);
         } else {
-            thing = way();
+            thing = way(age);
         }
         calm.lerp(thing, age < SHOWN ? 1 : 0.22f);
         goals();
-        boolean quick = age > THROWN && age < CAUGHT + 6;
+        double quick = Math.max(snap(age, THROWN - 3, 3) * (1 - ramp(age, CAUGHT + 4, CAUGHT + 16)), pulse(age, NOTICES - 4, 16));
         for (int i = 0; i < AXES; i++) {
-            speed[i] += (goal[i] - at[i]) * (i >= RIGHT && quick ? 0.42 : 0.16) - speed[i] * (i >= RIGHT && quick ? 0.72 : 0.6);
+            speed[i] += (goal[i] - at[i]) * mix(i >= RIGHT ? 0.09 : 0.11, i >= RIGHT ? 0.4 : 0.26, quick) - speed[i] * mix(0.5, 0.7, quick);
             at[i] += speed[i];
         }
         if (age > CAUGHT) { // it is where the hands are, not the other way round
             thing = between();
         }
         spin += age <= THROWN ? 0 : age <= FIRST ? 17 : age <= HEAD ? -31 : age <= SECOND ? 24 : age <= CAUGHT ? -29 : 0;
+    }
+
+    /** Whether something hits the player just now: that must not be smoothed. */
+    boolean sharp() {
+        return age >= NOTICES && age < NOTICES + 4 || age >= FIRST && age < FIRST + 3 || age >= HEAD && age < HEAD + 3
+                || age >= SECOND && age < SECOND + 3 || age >= CAUGHT && age < CAUGHT + 3;
     }
 
     // ── the thing ────────────────────────────────────────────────
@@ -144,19 +152,21 @@ final class Toss {
         return new Vector3f(thing);
     }
 
-    /** Of a picture that is upright and looks to the south: to the camera, and round and round in the air. */
+    /** Of a picture that is flat: its face is always to the camera, and it goes round and round in the air. */
     Quaternionf facing() {
         double settles = ramp(age, CAUGHT - 2, CAUGHT + 8);
-        double leans = age < OWN ? 0 : 1;
         double rest = Math.round(spin / 360) * 360;
-        double across = -48 - 84 * ramp(age, THROWN, FIRST); // to those who look at the merchant, and past those beside, to those who look at the player
-        double sways = leans * (14 * Math.sin((age - OWN) * 0.06)); // as if it looked around in the hands
-        return new Quaternionf().rotationY((float) Math.toRadians(-side * across * (1 - leans) + sways + 180 * leans))
-                .rotateX((float) Math.toRadians(-34 * leans))
-                .rotateZ((float) Math.toRadians(spin + (rest - spin) * settles));
+        double rolls = spin + (rest - spin) * settles;
+        if (age >= OWN) {
+            double sways = 14 * Math.sin((age - OWN) * 0.06); // as if it looked around in the hands
+            return new Quaternionf().rotationY((float) Math.toRadians(180 + sways)).rotateX((float) Math.toRadians(-34));
+        }
+        Vector3f way = view().eye().sub(thing, new Vector3f());
+        double held = age < THROWN ? 5 * Math.sin(age * 0.09) : 0;
+        return new Quaternionf().rotationY((float) Math.atan2(way.x, way.z)).rotateZ((float) Math.toRadians(rolls + held));
     }
 
-    private Vector3f way() {
+    private Vector3f way(int age) {
         if (age <= FIRST) {
             return arc(from, pixels(HIT), 0.75f, (age - THROWN) / (float) (FIRST - THROWN));
         }
@@ -222,8 +232,9 @@ final class Toss {
         if (age < OWN) { // the player, who drops it almost
             double low = ramp(age, SECOND - 2, CAUGHT + 4) * (1 - 0.45 * ramp(age, CAUGHT + 10, OWN));
             double near = ramp(age, CAUGHT, OWN);
-            return View.of(6, new Vector3f(side * (float) (1.55 - 0.35 * near), (float) (1.5 - 0.55 * low), (float) (1.95 - 0.45 * near)),
-                    new Vector3f(0, (float) (1.42 - 0.5 * low), 0.12f));
+            float kick = (float) (0.035 * (pulse(age, FIRST, 6) + 1.3 * pulse(age, HEAD, 6) + pulse(age, SECOND, 6) + 1.6 * pulse(age, CAUGHT, 8)));
+            return View.of(6, new Vector3f(side * (float) (1.55 - 0.35 * near), (float) (1.5 - 0.55 * low) - kick, (float) (1.95 - 0.45 * near) + kick),
+                    new Vector3f(0, (float) (1.42 - 0.5 * low) - 0.6f * kick, 0.12f));
         }
         double up = NpcPose.smooth(Math.clamp((age - GAZE) / (double) GAZE_TICKS, 0, 1));
         double breath = Math.sin(age * 0.105);
@@ -243,38 +254,49 @@ final class Toss {
     // ── the player ───────────────────────────────────────────────
 
     private void goals() {
-        double breath = Math.sin(age * 0.09);
-        double wakes = ramp(age, THROWN - 14, THROWN + 4);
-        double shrinks = ramp(age, NOTICES - 2, NOTICES + 8) * (1 - ramp(age, THROWN - 20, THROWN - 6)); // his eyes
-        double hit = ramp(age, FIRST, FIRST + 3) * (1 - ramp(age, HEAD - 3, HEAD));
-        double bump = ramp(age, HEAD, HEAD + 2) * (1 - ramp(age, HEAD + 6, SECOND - 1));
-        double again = ramp(age, SECOND - 5, SECOND + 3) * (1 - ramp(age, CAUGHT + 12, CAUGHT + 28));
+        double breath = Math.sin(age * 0.11);
+        double waits = ramp(age, walk, walk + 14) * (1 - ramp(age, THROWN - 20, THROWN - 6)); // never quite still
+        double looks = ramp(age, walk + 4, walk + 12) * (1 - ramp(age, NOTICES - 10, NOTICES - 2)); // where am I
+        double flinches = snap(age, NOTICES, 4) * (1 - 0.65 * ramp(age, NOTICES + 12, NOTICES + 34)) * (1 - ramp(age, SHOWN - 12, SHOWN + 4)); // his eyes
+        double curious = ramp(age, SHOWN - 10, SHOWN + 8) * (1 - ramp(age, SHOWN + 30, SHOWN + 46)); // what does he have there
+        double wakes = snap(age, THROWN - 1, 9); // too late, of course
+        double hit = snap(age, FIRST, 2) * (1 - ramp(age, FIRST + 2, HEAD - 1));
+        double bump = snap(age, HEAD, 2) * (1 - ramp(age, HEAD + 3, SECOND - 2));
+        double again = ramp(age, SECOND - 6, SECOND + 3) * (1 - ramp(age, CAUGHT + 12, CAUGHT + 28));
+        double heavy = pulse(age, CAUGHT - 1, 12);
         double calmer = ramp(age, CAUGHT + 8, CAUGHT + 26);
-        double sigh = ramp(age, CAUGHT + 20, CAUGHT + 26) * (1 - ramp(age, CAUGHT + 26, CAUGHT + 40));
-        goal[HIP_X] = 1.8 * again - 1.2 * hit;
-        goal[HIP_Y] = -0.15 - 1.2 * wakes * (1 - calmer) - 0.8 * hit - 2.2 * bump - 5.6 * again;
-        goal[HIP_Z] = -3 * hit - 2.2 * bump + 1.2 * again - 1.4 * shrinks;
-        goal[PITCH] = breath * 0.6 - 3 * wakes * (1 - calmer) - 9 * hit - 14 * bump + 34 * again - 7 * sigh - 7 * shrinks;
-        goal[YAW] = 14 * hit - 14 * again;
-        goal[ROLL] = -7 * hit + 5 * bump + 9 * again;
-        boolean follows = age > THROWN - 4;
+        double sigh = pulse(age, CAUGHT + 18, 26);
+        double sways = waits * Math.sin(age * 0.052);
+        goal[HIP_X] = 0.9 * sways + 1.3 * curious + 1.8 * again - 1.6 * hit;
+        goal[HIP_Y] = -0.3 + 0.2 * breath - 0.25 * waits * Math.abs(Math.sin(age * 0.052)) - 1.4 * wakes * (1 - calmer) - 1.2 * hit - 2.6 * bump
+                - 5.2 * again - 1.4 * heavy - 0.8 * flinches;
+        goal[HIP_Z] = -3.4 * hit - 2.6 * bump + 1.2 * again - 1.9 * flinches + 0.6 * curious;
+        goal[PITCH] = 1.1 * breath + 5 * curious - 5 * wakes * (1 - calmer) - 12 * hit - 17 * bump + 32 * again + 6 * heavy - 8 * sigh - 10 * flinches;
+        goal[YAW] = 5 * waits * Math.sin(age * 0.041 + 1) + 16 * hit - 16 * again;
+        goal[ROLL] = 1.6 * sways - 5 * curious - 8 * hit + 6 * bump + 9 * again;
+        boolean follows = age > THROWN - 1;
         Vector3f way = new Vector3f(follows ? thing : eyes).sub(0, 1.6f, 0);
-        goal[HEAD_YAW] = Math.clamp(Math.toDegrees(Math.atan2(way.x, Math.max(0.2, way.z))), -40, 40);
-        goal[HEAD_PITCH] = Math.clamp(-Math.toDegrees(Math.atan2(way.y, Math.max(0.35, Math.hypot(way.x, way.z)))), -50, 46) * (1 - bump) - 38 * bump;
-        goal[HEAD_ROLL] = -10 * hit + 16 * bump + 8 * again;
+        goal[HEAD_YAW] = Math.clamp(Math.toDegrees(Math.atan2(way.x, Math.max(0.2, way.z))) + 30 * looks * Math.sin((age - walk) * 0.19), -42, 42);
+        goal[HEAD_PITCH] = Math.clamp(-Math.toDegrees(Math.atan2(way.y, Math.max(0.35, Math.hypot(way.x, way.z)))) + 14 * looks, -50, 46) * (1 - bump) - 40 * bump;
+        goal[HEAD_ROLL] = 2 * sways - 9 * curious - 12 * hit + 18 * bump + 8 * again;
+        // The hands go where it will be, and are a little late all the same.
+        Vector3f there = age > THROWN && age < CAUGHT ? way(Math.min(CAUGHT, age + 2)) : new Vector3f(thing);
+        double reaches = ramp(age, FIRST - 9, FIRST - 2);
         for (int which = -1; which <= 1; which += 2) {
             int hand = which < 0 ? RIGHT : LEFT;
-            double x = mix(which * 6.4, which * 4.4, wakes);
-            double y = mix(12.4 + 0.2 * breath + 2 * shrinks, 21, wakes);
-            double z = mix(1 + 2.5 * shrinks, 7.5, wakes);
-            if (age > FIRST - 5 && age <= CAUGHT) { // after it, each hand a little too late and too far
-                double wild = 1.8 * Math.sin(age * 1.4 + which);
-                x = thing.x / PIXEL + which * (2.6 + 0.8 * hit + 2.6 * bump) + wild;
-                y = Math.min(27, thing.y / PIXEL - 1.5) - which * wild;
-                z = Math.min(9.5, thing.z / PIXEL + (thing.y / PIXEL > 26 ? 4 : -0.5));
-            } else if (age > CAUGHT) {
+            boolean leads = (age < FIRST + 5) == (which < 0);
+            double x = mix(which * (6.4 + 0.3 * breath), which * 4.6, wakes);
+            double y = mix(12.4 + 0.5 * breath + 2.6 * flinches + (which < 0 ? 1.5 * curious : 0), 22, wakes);
+            double z = mix(1 + 3.2 * flinches + 0.8 * sways * which, 7.5, wakes);
+            if (age <= CAUGHT) {
+                double wide = leads ? 0.8 : 4.4 + 2 * bump;
+                double pushed = pulse(age, leads ? which < 0 ? FIRST : SECOND : -20, 6);
+                x = mix(x, there.x / PIXEL + which * wide, reaches);
+                y = mix(y, Math.min(28, there.y / PIXEL - (leads ? 1.6 : 4)) - 3 * pushed, reaches);
+                z = mix(z, Math.min(9.5, there.z / PIXEL + (there.y / PIXEL > 26 ? 4 : -0.5)) - 1.5 * pushed, reaches);
+            } else {
                 x = which * 1.9;
-                y = mix(CLASPED.y, HELD.y, calmer) - 2.6 + 0.15 * breath;
+                y = mix(CLASPED.y, HELD.y, calmer) - 2.6 + 0.25 * breath - 1.2 * heavy;
                 z = mix(CLASPED.z, HELD.z, calmer) - 0.8;
             }
             goal[hand] = x;
@@ -289,15 +311,16 @@ final class Toss {
 
     /** All parts of the player's body, where the player stands and turned that way. */
     Map<Part, Placed> place(float yaw) {
-        Map<Part, Placed> parts = age < walk + 6 ? walking() : standing();
+        Map<Part, Placed> parts = age < walk ? walking() : standing();
         Puppet.turn(parts, yaw);
         return parts;
     }
 
     private Map<Part, Placed> walking() {
-        double much = ramp(age, -4, 2) * (1 - ramp(age, walk - 5, walk + 3));
-        double gone = Math.min(1, age / (double) Math.max(1, walk));
-        double left = far * (1 - gone) * (1 - gone * gone * 0.15);
+        double much = ramp(age, -4, 2) * (1 - ramp(age, walk - 9, walk + 3));
+        double time = Math.min(1, age / (double) Math.max(1, walk));
+        double gone = (time < 0.75 ? time : 0.75 + (time - 0.75) * (1 - 2 * (time - 0.75))) / 0.875; // slower at the end
+        double left = far * (1 - gone);
         double pace = PACE * NpcPose.SCALE;
         NpcPose pose = NpcPose.of(Gesture.STAND, age, age, 0, (float) at[HEAD_PITCH]).walking((far - left) / NpcPose.cycle(pace) % 1, much, pace, true);
         Map<Part, Placed> parts = new EnumMap<>(Part.class);
@@ -320,6 +343,23 @@ final class Toss {
             int hand = i == 0 ? RIGHT : LEFT;
             puppet.hands[i].set((float) at[hand], (float) at[hand + 1], (float) at[hand + 2]);
         }
+        double stopped = ramp(age, walk, walk + 12);
+        if (stopped < 1) { // out of the last step, and not from one body into another
+            Map<Part, Placed> steps = walking();
+            float much = (float) (1 - stopped);
+            puppet.hip.lerp(new Vector3f(steps.get(Part.BODY).at()).div(PIXEL), much);
+            puppet.body.slerp(steps.get(Part.BODY).turn(), much);
+            puppet.head.slerp(steps.get(Part.HEAD).turn(), much);
+            for (int i = 0; i < 2; i++) {
+                puppet.hands[i].lerp(end(steps.get(i == 0 ? Part.RIGHT_FOREARM : Part.LEFT_FOREARM)), much);
+                puppet.soles[i].lerp(end(steps.get(i == 0 ? Part.RIGHT_SHIN : Part.LEFT_SHIN)), much);
+            }
+        }
         return puppet.place();
+    }
+
+    /** Of a forearm or a shin, in pixels. */
+    private static Vector3f end(Placed limb) {
+        return limb.turn().transform(new Vector3f(0, -6, 0)).add(new Vector3f(limb.at()).div(PIXEL));
     }
 }

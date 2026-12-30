@@ -45,7 +45,7 @@ resource-pack:
 `Terminal` — корпус и экран, `Vault` и `Bank` — корпус и экран банка, `Office` — отделение
 банка для игроков без импланта, `Hud` —
 таблички, буквы и лица Люми, `Heat` — шкала нагрева и пот, `Holo` — голограммы: досье, уведомления, доска
-контрактов, `Guard` — дубинка, наручники и паяльник механика, `Npc` — механик и шрифт разговора с ним, `Mycel` — окна мицелия и темнота сна, `Shroom` — объёмный гриб. Запуск из папки проекта:
+контрактов, `Guard` — дубинка, наручники и паяльник механика, `Npc` — механик и шрифт разговора с ним, `Mycel` — окна мицелия, грибы на окнах Oculus, темнота сна и тень. Запуск из папки проекта:
 
 ```
 java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java resourcepack <папка для превью>
@@ -71,8 +71,9 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Шейдер имплантации | `post_effect/implant_blur.json` |
 | Помехи при сбое | `post_effect/glitch.json` |
 | Начало новой стадии мицелия | `post_effect/mycelium.json` |
-| Объёмный гриб (в руках, на земле, в сценах) | `models/item/mycel/mushroom_solid.json`, собирает `tools/Shroom.java`; в инвентаре гриб плоский |
 | Сон: темнота, веки, искры | `dream/void`, `dream/lid`, `dream/spark` в `items/`, `models/item/`, `textures/item/` |
+| Тень | `npc/shadow_1` … `npc/shadow_4` в `items/`, `models/item/`; кожа `textures/item/npc/shadow_*.png`, от едва заметной до полной |
+| Грибы на окнах Oculus | `textures/gui/growth_1…3.png` и `growth_bank_1…3.png` |
 | Синий гриб и настойка | `textures/item/mycel/` (`…_detail.png`; рисунки 16×16 буквами в `tools/Mycel.java`, в стиле самой игры); их показывают `warped_fungus.json` и `dragon_breath.json` в `assets/minecraft/items/` |
 
 Основной слой иконки (`vault.png`) окрашивается в цвет темы: плагин передаёт его в
@@ -97,6 +98,8 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | `U+E300 + n` | корпус терминала для банка |
 | `U+E400` … `U+E403` | отделение банка (без импланта): счёт, список, казна, список казны |
 | `U+E500`, `U+E501` | мицелий: главное окно и список |
+| `U+E600` … `U+E602` | грибы поверх окон терминала, если в игроке живут имплант и мицелий: от мала до велика |
+| `U+E610` … `U+E612` | то же поверх банка |
 | `U+F001`, `U+F002` | сдвиги к левому краю корпуса и обратно к заголовку |
 | `U+F003`, `U+F004` | то же для корпуса банка |
 

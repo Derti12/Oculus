@@ -1,0 +1,4 @@
+{
+  "parent": "oculus:item/npc/right_leg",
+  "textures": { "skin": "oculus:item/npc/shadow_4", "particle": "oculus:item/npc/shadow_4" }
+}

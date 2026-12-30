@@ -34,7 +34,7 @@ final class Mycel {
         colors("PQn9", 0xF2E6C4, 0xD6C294, 0x0A1030, 0x3C82CF);
     }
 
-    /** After a picture the user has given: a fat cap with big spots on a leaning stem. The body of it is {@link Shroom}. */
+    /** After a picture the user has given: a fat cap with big spots on a leaning stem. */
     private static final String[] MUSHROOM = {
             "....ooooooo.....",
             "..oohhllllmoo...",
@@ -206,11 +206,89 @@ final class Mycel {
     private static final int UP = -4;
     private static final int DOWN = 220;
 
-    private final BufferedImage image = new BufferedImage(Terminal.WIDTH, Terminal.HEIGHT, BufferedImage.TYPE_INT_ARGB);
+    static {
+        // A big one and two small ones on one tile.
+        char[][] grid = Arrays.stream(MUSHROOM).map(String::toCharArray).toArray(char[][]::new);
+        int[][] places = {{16 - SMALL[0].length(), 8}, {0, 8}};
+        for (int which = 0; which < places.length; which++) {
+            for (int y = 0; y < SMALL.length; y++) {
+                String row = which == 1 ? new StringBuilder(other(SMALL[y], "hldmwf", "dmhlfw")).reverse().toString() : SMALL[y];
+                for (int x = 0; x < row.length(); x++) {
+                    if (row.charAt(x) != '.') {
+                        grid[places[which][1] + y][places[which][0] + x] = row.charAt(x);
+                    }
+                }
+            }
+        }
+        ICONS.put("mycel/covered", Arrays.stream(grid).map(String::new).toArray(String[]::new));
+    }
+
+    private final BufferedImage image;
+    private final int side;
+    private final int top;
     private final Random random;
 
     private Mycel(int seed) {
+        this(seed, Terminal.SIDE, Terminal.TOP, Terminal.WIDTH, Terminal.HEIGHT);
+    }
+
+    private Mycel(int seed, int side, int top, int width, int height) {
         random = new Random(seed);
+        this.side = side;
+        this.top = top;
+        image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    /**
+     * What has grown on the casing of a terminal or of the bank when an implant and the mycelium share a head. It keeps
+     * off the slots, the title and the numbers of the bank.
+     *
+     * @param level 1 a little, 3 everywhere
+     */
+    static BufferedImage growth(int level, boolean bank) {
+        Mycel m = bank ? new Mycel(63, Vault.SIDE, Vault.TOP, Vault.WIDTH, Vault.HEIGHT) : new Mycel(29);
+        int west = -m.side + 3;
+        int east = 172 + m.side;
+        int north = -m.top + 3;
+        int foot = 130; // the casing; under it is only the narrow tray of the inventory
+        m.thread(west, foot, west + 3, 62, 6, true, west, -1);
+        m.thread(west + 3, 118, west + 1, 84, 5, false, west, -1);
+        m.thread(east, foot, east - 3, 92, 6, true, 178, east);
+        m.grow(SHELF, west - 3, 72, true);
+        m.grow(SHELF, west - 3, 81, true);
+        m.grow(SHELF, east - 4, 108, false);
+        m.grow(SMALL, east - 16, north - 3, false);
+        if (level > 1) {
+            m.thread(west + 3, 62, west + 4, north + 2, 6, true, west, -1);
+            m.thread(west + 4, north + 2, 50, north + 1, 5, false, west, 80);
+            m.thread(east - 3, 92, east - 2, 24, 6, false, 178, east);
+            m.thread(west, foot, 40, 122, 5, false, west, 2);
+            m.grow(SMALL, west - 2, north - 3, true);
+            m.grow(SMALL, west + 7, north, false);
+            m.grow(SMALL, west - 1, 122, true);
+            m.grow(SHELF, east - 4, 60, false);
+            m.grow(SHELF, east - 4, 68, false);
+        }
+        if (level > 2) {
+            m.thread(122, north + 1, east - 8, north + 2, 6, false, west, east);
+            m.thread(3, 4, 3, 60, 5, false, 2, 5);
+            m.thread(3, 138, 3, 214, 6, false, 2, 5);
+            m.thread(3, 214, 60, 219, 5, false, 2, 70);
+            m.thread(172, 150, 172, 216, 5, false, 170, 174);
+            m.grow(MUSHROOM, east - 26, north - 3, true);
+            m.grow(MUSHROOM, west - 1, 118, true);
+            m.grow(SMALL, west + 18, north - 2, true);
+            m.grow(SMALL, -1, 206, true);
+            m.grow(SMALL, 169, 208, false);
+            m.grow(SHELF, 0, 160, true);
+            m.grow(SHELF, 172, 178, false);
+            m.grow(SHELF, west - 3, 34, true);
+            m.grow(SHELF, west - 3, 104, true);
+            m.grow(SHELF, east - 4, 34, false);
+            m.grow(SMALL, east - 10, 122, false);
+        }
+        Hud.keepWidth(m.image, m.image.getWidth() - 1);
+        return m.image;
     }
 
     static BufferedImage window(boolean list) {
@@ -243,8 +321,8 @@ final class Mycel {
     // ── dots ─────────────────────────────────────────────────────
 
     private void dot(int x, int y, int rgb) {
-        int px = x + Terminal.SIDE;
-        int py = y + Terminal.TOP;
+        int px = x + side;
+        int py = y + top;
         if (px >= 0 && py >= 0 && px < image.getWidth() && py < image.getHeight()) {
             image.setRGB(px, py, 0xFF000000 | rgb);
         }
@@ -256,8 +334,8 @@ final class Mycel {
 
     /** Makes a dot at least this light. */
     private void lift(int x, int y, int step) {
-        int px = x + Terminal.SIDE;
-        int py = y + Terminal.TOP;
+        int px = x + side;
+        int py = y + top;
         if (px < 0 || py < 0 || px >= image.getWidth() || py >= image.getHeight()) {
             return;
         }
@@ -339,11 +417,16 @@ final class Mycel {
 
     /** From one place to another, never straight. @param light of its middle; what is beside it glows a little */
     private void thread(double x, double y, double toX, double toY, int light, boolean branches) {
+        thread(x, y, toX, toY, light, branches, 5, 170);
+    }
+
+    /** @param from,to where its branches may end */
+    private void thread(double x, double y, double toX, double toY, int light, boolean branches, int from, int to) {
         double drift = 0;
         for (int step = 0; step < 400 && Math.hypot(toX - x, toY - y) > 1.2; step++) {
             double left = Math.hypot(toX - x, toY - y);
             double angle = Math.atan2(toY - y, toX - x);
-            drift = Math.clamp(drift + (random.nextDouble() - 0.5) * 0.9, -1.1, 1.1);
+            drift = Math.clamp(drift + (random.nextDouble() - 0.5) * 0.9, -1.1, 1.1) * (from == 5 && to == 170 ? 1 : 0.86); // on a casing it keeps to the edge
             double turn = angle + drift * Math.min(1, left / 14);
             x += Math.cos(turn) * 0.8;
             y += Math.sin(turn) * 0.8;
@@ -353,8 +436,8 @@ final class Mycel {
             if (branches && random.nextInt(13) == 0 && left > 5) {
                 double side = turn + (random.nextBoolean() ? 1 : -1) * (0.7 + random.nextDouble() * 0.7);
                 double length = 7 + random.nextInt(13);
-                double endX = Math.clamp(x + Math.cos(side) * length, 5, 170);
-                double endY = Math.clamp(y + Math.sin(side) * length, 19, 120);
+                double endX = Math.clamp(x + Math.cos(side) * length, from, to);
+                double endY = from == 5 && to == 170 ? Math.clamp(y + Math.sin(side) * length, 19, 120) : y + Math.sin(side) * length;
                 thread(x, y, endX, endY, Math.max(3, light - 3), false);
                 lift((int) endX, (int) endY, light - 1);
             }
@@ -554,18 +637,87 @@ final class Mycel {
 
     /** The pictures are among the icons; here vanilla items learn to look like them. Without the mark they stay as they are. */
     static void write() throws IOException {
-        vanilla("warped_fungus", "oculus_mushroom", """
-                {
-                          "type": "minecraft:select",
-                          "property": "minecraft:display_context",
-                          "cases": [
-                            { "when": ["gui", "on_shelf"], "model": { "type": "minecraft:model", "model": "oculus:item/mycel/mushroom" } }
-                          ],
-                          "fallback": { "type": "minecraft:model", "model": "oculus:item/mycel/mushroom_solid" }
-                        }""");
+        vanilla("warped_fungus", "oculus_mushroom", "{ \"type\": \"minecraft:model\", \"model\": \"oculus:item/mycel/mushroom\" }");
         vanilla("dragon_breath", "oculus_tincture", "{ \"type\": \"minecraft:model\", \"model\": \"oculus:item/mycel/tincture\" }");
-        Shroom.write();
         dream();
+        shadow();
+    }
+
+    /** Levels of the shadow: from hardly there to all it ever is. */
+    static final int SHADES = 4;
+
+    /**
+     * The mycelium awake: the body of a player that one can look through, dark, with threads and two lights for eyes.
+     * An item cannot be faded, so there is a skin for each level.
+     */
+    private static void shadow() throws IOException {
+        for (int level = 1; level <= SHADES; level++) {
+            BufferedImage skin = skin(level / (double) SHADES);
+            String name = "npc/shadow_" + level;
+            PackGenerator.image("assets/oculus/textures/item/" + name + ".png", skin);
+            for (String part : new String[] {"body", "head", "left_arm", "left_forearm", "left_leg", "left_shin", "right_arm", "right_forearm", "right_leg", "right_shin"}) {
+                PackGenerator.write("assets/oculus/models/item/" + name + "/" + part + ".json", """
+                        {
+                          "parent": "oculus:item/npc/%1$s",
+                          "textures": { "skin": "oculus:item/%2$s", "particle": "oculus:item/%2$s" }
+                        }
+                        """.formatted(part, name));
+                PackGenerator.write("assets/oculus/items/" + name + "/" + part + ".json", """
+                        {
+                          "model": { "type": "minecraft:model", "model": "oculus:item/%s/%s" }
+                        }
+                        """.formatted(name, part));
+            }
+        }
+    }
+
+    private static BufferedImage skin(double much) {
+        Random random = new Random(7); // the same threads on every level
+        int[][] rgb = new int[64][64];
+        double[][] alpha = new double[64][64];
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                boolean head = y < 16 && x < 32;
+                boolean limbs = y >= 16 && y < 32 || y >= 48 && x >= 16 && x < 48;
+                double grain = random.nextDouble();
+                rgb[y][x] = RAMP[grain < 0.25 ? 0 : grain < 0.75 ? 1 : 2];
+                if (head || limbs) {
+                    alpha[y][x] = 0.62;
+                }
+                boolean leg = y >= 16 && y < 32 && x < 16 || y >= 48 && x >= 16 && x < 32;
+                if (leg) { // it does not quite stand on the ground
+                    alpha[y][x] *= 1 - 0.75 * Math.max(0, (y % 16 - 5) / 10.0);
+                }
+                if (limbs && y % 16 < 4) { // inside of the joints
+                    alpha[y][x] *= 0.5;
+                }
+            }
+        }
+        for (int i = 0; i < 46; i++) { // threads, downwards
+            int x = random.nextInt(64);
+            int y = random.nextInt(64);
+            for (int step = 0; step < 9 && y < 64; step++, y++) {
+                if (alpha[y][x] > 0) {
+                    rgb[y][x] = RAMP[step % 4 == 1 ? 7 : 5];
+                    alpha[y][x] = Math.min(0.85, alpha[y][x] * 1.3);
+                }
+                x = Math.clamp(x + random.nextInt(3) - 1, 0, 63);
+            }
+        }
+        for (int[] eye : new int[][] {{9, 12}, {10, 12}, {13, 12}, {14, 12}, {9, 11}, {14, 11}}) {
+            rgb[eye[1]][eye[0]] = eye[1] == 12 ? RAMP[9] : RAMP[7];
+            alpha[eye[1]][eye[0]] = 1.3; // they come first and go last
+        }
+        BufferedImage skin = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                int solid = (int) Math.min(255, 255 * alpha[y][x] * much);
+                if (solid > 0) {
+                    skin.setRGB(x, y, Math.max(28, solid) << 24 | rgb[y][x]);
+                }
+            }
+        }
+        return skin;
     }
 
     /** The darkness of a dream: a box that is seen from the inside, the lids of the eyes, and what floats there. */

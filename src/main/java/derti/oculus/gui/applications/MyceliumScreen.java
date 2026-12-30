@@ -12,7 +12,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-/** Base of the windows of the mycelium. They have nothing to do with the implant: whoever has them has none. */
+/** Base of the windows of the mycelium. They need no implant and look the same with one. */
 abstract class MyceliumScreen extends FramedMenu {
 
     /** Numbers of the backgrounds in the pack. */

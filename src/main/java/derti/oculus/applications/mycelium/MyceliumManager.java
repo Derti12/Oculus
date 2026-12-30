@@ -8,10 +8,10 @@ import derti.oculus.config.Messages;
 import derti.oculus.config.MyceliumSettings;
 import derti.oculus.config.Text;
 import derti.oculus.gui.GuiManager;
+import derti.oculus.gui.Overgrowth;
 import derti.oculus.gui.applications.MyceliumMenu;
 import derti.oculus.hud.ActionBar;
 import derti.oculus.hud.ResourcePackTracker;
-import derti.oculus.implant.ImplantActivation;
 import derti.oculus.implant.ImplantManager;
 import derti.oculus.storage.MyceliumStorage;
 import derti.oculus.storage.PlayerStorage;
@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -48,13 +49,13 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The mycelium: whoever eats the blue mushroom, or food an infected player has coughed on, carries it for good. It
- * grows in real time and in the end gives them an interface of its own instead of Oculus. A body holds either an
- * implant or the mycelium: an implant fights it, and a mechanic has a day to clean it ({@link VirusManager#cure}).
+ * grows in real time and in the end gives them a window of its own. An implant fights it at first, and a mechanic has
+ * a day to clean it ({@link VirusManager#cure}); after that both live in one head, and it grows on the windows of Oculus.
  * <p>
  * Nobody is told that food was infected. There is no cure for players, only a tincture that holds it for some hours;
  * an admin can take it away.
  */
-public final class MyceliumManager implements Listener {
+public final class MyceliumManager implements Listener, Overgrowth {
 
     private static final long HOUR = 3_600_000L;
     private static final long MINUTE = 60_000L;
@@ -73,7 +74,6 @@ public final class MyceliumManager implements Listener {
     private final Messages messages;
     private final PlayerStorage storage;
     private final ImplantManager implants;
-    private final ImplantActivation activation;
     private final VirusManager virus;
     private final GuiManager gui;
     private final ResourcePackTracker packs;
@@ -95,9 +95,12 @@ public final class MyceliumManager implements Listener {
     private final Map<UUID, Long> sensing = new HashMap<>();
     private final Map<Wait, Map<UUID, Long>> waits = new HashMap<>();
     private long phase;
+    /** Seconds somebody has been sitting on good soil. */
+    private final Map<UUID, Integer> rooted = new HashMap<>();
+    private Consumer<Player> onSymptom = player -> { };
 
     public MyceliumManager(JavaPlugin plugin, ConfigManager config, Messages messages, PlayerStorage storage,
-                           ImplantManager implants, ImplantActivation activation, VirusManager virus, GuiManager gui,
+                           ImplantManager implants, VirusManager virus, GuiManager gui,
                            ResourcePackTracker packs, ActionBar actionBar, ChatPrompt prompt, MyceliumItems items,
                            MyceliumStorage shared) {
         this.plugin = plugin;
@@ -105,7 +108,6 @@ public final class MyceliumManager implements Listener {
         this.messages = messages;
         this.storage = storage;
         this.implants = implants;
-        this.activation = activation;
         this.virus = virus;
         this.gui = gui;
         this.packs = packs;
@@ -138,6 +140,11 @@ public final class MyceliumManager implements Listener {
         plugin.getServer().getOnlinePlayers().forEach(this::removeEffect);
     }
 
+    /** Lets somebody else comment on it. */
+    public void onSymptom(Consumer<Player> listener) {
+        onSymptom = listener;
+    }
+
     // ── state ────────────────────────────────────────────────────
 
     public Infection infection(UUID playerId) {
@@ -167,12 +174,30 @@ public final class MyceliumManager implements Listener {
         return !infection.infected() ? 0 : whole <= 0 ? 100 : Math.min(100, infection.growth(now()) * 100.0 / whole);
     }
 
+    /** Whether it shares the head with an implant and both feel it. */
+    public boolean shares(UUID playerId) {
+        return settings().enabled() && implants.hasImplant(playerId) && stage(playerId).atLeast(Stage.SIGNS);
+    }
+
+    /** While it is calm only a little of it is left on the windows. */
+    @Override
+    public int level(Player player) {
+        UUID id = player.getUniqueId();
+        return !shares(id) ? 0 : infection(id).calm(now()) ? 1 : stage(id).ordinal() - Stage.SIGNS.ordinal() + 1;
+    }
+
+    /** How many times more often the implant has glitches. */
+    public double disturbs(UUID playerId) {
+        return shares(playerId) && !infection(playerId).calm(now()) ? settings().symbiosis().glitchFactor() : 1;
+    }
+
     /** Whether it can speak to the player in their sleep; a tincture keeps it quiet. */
     public boolean dreams(UUID playerId) {
         return settings().enabled() && infection(playerId).infected() && !infection(playerId).calm(now());
     }
 
     /** Whether the player has the interface of the mycelium, also while it is calm. */
+    @Override
     public boolean hasInterface(Player player) {
         return settings().enabled() && stage(player.getUniqueId()).atLeast(Stage.BLOOM);
     }
@@ -230,6 +255,7 @@ public final class MyceliumManager implements Listener {
     }
 
     /** Opens the interface if there is one that answers. */
+    @Override
     public void open(Player player) {
         if (ensure(player)) {
             MyceliumMenu menu = new MyceliumMenu(gui, player, this);
@@ -317,17 +343,15 @@ public final class MyceliumManager implements Listener {
         }
     }
 
-    /** The implant is lost and the mycelium takes its place. */
+    /** The implant gives up. It works on, but it is not alone any more. */
     private void overcome(Player player) {
         UUID id = player.getUniqueId();
-        boolean lost = implants.remove(id);
+        boolean shared = implants.hasImplant(id);
         virus.clear(id);
-        activation.cancel(player);
         nextReminder.remove(id);
         change(id, infection -> infection.caught(now(), settings().growth().signs()).withTold(Stage.SIGNS));
-        if (lost) {
-            gui.close(player);
-            messages.send(player, "mycelium-implant-lost");
+        if (shared) {
+            messages.send(player, "mycelium-implant-shared");
         }
         arrived(player, Stage.SIGNS);
     }
@@ -369,6 +393,7 @@ public final class MyceliumManager implements Listener {
             player.updateCommands();
         }
         Stage stage = infection.stage(now(), settings().growth());
+        feed(player, stage);
         if (stage.ordinal() > infection.told()) {
             change(id, before -> before.withTold(stage));
             if (stage != Stage.HIDDEN) {
@@ -400,6 +425,25 @@ public final class MyceliumManager implements Listener {
         }
     }
 
+    /** Who sits still on good soil in the shade is fed by the roots; with an implant they get only half of it. */
+    private void feed(Player player, Stage stage) {
+        MyceliumSettings.Soil soil = settings().soil();
+        UUID id = player.getUniqueId();
+        boolean sits = stage.atLeast(Stage.SIGNS) && player.isSneaking() && !sunlit(player) && player.getFoodLevel() < soil.upTo()
+                && soil.blocks().contains(player.getLocation().subtract(0, 0.2, 0).getBlock().getType());
+        if (!sits) {
+            rooted.remove(id);
+            return;
+        }
+        int seconds = rooted.merge(id, 1, Integer::sum);
+        player.spawnParticle(Particle.DUST, player.getLocation().add(0, 0.1, 0), 3, 0.35, 0.05, 0.35, 0, DEEP);
+        if (seconds % (soil.seconds() * (implants.hasImplant(id) ? 2 : 1)) == 0) {
+            player.setFoodLevel(player.getFoodLevel() + 1);
+            play(player, "feed");
+            messages.actionBar(player, "mycelium-fed");
+        }
+    }
+
     /** What the player sees when a stage begins. */
     private void arrived(Player player, Stage stage) {
         player.updateCommands();
@@ -423,14 +467,33 @@ public final class MyceliumManager implements Listener {
         }
     }
 
-    /** Only the player sees and hears it: it must not give them away. */
+    /** Only the player sees and hears it, unless the sun makes them cough. */
     private void symptom(Player player) {
+        boolean coughs = settings().sunCough() && sunlit(player);
         List<String> whispers = settings().whispers();
-        if (!whispers.isEmpty()) {
+        if (coughs) {
+            coughs(player);
+            messages.actionBar(player, "mycelium-sun-cough");
+        } else if (!whispers.isEmpty()) {
             actionBar.send(player, Text.parse(whispers.get(ThreadLocalRandom.current().nextInt(whispers.size()))));
         }
         play(player, "symptom");
         cloud(player, 14);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> { // when the whisper was read
+            if (player.isOnline()) {
+                onSymptom.accept(player);
+            }
+        }, 70L);
+    }
+
+    /** Others hear it. */
+    private void coughs(Player player) {
+        var sound = settings().sound("cough");
+        if (sound != null) {
+            for (Player near : player.getLocation().getNearbyPlayers(10)) {
+                sound.play(near, player.getEyeLocation(), sound.pitch());
+            }
+        }
     }
 
     private void cloud(Player player, int count) {
@@ -476,7 +539,8 @@ public final class MyceliumManager implements Listener {
 
     /** The nearest first. */
     private List<Player> felt(Player player) {
-        double range = settings().sense().range() * (stage(player.getUniqueId()) == Stage.DEEP ? 2 : 1);
+        double range = settings().sense().range() * (stage(player.getUniqueId()) == Stage.DEEP ? 2 : 1)
+                * (implants.hasImplant(player.getUniqueId()) ? settings().symbiosis().senseFactor() : 1); // the implant is a good antenna
         Location from = player.getLocation();
         return listeners(Stage.SIGNS).stream()
                 .filter(other -> !other.equals(player) && other.getWorld().equals(player.getWorld()) && !other.isDead()
@@ -649,12 +713,7 @@ public final class MyceliumManager implements Listener {
         wait(player, Wait.COUGH, settings().cough().cooldownSeconds());
         items.infect(food, player.getUniqueId());
         player.getInventory().setItemInMainHand(food);
-        var sound = settings().sound("cough");
-        if (sound != null) { // others hear a cough, but not on what
-            for (Player near : player.getLocation().getNearbyPlayers(10)) {
-                sound.play(near, player.getEyeLocation(), sound.pitch());
-            }
-        }
+        coughs(player); // others hear it, but not on what
         player.spawnParticle(Particle.DUST, player.getEyeLocation().add(player.getLocation().getDirection().multiply(0.6)), 12, 0.12, 0.1, 0.12, 0, BRIGHT);
         messages.actionBar(player, "mycelium-coughed", Placeholder.unparsed("count", Integer.toString(food.getAmount())));
     }
@@ -680,7 +739,12 @@ public final class MyceliumManager implements Listener {
 
     /** What something costs the player here and now. */
     public int price(Player player, int food) {
-        return food * (sunlit(player) ? settings().sunFactor() : 1);
+        return food * (burns(player) ? settings().sunFactor() : 1);
+    }
+
+    /** Whether the sun makes everything dearer. An implant cools the head it is in. */
+    public boolean burns(Player player) {
+        return sunlit(player) && !(settings().symbiosis().shade() && implants.hasImplant(player.getUniqueId()));
     }
 
     public boolean sunlit(Player player) {
@@ -695,7 +759,7 @@ public final class MyceliumManager implements Listener {
         }
         int price = price(player, food);
         if (player.getFoodLevel() < price) {
-            messages.send(player, sunlit(player) ? "mycelium-hungry-sun" : "mycelium-hungry");
+            messages.send(player, burns(player) ? "mycelium-hungry-sun" : "mycelium-hungry");
             play(player, "deny");
             return false;
         }
@@ -719,15 +783,11 @@ public final class MyceliumManager implements Listener {
 
     // ── admin ────────────────────────────────────────────────────
 
-    /** Puts the mycelium at the beginning of a stage; an implant is lost. */
+    /** Puts the mycelium at the beginning of a stage. An implant stays, and has nothing to fight any more. */
     public void setStage(UUID playerId, Stage stage) {
         Player player = plugin.getServer().getPlayer(playerId);
-        if (implants.remove(playerId)) {
+        if (infection(playerId).noticed()) {
             virus.clear(playerId);
-            if (player != null) {
-                activation.cancel(player);
-                gui.close(player);
-            }
         }
         // The player is told about it by the next tick, or when they come back.
         change(playerId, infection -> infection.caught(now(), settings().growth().of(stage)));
@@ -773,6 +833,7 @@ public final class MyceliumManager implements Listener {
         nextSymptom.remove(id);
         nextReminder.remove(id);
         sensing.remove(id);
+        rooted.remove(id);
         waits.values().forEach(each -> each.values().removeIf(until -> until < now())); // running ones outlive a rejoin
         displays.forget(event.getPlayer());
     }
@@ -793,6 +854,7 @@ public final class MyceliumManager implements Listener {
         storage.updateProfile(playerId, profile -> profile.mycelium(change.apply(profile.mycelium())));
     }
 
+    @Override
     public void play(Player player, String sound) {
         gui.play(player, settings().sound(sound));
     }
@@ -814,6 +876,7 @@ public final class MyceliumManager implements Listener {
         return System.currentTimeMillis();
     }
 
+    @Override
     public MyceliumSettings settings() {
         return config.settings().mycelium();
     }

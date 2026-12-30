@@ -161,7 +161,7 @@ final class Dream {
             sparks.add(dark.thing(SkinLibrary.item("dream/spark")));
             dark.move(sparks.get(i), DreamPath.spark(i, 0), new Quaternionf(), new Vector3f(0.35f + i % 4 * 0.12f), 0);
         }
-        thing = dark.thing(SkinLibrary.item("mycel/mushroom_solid"));
+        thing = dark.thing(SkinLibrary.item("mycel/mushroom"));
         dark.brightness(new Display.Brightness(15, 15));
         drawLids(0);
         camera = new FilmCamera(player, packets);

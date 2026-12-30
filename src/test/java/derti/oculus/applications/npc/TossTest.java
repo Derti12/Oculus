@@ -51,7 +51,8 @@ class TossTest {
                     assertTrue(sole > -0.06 && sole < 0.25, side + tick + " foot at " + sole);
                 }
                 if (thing != null && toss.shown()) {
-                    assertTrue(toss.thing().distance(thing) < 0.45, tick + " the thing jumps " + toss.thing().distance(thing));
+                    assertTrue(toss.thing().distance(thing) < (Math.abs(tick - Toss.THROWN) < 6 ? 0.8 : 0.45), // as quick as the fist
+                            tick + " the thing jumps " + toss.thing().distance(thing));
                 }
                 thing = toss.shown() ? toss.thing() : null;
                 before = now;
@@ -79,6 +80,38 @@ class TossTest {
             }
         }
         assertEquals(0, toss.thing().distance(new Vector3f(Toss.HELD).mul(PIXEL)), 0.16, "where the camera looks");
+    }
+
+    /** Smooth: from tick to tick a hand does not tremble. Sharp: the throw and the fright are quick all the same. */
+    @Test
+    void whatIsSmoothDoesNotTrembleAndWhatIsSharpIsQuick() {
+        MerchantPose merchant = new MerchantPose(5);
+        Toss toss = new Toss(3, EYES, 1);
+        java.util.List<Vector3f> hand = new java.util.ArrayList<>();
+        java.util.List<Vector3f> fist = new java.util.ArrayList<>();
+        for (int tick = 1; tick <= Toss.END; tick++) {
+            fist.add(fist(merchant, tick));
+            toss.tick(fist.getLast());
+            hand.add(end(toss.place(0).get(Part.RIGHT_FOREARM), 6));
+        }
+        assertTrue(tremble(hand) < 0.004, "hand " + tremble(hand));
+        assertTrue(tremble(fist) < 0.004, "fist " + tremble(fist));
+        double thrown = 0;
+        for (int tick = Toss.THROWN - 6; tick < Toss.THROWN + 6; tick++) {
+            thrown = Math.max(thrown, fist.get(tick).distance(fist.get(tick - 1)));
+        }
+        assertTrue(thrown > 0.3, "the throw is a push only: " + thrown);
+    }
+
+    /** How much the acceleration turns round from one tick to the next, on average. */
+    private static double tremble(java.util.List<Vector3f> way) {
+        double sum = 0;
+        for (int i = 3; i < way.size(); i++) {
+            Vector3f now = new Vector3f(way.get(i)).sub(way.get(i - 1)).sub(new Vector3f(way.get(i - 1)).sub(way.get(i - 2)));
+            Vector3f before = new Vector3f(way.get(i - 1)).sub(way.get(i - 2)).sub(new Vector3f(way.get(i - 2)).sub(way.get(i - 3)));
+            sum += now.dot(before) < 0 ? Math.sqrt(-now.dot(before)) : 0;
+        }
+        return sum / way.size();
     }
 
     /** Only at a cut the picture may be another one at once. */

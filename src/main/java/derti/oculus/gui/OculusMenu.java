@@ -100,7 +100,7 @@ public abstract class OculusMenu implements InventoryHolder {
             // The vanilla window is light: there the title keeps its own, darker colors.
             Component title = title(viewer);
             inventory = Bukkit.createInventory(this, rows() * 9,
-                    packIcons && rows() == 6 ? Themes.title(packTitle(viewer, title, theme), theme, screen()) : title);
+                    packIcons && rows() == 6 ? Themes.title(packTitle(viewer, title, theme), theme, screen(), gui.growth(viewer)) : title);
         }
         inventory.clear();
         actions.clear();

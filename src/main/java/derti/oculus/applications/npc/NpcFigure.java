@@ -110,6 +110,7 @@ final class NpcFigure {
     private NpcPose pose = new NpcPose();
     /** Instead of {@link #pose} for the one who moves in his own way. */
     private @Nullable MerchantPose owl;
+    private int glide = GLIDE;
     /** What the clients have; tiny changes are not worth a packet. */
     private final Map<Display, Sent> sent = new HashMap<>();
     private @Nullable ItemDisplay tool;
@@ -962,6 +963,11 @@ final class NpcFigure {
     }
 
     /** What he does while he speaks; only the first of several players directs him. */
+    /** In how many ticks his parts come to where they are now; what he holds must not be quicker. */
+    int glide() {
+        return glide;
+    }
+
     void perform(Player player, Gesture next) {
         if (!partners.isEmpty() && partners.getFirst() == player) {
             perform(next);
@@ -1077,6 +1083,7 @@ final class NpcFigure {
         look(seen, partner != null && host == null && ready || partner == null && faces);
         draw(GLIDE);
         if (owl != null) {
+            glide = owl.sharp() ? 1 : GLIDE;
             owl.heard().forEach(cue -> sound(settings, cue));
         }
     }
@@ -1198,7 +1205,8 @@ final class NpcFigure {
             owl.walk(stride, walking, pace());
             owl.tick(gesture, age, sees, headYaw, headPitch, walks() ? 0 : kneeling);
             drawn = owl.place(yaw);
-            parts.forEach((part, display) -> put(display, drawn.get(part), build.scale(part), ticks));
+            int smooth = ticks > 0 && owl.sharp() ? 1 : ticks; // a blow that is smoothed is a stroke
+            parts.forEach((part, display) -> put(display, drawn.get(part), build.scale(part), smooth));
             turnPlain();
             return;
         }

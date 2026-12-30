@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -32,11 +33,22 @@ final class MainMenu extends OculusMenu {
     /** The frame unfolds from the middle column to the edges in this many steps. */
     private static final int FRAME_STEPS = 5;
 
+    /** Where the mycelium comes through between the tiles. */
+    private static final int MYCELIUM = 31;
+
     private int step;
+    /** Slot of an application a mushroom has grown over; it has to be picked first. -1: none. */
+    private int covered = -1;
 
     MainMenu(GuiManager gui, Player viewer, boolean animate) {
         super(gui, viewer);
         step = animate ? 0 : DONE;
+        Overgrowth mycelium = gui.overgrowth();
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        if (mycelium != null && mycelium.level(viewer) > 1 && random.nextInt(100) < mycelium.settings().symbiosis().coveredChance()) {
+            List<Integer> tiles = gui.settings().apps().values().stream().filter(OculusSettings.App::enabled).map(OculusSettings.App::slot).toList();
+            covered = tiles.isEmpty() ? -1 : tiles.get(random.nextInt(tiles.size()));
+        }
     }
 
     /** Shows the next part of the menu. @return false when the animation is over */
@@ -114,6 +126,14 @@ final class MainMenu extends OculusMenu {
             }
         }
 
+        Overgrowth mycelium = gui.overgrowth();
+        if (mycelium != null && mycelium.level(viewer) > 0 && mycelium.hasInterface(viewer) && !taken(layout, MYCELIUM)) {
+            set(MYCELIUM, gui.items().build(mycelium.settings().gui().icon("tile")), click -> {
+                mycelium.play(click.player(), "click");
+                mycelium.open(click.player());
+            });
+        }
+
         set(menu.statusSlot(), statusIcon(viewer, menu, online, layout.size()));
         set(menu.closeSlot(), gui.items().build(menu.closeIcon()), click -> {
             gui.play(click.player(), gui.settings().gui().clickSound());
@@ -134,6 +154,10 @@ final class MainMenu extends OculusMenu {
                 .toList(), settings.mainMenu());
     }
 
+    private static boolean taken(List<OculusSettings.App> layout, int slot) {
+        return layout.stream().anyMatch(app -> app.slot() == slot);
+    }
+
     private AppState drawTile(Player viewer, OculusSettings.App layout, OculusSettings.MainMenu menu) {
         Optional<OculusApp> installed = gui.apps().find(layout.id());
         AppState state = !layout.enabled() ? AppState.DISABLED
@@ -144,6 +168,15 @@ final class MainMenu extends OculusMenu {
             case OFFLINE -> menu.statusOffline();
             case DISABLED -> menu.statusDisabled();
         };
+        Overgrowth mycelium = gui.overgrowth();
+        if (layout.slot() == covered && mycelium != null) {
+            set(covered, gui.items().build(mycelium.settings().gui().icon("covered"), Placeholder.component("app", Text.item(layout.icon().name()))), click -> {
+                covered = -1;
+                mycelium.play(click.player(), "pick");
+                render(click.player());
+            });
+            return state;
+        }
         int badge = state == AppState.ONLINE ? installed.get().badge(viewer) : 0;
         List<String> lines = badge > 0
                 ? List.of(statusLine, menu.badge().replace("<count>", Integer.toString(badge)))

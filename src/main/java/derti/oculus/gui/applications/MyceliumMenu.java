@@ -11,7 +11,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.entity.Player;
 
-/** What the infected see instead of Oculus: how far it has grown and what it lets them do. */
+/** What the infected see, beside Oculus or without it: how far it has grown and what it lets them do. */
 public final class MyceliumMenu extends MyceliumScreen {
 
     /** Where threads of the background lead; repeated in tools/Mycel.java. */
@@ -53,7 +53,7 @@ public final class MyceliumMenu extends MyceliumScreen {
                 Placeholder.unparsed("percent", Integer.toString((int) (mycelium.progress(id) * 100))),
                 Placeholder.unparsed("full", "▮".repeat(filled)), Placeholder.unparsed("rest", "▯".repeat(BAR - filled)),
                 Placeholder.unparsed("spread", Integer.toString(mycelium.infection(id).spread())),
-                Placeholder.parsed("light", gui.messages().raw(mycelium.sunlit(viewer) ? "mycelium-light-sun" : "mycelium-light-shade"))));
+                Placeholder.parsed("light", gui.messages().raw(mycelium.burns(viewer) ? "mycelium-light-sun" : "mycelium-light-shade"))));
         deed(viewer, SENSE, "sense", settings.sense().food(), mycelium::sense);
         deed(viewer, WHISPER, "whisper", settings.whisper().food(), mycelium::whisper);
         deed(viewer, MARK, "mark", settings.marks().food(), mycelium::mark);
@@ -63,9 +63,14 @@ public final class MyceliumMenu extends MyceliumScreen {
                 Placeholder.unparsed("marks", Integer.toString(mycelium.marks().size()))), player -> open(player, MyceliumListMenu.Kind.MEMORY));
         button(NETWORK, gui.items().build(layout().icon("network"), Placeholder.unparsed("count", Integer.toString(members.size())),
                 Placeholder.unparsed("online", Long.toString(here))), player -> open(player, MyceliumListMenu.Kind.NETWORK));
-        set(CLOSE, gui.items().build(layout().icon("close")), click -> {
+        boolean implant = gui.access().check(viewer) == null;
+        set(CLOSE, gui.items().build(implant ? frame().back() : layout().icon("close")), click -> {
             mycelium.play(click.player(), "click");
-            gui.close(click.player());
+            if (implant) {
+                gui.openMainMenu(click.player());
+            } else {
+                gui.close(click.player());
+            }
         });
     }
 

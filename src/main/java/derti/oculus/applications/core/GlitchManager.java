@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.ToDoubleFunction;
 import net.kyori.adventure.key.Key;
 import org.bukkit.GameMode;
 import org.bukkit.World;
@@ -46,6 +47,8 @@ public final class GlitchManager implements Listener {
     /** Post effects on screen right now. */
     private final Map<UUID, Key> effects = new HashMap<>();
     private @Nullable BukkitTask task;
+    /** Makes them more frequent for some. */
+    private ToDoubleFunction<UUID> disturbed = id -> 1;
 
     public GlitchManager(JavaPlugin plugin, ConfigManager config, AccessGuard access, PlayerStorage storage,
                          ResourcePackTracker packs, GuiManager gui, FirmwareManager firmware, LumyApp lumy,
@@ -59,6 +62,11 @@ public final class GlitchManager implements Listener {
         this.gui = gui;
         this.firmware = firmware;
         this.lumy = lumy;
+    }
+
+    /** @param factor of the usual chance */
+    public void disturbed(ToDoubleFunction<UUID> factor) {
+        disturbed = factor;
     }
 
     /** Also used after a reload. */
@@ -92,7 +100,7 @@ public final class GlitchManager implements Listener {
                 continue;
             }
             double chance = settings.chances().getOrDefault(cause, 0.0)
-                    * config.settings().core().level(firmware.level(id)).glitchMultiplier();
+                    * config.settings().core().level(firmware.level(id)).glitchMultiplier() * disturbed.applyAsDouble(id);
             if (ThreadLocalRandom.current().nextDouble() < chance) {
                 nextAllowed.put(id, now + settings.cooldownSeconds() * 1000L);
                 burst(player, false);

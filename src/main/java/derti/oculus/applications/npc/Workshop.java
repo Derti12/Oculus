@@ -15,6 +15,7 @@ import derti.oculus.storage.PlayerStorage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
@@ -37,16 +38,19 @@ public final class Workshop {
     private final VirusManager virus;
     private final FirmwareManager firmware;
     private final BankManager bank;
+    /** Who carries it. */
+    private final Predicate<UUID> mycelium;
     private final Memory memory;
 
     public Workshop(ConfigManager config, PlayerStorage storage, ImplantManager implants, VirusManager virus,
-                    FirmwareManager firmware, BankManager bank) {
+                    FirmwareManager firmware, BankManager bank, Predicate<UUID> mycelium) {
         this.config = config;
         this.storage = storage;
         this.implants = implants;
         this.virus = virus;
         this.firmware = firmware;
         this.bank = bank;
+        this.mycelium = mycelium;
         memory = new Memory(storage, implants, bank);
     }
 
@@ -90,8 +94,8 @@ public final class Workshop {
     }
 
     /** Whether something in this body would kill an implant. */
-    boolean rejects(Player player) {
-        return implants.rejects(player.getUniqueId());
+    boolean overgrown(Player player) {
+        return mycelium.test(player.getUniqueId());
     }
 
     boolean install(Player player) {
@@ -103,7 +107,7 @@ public final class Workshop {
         UUID id = player.getUniqueId();
         boolean works = implants.hasImplant(id) && !implants.isActivationPending(id);
         return switch (action) {
-            case Catalog.IMPLANT -> implants.hasImplant(id) ? ActionResult.CANCELLED : implants.rejects(id) ? ActionResult.FAILED : ActionResult.SUCCESS;
+            case Catalog.IMPLANT -> implants.hasImplant(id) ? ActionResult.CANCELLED : ActionResult.SUCCESS;
             case Catalog.CURE -> !settings().cure() ? ActionResult.FAILED
                     : !works || !sick(id) ? ActionResult.CANCELLED
                     : afford(player) == BankManager.Payment.OK ? ActionResult.SUCCESS : ActionResult.FAILED;

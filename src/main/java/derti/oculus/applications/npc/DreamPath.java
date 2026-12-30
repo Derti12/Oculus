@@ -119,10 +119,10 @@ final class DreamPath {
 
     Vector3f thing() {
         if (gone > 0) {
-            // It ends with the cap at the lids: farther in they would look at the inside of the model.
+            // It ends right before the lids: farther in they would look through it.
             Vector3f back = new Vector3f(PLACE).lerp(new Vector3f(0.05f, 0.2f, 2.5f), (float) ramp(gone, 0, RUSH - 4));
             double fast = Math.clamp((gone - RUSH) / (double) (BLACK - 2 - RUSH), 0, 1);
-            return back.lerp(new Vector3f(0, 0.02f, 0.68f), (float) (fast * fast));
+            return back.lerp(new Vector3f(0, 0.02f, 0.3f), (float) (fast * fast));
         }
         return way(age);
     }
@@ -161,22 +161,19 @@ final class DreamPath {
         return new Vector3f((float) wide, (float) (SIZE * far * grows * (1 - squash)), (float) wide);
     }
 
-    /** With its front to the eyes, leaning into its flight. */
+    /** It is flat, so its face is always to the eyes; it rolls into its curves and spins when it rushes in. */
     Quaternionf turn() {
         Vector3f at = thing();
         Vector3f before = gone > 0 ? at : way(Math.max(GLINT, age - 2));
-        Vector3f fast = new Vector3f(at).sub(before).mul(0.5f);
-        double leans = Math.min(1, fast.length() * 4.5);
-        Quaternionf front = new Quaternionf().rotationY((float) Math.toRadians(180 - yaw(at)));
-        double trembles = gone > 6 && gone < RUSH ? 7 * Math.sin(gone * 2.3) : 0;
+        double yaw = yaw(at);
+        Vector3f fast = new Vector3f(at).sub(before).mul(0.5f).rotateY((float) Math.toRadians(yaw));
+        double trembles = gone > 6 && gone < RUSH ? 7 * Math.sin(gone * 1.3) : 0;
         double idle = age > ROUND ? 1 : 0;
-        front.rotateZ((float) Math.toRadians(idle * (7 * Math.sin(age * 0.047) + 5 * voiced * Math.sin(age * 0.6)) + trembles));
-        front.rotateX((float) Math.toRadians(idle * 5 * Math.sin(age * 0.063) - 22 * ramp(gone, 4, RUSH - 4) + 112 * ramp(gone, RUSH - 2, RUSH + 3)));
-        if (leans < 0.02) {
-            return front;
-        }
-        Vector3f axis = new Vector3f(0, 1, 0).cross(fast);
-        return axis.length() < 0.0001 ? front : new Quaternionf().rotationAxis((float) (leans * Math.toRadians(52)), axis.normalize()).mul(front);
+        double rolls = Math.clamp(fast.x * 190, -58, 58) + idle * (7 * Math.sin(age * 0.047) + 5 * voiced * Math.sin(age * 0.6)) + trembles;
+        double rush = Math.clamp((gone - RUSH + 6) / (double) (BLACK - RUSH + 4), 0, 1);
+        return new Quaternionf().rotationY((float) Math.toRadians(180 - yaw))
+                .rotateX((float) Math.toRadians(-pitch(at) + idle * 6 * Math.sin(age * 0.063)))
+                .rotateZ((float) Math.toRadians(rolls + 300 * rush * rush));
     }
 
     // ── dust ─────────────────────────────────────────────────────

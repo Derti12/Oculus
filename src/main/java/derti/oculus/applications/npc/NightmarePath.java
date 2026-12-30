@@ -16,7 +16,8 @@ import org.joml.Vector3f;
 /**
  * What happens in the nightmare of somebody with an implant. Darkness; a spotlight goes on, and the player sits alone
  * in an empty theater. They look around; then through their own eyes: on the seat beside them they sit themselves and
- * tear the implant out of their temple, and get it out. No game classes.
+ * pull at something in their temple. It is the implant; the double gives it to the player, who throws it away over the
+ * seats before them. The double is glad to be rid of it and talks. No game classes.
  * <p>
  * Places are in blocks from the floor under the seat of the player, who looks to the south (+Z); their left is +X.
  */
@@ -28,27 +29,50 @@ final class NightmarePath {
     static final int OWN = LIGHT + 104;
     static final int TURN = OWN + 20;
     static final int SEES = TURN + 15;
-    /** The double pulls; with the last pull it comes out. */
-    static final int[] TUGS = {SEES + 14, SEES + 36, SEES + 60};
-    static final int TORN = TUGS[2] + 7;
-    /** It looks at the player. */
-    static final int FACES = TORN + 6;
-    static final int BLACK = TORN + 26;
-    static final int OVER = BLACK + 8;
+    /** The double pulls wires out of its temple; with the last pull the implant comes too. */
+    static final int[] TUGS = {SEES + 12, SEES + 32, SEES + 52};
+    static final int TORN = TUGS[2] + 8;
+    /** It looks at the player, reaches over and lays the implant into their palm. */
+    static final int FACES = TORN + 14;
+    static final int REACHES = FACES + 8;
+    static final int GIVES = REACHES + 20;
+    /** The player sees what it is and flings it to the front; it falls somewhere in the dark. */
+    static final int THROWS = GIVES + 26;
+    static final int FLIES = THROWS + 3;
+    static final int LANDS = FLIES + 17;
+    /** The double claps its hands, the player looks at it again, and then it talks. */
+    static final int LAUGHS = LANDS + 4;
+    static final int BACK = LAUGHS + 8;
+    static final int TALKS = BACK + 30;
+    /** Ticks since everything was said: it comes near, and a squeal begins. */
+    static final int SQUEALS = 8;
+    static final int BLACK = 30;
+    static final int OVER = 38;
+
+    /** How the camera looks while they talk, in steps the client is told; the double is left of the answers. */
+    static final float TALK_YAW = -57 * 360f / 256;
+    static final float TALK_PITCH = 3 * 360f / 256;
+    private static final Vector3f TALK_EYE = new Vector3f(-0.16f, 1.38f, 0.26f);
+    private static final Vector3f FALLS = new Vector3f(0.5f, -0.55f, 4.7f);
 
     /** Of a seat with its armrests. */
     static final float APART = 1.19f;
     private static final float ROW = 1.3f;
     private static final float STEP = 0.3f;
-    /** Of the implant, compared with the body. */
-    static final float IMPLANT = 0.75f * NpcPose.SCALE;
+    /** Of the implant, whose model is much bigger than it to have more details, and of its hole and wires. */
+    static final float IMPLANT = 0.42f * NpcPose.SCALE;
+    static final float HOLE = 0.75f * NpcPose.SCALE;
     private static final float PIXEL = Puppet.PIXEL;
-    private static final float HIP = 9.3f;
+    private static final float HIP = 6.2f;
     /** On the right temple, in pixels from the neck. */
-    private static final Vector3f TEMPLE = new Vector3f(-4.75f, 4.6f, 0.9f);
+    private static final Vector3f TEMPLE = new Vector3f(-4.55f, 4.6f, 0.9f);
+    /** So long are the wires the implant hangs on. */
+    private static final float WIRES = 4;
+    /** The open hand of the player, who sits right of the double. */
+    private static final Vector3f PALM = new Vector3f(8.6f, HIP + 6.4f, 8.6f);
 
-    private static final Vector3f CAMERA = new Vector3f(0, 2.1f, 2.75f);
-    private static final Vector3f AIM = new Vector3f(0, 1.12f, 0);
+    private static final Vector3f CAMERA = new Vector3f(0, 1.98f, 2.75f);
+    private static final Vector3f AIM = new Vector3f(0, 0.94f, 0);
 
     /** @param light of 15 */
     record Chair(Vector3f at, int light) {
@@ -123,12 +147,12 @@ final class NightmarePath {
             puppet.hip.set(0, HIP, 0);
             puppet.body = turn(at[LEAN], at[TWIST], at[ROLL]);
             puppet.head = head();
-            puppet.knees = new Vector3f(0, 1, 0.35f).normalize();
+            puppet.knees = new Vector3f(0, 1, 0.8f).normalize();
             for (int i = 0; i < 2; i++) {
                 int hand = i == 0 ? RIGHT : LEFT;
                 puppet.hands[i].set((float) at[hand], (float) at[hand + 1], (float) at[hand + 2]);
                 double kicks = feet * (i == 0 ? 1 : -0.7);
-                puppet.soles[i].set((i == 0 ? -1 : 1) * 2.2f, (float) Math.max(0, 1.6 * kicks), (float) (7.4 + 1.8 * kicks));
+                puppet.soles[i].set((i == 0 ? -1 : 1) * 2.2f, (float) Math.max(0, 1.6 * kicks), (float) (6.1 + 1.8 * kicks));
             }
             return puppet.place();
         }
@@ -137,6 +161,13 @@ final class NightmarePath {
     private final Sitter player = new Sitter();
     private final Sitter copy = new Sitter();
     private int age;
+    /** Ticks since everything was said; 0: not yet. */
+    private int gone;
+    /** Where the hand of the player let the implant go. */
+    private Placed thrown = new Placed(new Vector3f(), new Quaternionf());
+    /** How loud the double is just now, from 0 to 1. */
+    private double voice;
+    private double voiced;
 
     NightmarePath() {
         goals();
@@ -146,13 +177,41 @@ final class NightmarePath {
 
     void tick() {
         age++;
+        gone += gone > 0 ? 1 : 0;
+        voiced += (voice - voiced) * 0.4;
+        voice *= 0.6;
         goals();
-        player.move(pulse(age, LIGHT, 20));
+        player.move(Math.max(pulse(age, LIGHT, 20), pulse(age, THROWS - 8, 24)));
         double quick = pulse(age, TORN - 4, 26);
         for (int tug : TUGS) {
             quick = Math.max(quick, pulse(age, tug - 2, 14));
         }
-        copy.move(quick);
+        copy.move(Math.max(quick, Math.max(pulse(age, LAUGHS - 2, 30), pulse(gone, 2, 20))));
+        if (age == FLIES) {
+            thrown = held();
+        }
+    }
+
+    int gone() {
+        return gone;
+    }
+
+    boolean talks() {
+        return age >= TALKS && gone == 0;
+    }
+
+    /** A letter was said. */
+    void speak() {
+        voice = 1;
+    }
+
+    void go() {
+        gone = Math.max(1, gone);
+    }
+
+    /** Whether the camera looks as it does while they talk. */
+    boolean still() {
+        return age >= TALKS - 4;
     }
 
     int age() {
@@ -176,20 +235,20 @@ final class NightmarePath {
                 return true;
             }
         }
-        return age >= LIGHT && age < LIGHT + 4 || age >= TORN && age < TORN + 5;
+        return age >= LIGHT && age < LIGHT + 4 || age >= TORN && age < TORN + 5 || age >= THROWS - 1 && age <= LANDS;
     }
 
     // ── light ────────────────────────────────────────────────────
 
     boolean dark() {
-        return age < LIGHT || age >= BLACK;
+        return age < LIGHT || gone >= BLACK;
     }
 
     /** The lamp does not like what happens here. */
     boolean flickers() {
         int since = age - OWN;
         return age >= LIGHT + 3 && age < LIGHT + 5 || since >= -8 && since < -6 || since >= -4 && since < 0
-                || age >= TUGS[1] + 2 && age < TUGS[1] + 4 || age >= TORN && age < TORN + 2 || age >= TORN + 14 && age % 5 < 2;
+                || age >= TUGS[1] + 2 && age < TUGS[1] + 4 || age >= TORN && age < TORN + 2 || gone >= SQUEALS && gone % 6 < 2;
     }
 
     // ── the camera ───────────────────────────────────────────────
@@ -208,11 +267,22 @@ final class NightmarePath {
             jolt += pulse(age, tug, 7);
         }
         jolt += 1.8 * pulse(age, TORN, 8);
-        double away = pulse(age, FACES + 1, 50);
+        double away = pulse(age, FACES + 1, 30);
+        double given = ramp(age, REACHES, GIVES);
+        double down = ramp(age, GIVES + 4, GIVES + 16);
         // Leans away from what sits there.
-        Vector3f eye = new Vector3f((float) (-0.07 * shock - 0.09 * away), (float) (1.53 + 0.01 * breath), (float) (0.1 + 0.13 * turned + 0.03 * shock));
-        double yaw = -91 * turned + 7 * ramp(age, OWN, OWN + 10) * (1 - turned) + 0.7 * breath + 1.4 * jolt;
-        double pitch = 7 - 3 * turned + 0.6 * Math.sin(age * 0.11) - 2.2 * jolt - 2 * away;
+        Vector3f eye = new Vector3f((float) (-0.07 * shock - 0.09 * away), (float) (1.35 + 0.01 * breath), (float) (0.1 + 0.13 * turned + 0.03 * shock));
+        double yaw = -91 * turned + 17 * given + 9 * down + 7 * ramp(age, OWN, OWN + 10) * (1 - turned) + 0.7 * breath + 1.4 * jolt;
+        double pitch = 7 - 3 * turned + 0.6 * Math.sin(age * 0.11) - 2.2 * jolt - 2 * away + 13 * given + 12 * down;
+        // After what flies away, and then there is somebody who claps.
+        double front = swift(age, THROWS - 5, THROWS + 7);
+        double back = swift(age, BACK, BACK + 14);
+        double settled = ramp(age, BACK, TALKS - 6);
+        yaw += (-5 - 6 * ramp(age, LANDS, BACK) - yaw) * front;
+        pitch += (6 + 5 * ramp(age, FLIES + 5, LANDS) - pitch) * front;
+        yaw += (TALK_YAW + 6 * (1 - settled) - yaw) * back;
+        pitch += (TALK_PITCH - pitch) * back;
+        eye.lerp(TALK_EYE, (float) settled);
         double yawing = Math.toRadians(yaw);
         double pitching = Math.toRadians(pitch);
         Vector3f aim = new Vector3f((float) (-Math.sin(yawing) * Math.cos(pitching)), (float) -Math.sin(pitching), (float) (Math.cos(yawing) * Math.cos(pitching)));
@@ -230,6 +300,7 @@ final class NightmarePath {
         double breath = Math.sin(age * 0.13);
         sit(breath);
         struggle(breath);
+        rejoice(breath);
     }
 
     /** The player: blinded, a hand before the eyes, then looks to both sides and up into the lamp. */
@@ -247,44 +318,90 @@ final class NightmarePath {
         for (int side = -1; side <= 1; side += 2) {
             int hand = side < 0 ? RIGHT : LEFT;
             player.goal[hand] = side * 3;
-            player.goal[hand + 1] = 12.7 + 0.15 * breath;
-            player.goal[hand + 2] = 6.2;
+            player.goal[hand + 1] = HIP + 3.3 + 0.15 * breath;
+            player.goal[hand + 2] = 5.6;
         }
-        player.hand(RIGHT, -0.6, 27.5, 9, shields);
+        player.hand(RIGHT, -0.6, HIP + 18.2, 9, shields);
         // Under the eyes the hands do not know where to go.
         double afraid = ramp(age, SEES, SEES + 12);
-        player.hand(LEFT, 1.4, 14 + 0.3 * Math.sin(age * 1.1), 6.6, afraid);
-        player.hand(RIGHT, -1.4, 14 + 0.3 * Math.sin(age * 1.2), 7, afraid);
+        player.hand(LEFT, 1.4, HIP + 4.4 + 0.3 * Math.sin(age * 1.1), 6.6, afraid);
+        player.hand(RIGHT, -1.4, HIP + 4.4 + 0.3 * Math.sin(age * 1.2), 7, afraid);
+        // One of them opens by itself.
+        double opens = ramp(age, FACES + 4, REACHES + 12);
+        double weight = pulse(age, GIVES, 10);
+        double horror = ramp(age, GIVES + 8, THROWS - 6);
+        player.hand(LEFT, PALM.x - 1.5 * horror, PALM.y + (0.2 + 0.35 * horror) * Math.sin(age * (0.9 + horror)) - 1.1 * weight + 1.2 * horror, PALM.z, opens);
+        player.hand(LEFT, 9, HIP + 15.5, 2.5, ramp(age, THROWS - 7, THROWS));
+        player.hand(LEFT, 4.5, HIP + 13.5, 13.5, snap(age, THROWS, 3));
+        player.hand(LEFT, 1.6, HIP + 6 + 0.2 * Math.sin(age * 1.1), 6.4, ramp(age, FLIES + 5, FLIES + 18));
     }
 
+    /** How far the fist has pulled the wires out, in pixels. */
     private double loose() {
-        return 1.1 * snap(age, TUGS[0] + 1, 4) + 1.4 * snap(age, TUGS[1] + 1, 4) + 0.9 * ramp(age, TUGS[2], TORN);
+        return 1.8 * snap(age, TUGS[0] + 1, 4) + 1.9 * snap(age, TUGS[1] + 1, 4) + 1.6 * ramp(age, TUGS[2], TORN);
     }
 
-    /** The double: a fist around the implant, the other hand holds on to the seat, later to the head. */
+    /** The double: a fist around the wires, the other hand holds on to the seat, later to the head. Then it gives. */
     private void struggle(double breath) {
         double pull = 0;
         for (int i = 0; i < TUGS.length; i++) {
             int end = i == 2 ? TORN + 1 : TUGS[i] + 12;
             pull = Math.max(pull, snap(age, TUGS[i], 4) * (1 - ramp(age, end - 5, end)));
         }
-        double free = snap(age, TORN, 4);
+        double free = snap(age, TORN, 5);
         double faces = snap(age, FACES, 7);
+        double gives = ramp(age, REACHES, GIVES - 3) * (1 - ramp(age, GIVES + 6, GIVES + 20));
         double trembles = (1 - free) * (0.5 + pull) * Math.sin(age * 1.9);
-        copy.body(12 - 16 * pull + 2 * breath - 9 * free, -12 - 10 * pull - 16 * faces, 5 * pull - 9 * free + 7 * faces,
-                16 - 26 * pull + trembles - 10 * free, -14 + 8 * pull + 22 * free - 74 * faces, 9 + 17 * pull + 2 * trembles - 28 * free + 26 * faces);
-        double both = ramp(age, TUGS[1] + 14, TUGS[1] + 21);
-        copy.goal[LEFT] = 8.4;
-        copy.goal[LEFT + 1] = 12;
-        copy.goal[LEFT + 2] = 6.5;
+        copy.body(12 - 16 * pull + 2 * breath - 10 * free + 8 * gives, -12 - 8 * pull + 6 * free - 16 * faces - 8 * gives, 5 * pull - 6 * free + 7 * gives,
+                14 - 22 * pull + trembles + 4 * free - 10 * faces + 8 * gives, -14 + 8 * pull + 6 * free - 60 * faces, 9 + 15 * pull + 2 * trembles - 12 * free + 10 * faces);
+        double both = ramp(age, TUGS[1] + 11, TUGS[1] + 18);
+        copy.goal[LEFT] = 6.5;
+        copy.goal[LEFT + 1] = HIP + 3.4;
+        copy.goal[LEFT + 2] = 5.8;
         Vector3f brow = copy.onHead(new Vector3f(3.4f, 5.6f, 5.2f));
         copy.hand(LEFT, brow.x, brow.y, brow.z, both * (1 - free));
-        copy.hand(LEFT, 8.6, 13, 6, free);
-        Vector3f fist = copy.onHead(new Vector3f(TEMPLE).add(-2.4f - (float) loose(), -0.6f, 0.6f));
-        copy.goal[RIGHT] = fist.x - 0.7 * pull;
+        // To the front, so that the player sees what is between the fist and the head.
+        double loose = loose();
+        Vector3f fist = copy.onHead(new Vector3f(TEMPLE).add((float) (-1.6 - 0.5 * loose), (float) (-0.8 - 0.3 * loose), (float) (1.8 + loose)));
+        copy.goal[RIGHT] = fist.x - 0.4 * pull;
         copy.goal[RIGHT + 1] = fist.y + 0.3 * trembles;
         copy.goal[RIGHT + 2] = fist.z;
-        copy.hand(RIGHT, -5.5, 17.5 + 0.5 * Math.sin(age * 1.4), 10.5, free);
+        // It looks at the thing for a moment.
+        copy.hand(RIGHT, -4.2, HIP + 11.8 + 0.2 * Math.sin(age * 0.8), 10, free);
+        double over = ramp(age, REACHES, GIVES - 4);
+        copy.hand(RIGHT, PALM.x - APART / PIXEL, PALM.y + WIRES + 3.6 - 1.4 * ramp(age, GIVES - 6, GIVES), PALM.z, over);
+        copy.hand(RIGHT, -5, HIP + 5, 7, ramp(age, GIVES + 6, GIVES + 22));
+    }
+
+    /** Without the thing in its head: it looks after it, claps, bounces, turns to the player and tells them everything. */
+    private void rejoice(double breath) {
+        double after = ramp(age, THROWS, FLIES + 5) * (1 - ramp(age, LAUGHS, LAUGHS + 8));
+        copy.body(4 * after + copy.goal[LEAN] * (1 - after), copy.goal[TWIST] * (1 - after), copy.goal[ROLL] * (1 - after),
+                copy.goal[HEAD_PITCH] * (1 - after) + 4 * after, copy.goal[HEAD_YAW] * (1 - after) - 6 * after, copy.goal[HEAD_ROLL] * (1 - after));
+        double glad = ramp(age, LAUGHS - 4, LAUGHS + 6);
+        if (glad == 0) {
+            return;
+        }
+        double claps = ramp(age, LAUGHS - 2, LAUGHS + 3) * (1 - ramp(age, BACK + 16, BACK + 24));
+        double bounces = claps * Math.abs(Math.sin((age - LAUGHS) * 0.55));
+        double sways = Math.sin(age * 0.06);
+        double near = snap(gone, 2, 7);
+        double[] wanted = {2 + 2 * breath - 7 * bounces + 3 * voiced + 56 * near, -38 + 5 * sways - 34 * near, 4 * sways * (1 - near),
+                3 + 1.5 * breath - 8 * bounces + 9 * voiced - 4 * near, -54 + 7 * sways - 14 * voiced * (1 - near) - 30 * near, (13 * Math.sin(age * 0.045) + 5) * (1 - near) - 22 * near};
+        for (int i = LEAN; i <= HEAD_ROLL; i++) {
+            copy.goal[i] += (wanted[i] - copy.goal[i]) * glad;
+        }
+        // The hands before the chest, which is turned to the player.
+        double apart = 0.8 + 3.4 * Math.abs(Math.cos((age - LAUGHS) * 0.55));
+        copy.hand(RIGHT, -6.5 - 0.6 * apart, HIP + 11.5, 7 - apart, claps);
+        copy.hand(LEFT, -6.5 + 0.6 * apart, HIP + 11.5, 7 + apart, claps);
+        double talks = ramp(age, BACK + 18, TALKS);
+        copy.hand(LEFT, 0.5, HIP + 4.2, 7, talks);
+        copy.hand(RIGHT, -8.5 + sways, HIP + 7.2 + 0.5 * breath + 2.6 * voiced, 6.5, talks);
+        // Now and then it feels for what is not there any more.
+        Vector3f temple = copy.onHead(new Vector3f(TEMPLE).add(-1.8f, -1.5f, 1.2f));
+        double feels = ramp(age % 170, 60, 74) * (1 - ramp(age % 170, 104, 120)) * talks * (1 - near);
+        copy.hand(RIGHT, temple.x, temple.y, temple.z, feels);
     }
 
     /** All parts of the player. */
@@ -307,28 +424,69 @@ final class NightmarePath {
         return age >= OWN;
     }
 
-    /** On the temple of the player. */
+    /** Of a forearm, in pixels from where somebody sits. */
+    private static Vector3f hand(Sitter whose, Part forearm, float far) {
+        Placed arm = whose.place(0).get(forearm); // where it really is: it cannot reach everything
+        return arm.turn().transform(new Vector3f(0, -far, 0)).add(new Vector3f(arm.at()).div(PIXEL));
+    }
+
+    private Vector3f fist() {
+        return hand(copy, Part.RIGHT_FOREARM, 6.2f);
+    }
+
+    /** The implant: in the head, on its wires, in the palm of the player, in the air. */
     Placed implant() {
-        return new Placed(player.onHead(TEMPLE).mul(PIXEL), player.head());
-    }
-
-    /** That of the double, first in the temple and then in the hand, with its wires down. */
-    Placed torn() {
-        Vector3f in = copy.onHead(new Vector3f(TEMPLE).sub((float) loose(), 0, 0));
-        Quaternionf turned = copy.head();
-        float free = (float) snap(age, TORN, 4);
-        if (free > 0) {
-            Placed arm = copy.place(0).get(Part.RIGHT_FOREARM); // where the hand really is: it cannot reach everything
-            Vector3f held = arm.turn().transform(new Vector3f(0, -7.2f, 0)).add(new Vector3f(arm.at()).div(PIXEL)).add(-0.6f, 0.9f, 0);
-            in.lerp(held, free);
-            turned.slerp(turn(10 * Math.sin(age * 0.5), -35, 62 + 9 * Math.sin(age * 0.7)), free);
+        if (age < FLIES) {
+            return held();
         }
-        return new Placed(in.mul(PIXEL).add(APART, 0, 0), turned);
+        float part = Math.min(1, (age - FLIES) / (float) (LANDS - FLIES));
+        Vector3f at = new Vector3f(thrown.at()).lerp(FALLS, part).add(0, 2.4f * part * (1 - part), 0);
+        return new Placed(at, new Quaternionf(thrown.turn()).rotateX(part * 14).rotateY(part * 9));
     }
 
-    /** What stays where it was. */
+    /** Whether it is somewhere where it can be seen. */
+    boolean there() {
+        return age < LANDS;
+    }
+
+    private Placed held() {
+        float out = (float) ramp(age, TUGS[2] + 1, TORN);
+        Vector3f at = copy.onHead(new Vector3f(TEMPLE).add(2.2f - 3.4f * out, 0, 0.6f * out));
+        Quaternionf turned = copy.head();
+        float free = (float) snap(age, TORN, 5);
+        double swings = Math.exp(-(age - TORN) * 0.05) * Math.sin((age - TORN) * 0.45);
+        if (free > 0) {
+            Vector3f hangs = fist().add((float) (1.6 * swings), -WIRES, (float) (0.8 * swings));
+            at.lerp(hangs, free);
+            turned.slerp(turn(0, 25 * swings, -90 + 14 * swings), free);
+        }
+        at.add(APART / PIXEL, 0, 0);
+        float given = (float) ramp(age, GIVES - 5, GIVES);
+        if (given > 0) {
+            at.lerp(hand(player, Part.LEFT_FOREARM, 4.6f).add(0, 2.5f, 0), given);
+            turned.slerp(turn(0, 20, -90), given);
+        }
+        return new Placed(at.mul(PIXEL), turned);
+    }
+
+    /** From where to where the wires go. */
+    Vector3f[] wires() {
+        Vector3f from = age < TORN - 3 ? hole().at() : implant().at();
+        Vector3f to = fist().add(APART / PIXEL, 0, 0).mul(PIXEL);
+        float falls = (float) ramp(age, GIVES + 1, GIVES + 7);
+        if (age >= FLIES) { // they fly behind it
+            return new Vector3f[] {from, implant().turn().transform(new Vector3f(-0.17f, 0.03f, 0)).add(from)};
+        }
+        return new Vector3f[] {from, to.lerp(new Vector3f(from).add(0.13f, -0.05f, 0.13f), falls)}; // over the edge of the hand
+    }
+
+    /** How wide the hole in the temple is, compared with the implant. */
+    float torn() {
+        return (float) (age < TUGS[0] ? 0 : 0.45 + 0.55 * ramp(age, TUGS[2], TORN));
+    }
+
     Placed hole() {
-        return new Placed(copy.onHead(new Vector3f(TEMPLE).add(0.2f, 0, 0)).mul(PIXEL).add(APART, 0, 0), copy.head());
+        return new Placed(copy.onHead(TEMPLE).add(APART / PIXEL, 0, 0).mul(PIXEL), copy.head());
     }
 
     // ── dust ─────────────────────────────────────────────────────

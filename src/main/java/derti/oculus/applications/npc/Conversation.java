@@ -243,7 +243,7 @@ final class Conversation {
     }
 
     private @Nullable SoundSpec rustle() {
-        return look.style() == TalkStyle.GRIM ? settings.grim() : settings.paper();
+        return look.style() == TalkStyle.PAPER ? settings.paper() : settings.grim();
     }
 
     Player player() {

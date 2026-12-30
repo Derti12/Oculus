@@ -36,7 +36,7 @@ final class Shadow {
     enum End { GOING, SEEN, MISSED }
 
     /** Levels of the skins in the pack, see tools/Mycel.java. */
-    private static final int SHADES = 4;
+    static final int SHADES = 4;
     private static final int SHADE_TICKS = 5;
     /** Ticks it waits to be noticed. */
     private static final int PATIENCE = 400;
@@ -44,17 +44,9 @@ final class Shadow {
     private static final int STARES = 24;
     private static final double TOO_NEAR = 2.3;
     private static final double TOO_FAR = 24;
-    private static final float PIXEL = NpcPose.SCALE / 16;
     private static final TextColor WORDS = TextColor.color(0x9FE0FF);
     private static final Particle.DustOptions DUST = new Particle.DustOptions(Color.fromRGB(0x2A57A6), 0.9f);
     private static final Particle.DustOptions LIGHT = new Particle.DustOptions(Color.fromRGB(0x86CCFF), 0.6f);
-
-    /** A mushroom on it: where on which part, in pixels, and how big. */
-    private record Grown(Part part, Vector3f at, float yaw, float size) {
-    }
-
-    private static final List<Grown> MUSHROOMS = List.of(new Grown(Part.HEAD, new Vector3f(2.4f, 9.6f, -1), 25, 0.3f),
-            new Grown(Part.BODY, new Vector3f(-5.5f, 13.6f, 0), -30, 0.26f), new Grown(Part.BODY, new Vector3f(5, 13.2f, -1), 70, 0.19f));
 
     private final JavaPlugin plugin;
     private final Player player;
@@ -65,7 +57,7 @@ final class Shadow {
     private final Location stands;
     private final Stage stage;
     private final Map<Part, ItemDisplay> body = new EnumMap<>(Part.class);
-    private final ItemDisplay[] mushrooms = new ItemDisplay[MUSHROOMS.size()];
+    private final ItemDisplay[] mushrooms = new ItemDisplay[Grown.ALL.size()];
     private final TextDisplay words;
     private final Deque<String> lines;
 
@@ -130,7 +122,7 @@ final class Shadow {
         return scene;
     }
 
-    private static String model(int shade, Part part) {
+    static String model(int shade, Part part) {
         return "npc/shadow_" + shade + "/" + part.model();
     }
 
@@ -331,15 +323,14 @@ final class Shadow {
         Map<Part, Placed> places = new EnumMap<>(Part.class);
         body.forEach((part, display) -> {
             Placed placed = pose.place(part, yaw);
-            places.put(part, placed);
-            stage.move(display, new Vector3f(placed.at()).add(0, floats, 0), placed.turn(), new Vector3f(NpcPose.SCALE), ticks);
+            Placed higher = new Placed(new Vector3f(placed.at()).add(0, floats, 0), placed.turn());
+            places.put(part, higher);
+            stage.move(display, higher.at(), higher.turn(), new Vector3f(NpcPose.SCALE), ticks);
         });
         float grown = shade / (float) SHADES;
         for (int i = 0; i < mushrooms.length; i++) {
-            Grown each = MUSHROOMS.get(i);
-            Placed on = places.get(each.part());
-            Vector3f at = on.turn().transform(new Vector3f(each.at()).mul(PIXEL)).add(on.at()).add(0, floats, 0);
-            stage.move(mushrooms[i], at, new Quaternionf(on.turn()).rotateY((float) Math.toRadians(each.yaw())), new Vector3f(each.size() * grown), ticks);
+            Placed at = Grown.ALL.get(i).place(places);
+            stage.move(mushrooms[i], at.at(), at.turn(), new Vector3f(Grown.ALL.get(i).size() * grown), ticks);
         }
     }
 

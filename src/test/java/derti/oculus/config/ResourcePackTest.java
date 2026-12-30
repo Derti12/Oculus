@@ -302,7 +302,7 @@ class ResourcePackTest {
     @Test
     void modelsUsedByTheCodeExist() {
         List<String> names = new ArrayList<>(List.of("core/glitch", "tool/repair", "mycel/mushroom", "dream/void", "dream/lid", "dream/spark",
-                "dream/seat", "dream/spotlight", "dream/implant", "dream/hole", "dream/mote"));
+                "dream/seat", "dream/spotlight", "dream/implant", "dream/wires", "dream/hole", "dream/mote"));
         for (int i = 0; i < 6; i++) {
             names.add("repair/node_" + i);
         }
@@ -371,8 +371,11 @@ class ResourcePackTest {
     /** Every dream has questions that can be asked with the keys, and answers to them. */
     @Test
     void dreamsAreComplete() throws Exception {
-        var talks = config().getMapList("mycelium.dream.talks");
-        assertTrue(talks.size() >= 2);
+        List<Map<?, ?>> talks = new ArrayList<>();
+        for (String dream : List.of("mycelium.dream.talks", "implant-dream.talks")) {
+            assertTrue(config().getMapList(dream).size() >= 2, dream);
+            talks.addAll(config().getMapList(dream));
+        }
         for (Map<?, ?> talk : talks) {
             assertFalse(((List<?>) talk.get("greeting")).isEmpty());
             assertFalse(((List<?>) talk.get("farewell")).isEmpty());

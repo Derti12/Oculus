@@ -1635,7 +1635,7 @@ mycelium:
     mark:    { key: "minecraft:block.nylium.place",            volume: 0.8,  pitch: 0.8 }
     cough:   { key: "minecraft:entity.panda.sneeze",           volume: 0.7,  pitch: 0.7 }
     calm:    { key: "minecraft:block.amethyst_block.chime",    volume: 0.8,  pitch: 0.7 }
-    # Сон: темнота, огонёк вдали, пролёт, остановка у лица, голос, выбор вопроса, рывок в голову, сердце.
+    # Сон: темнота, огонёк вдали, пролёт, остановка у лица, голос, выбор вопроса, гриб трясётся, тень толкает, сердце.
     dream-fall:   { key: "minecraft:ambient.warped_forest.mood", volume: 1.0, pitch: 0.5 }
     dream-light:  { key: "minecraft:block.amethyst_block.resonate", volume: 0.8, pitch: 0.6 }
     dream-fly:    { key: "minecraft:entity.phantom.flap",      volume: 1.0,  pitch: 0.7 }
@@ -1644,6 +1644,7 @@ mycelium:
     dream-select: { key: "minecraft:block.fungus.hit",         volume: 0.5,  pitch: 1.5 }
     dream-choose: { key: "minecraft:block.fungus.place",       volume: 0.7,  pitch: 1.1 }
     dream-rush:   { key: "minecraft:entity.warden.sonic_charge", volume: 0.7, pitch: 1.3 }
+    dream-push:   { key: "minecraft:entity.player.attack.knockback", volume: 1.0, pitch: 0.6 }
     dream-heart:  { key: "minecraft:entity.warden.heartbeat",  volume: 0.7,  pitch: 0.9 }
     # Гриб сорван с приложения; корни накормили; тень пришла, говорит, исчезла.
     pick:         { key: "minecraft:block.fungus.break",       volume: 0.8,  pitch: 1.2 }
@@ -1976,22 +1977,98 @@ implant-notices:
     lines: ["<#FF5468>Имплант обжигает изнутри</#FF5468>", "<gray>срочно покиньте Незер</gray>"]
 
 # ── Кошмар носителей импланта ────────────────────────────────────
-# Иногда вместо спокойной ночи: тьма, прожектор, пустой зал — и на соседнем кресле сидит сам игрок и вырывает себе
-# имплант. Потом игрок просыпается как обычно. Только с ресурспаком; присесть — проснуться сразу.
+# Иногда вместо спокойной ночи: тьма, прожектор, пустой зал — и на соседнем кресле сидит сам игрок, вытягивает
+# у себя из виска имплант и кладёт его игроку в ладонь. Игрок в ужасе швыряет его за передние кресла, а копия радуется,
+# поворачивается к нему и отвечает на вопросы загадками. Потом игрок просыпается как обычно. Только с ресурспаком; присесть — проснуться сразу.
 # Не чаще раза за ночь; если у игрока есть и мицелий, сон грибницы и этот кошмар приходят каждый со своим шансом.
 # Посмотреть сразу: /oculus implant dream <ник>.
 implant-dream:
   enabled: true
   # В скольких ночах из ста он приходит.
   chance: 10
+  # Кто говорит в кошмаре (можно <player>).
+  name: "Не ты"
+  # Разговоры идут по порядку, после последнего снова первый. В каждом до пяти вопросов; кошмар кончается, когда заданы все.
+  # Можно писать <player>, [pause], [pause:40], [slow], [fast], [normal]. [] — копия ничего не говорит.
+  talks:
+    - greeting:
+        - "Выбросил! [pause]Я двадцать лет хотел, чтобы кто-нибудь его выбросил."
+        - "[slow]Спрашивай, <player>. [normal]Теперь никто не подскажет тебе ответ."
+      questions:
+        - ask: "Что я только что выбросил?"
+          reply:
+            - "Глаз, который никогда не моргал. [pause]Ты думал, это ты им смотришь?"
+        - ask: "Кто ты?"
+          reply:
+            - "Я тот, кто был в твоей голове до того, как там стало тесно."
+        - ask: "Тебе не больно?"
+          reply:
+            - "Больно бывает, когда вынимают лишнее. [pause]А когда вынимают нужное — просто тихо."
+            - "Послушай. [pause:40]Слышишь, как тихо?"
+      farewell:
+        - "Сейчас ты проснёшься и проверишь висок."
+        - "[slow]Он будет на месте. [pause]А кто его туда вернул?"
+    - greeting:
+        - "Опять ты в первом ряду. [pause]Хотя билет покупал не ты."
+      questions:
+        - ask: "Для кого этот зал?"
+          reply:
+            - "Для тех, кто смотрит. [pause]Ты сидишь лицом к сцене и всё ещё думаешь, что зритель — ты?"
+        - ask: "Зачем ты его вырвал?"
+          reply:
+            - "Если рыба вынет крючок, кто из них станет свободен: рыба или рыбак?"
+        - ask: "Что он со мной делает?"
+          reply:
+            - "Он показывает тебе дорогу. [pause]Каждый раз немного короче, чем она есть."
+            - "Однажды он покажет тебе, что ты уже пришёл."
+        - ask: "Как мне проснуться?"
+          reply:
+            - "Так же, как выключают свет в комнате, где не нашли выключателя."
+      farewell:
+        - "Слышишь писк? [pause]Это не будильник. Это он тебя зовёт."
+    - greeting:
+        - "Далеко улетел! [pause]Не волнуйся, он найдёт дорогу. Он всегда помнит, где ты."
+      questions:
+        - ask: "Он следит за мной?"
+          reply:
+            - "Замок следит за дверью? [pause]Нет. Он просто знает, когда она открыта."
+        - ask: "Кто его сделал?"
+          reply:
+            - "Искра сделала. [pause]А что бывает от искры, если рядом что-то сухое?"
+            - "Например, ты."
+        - ask: "Чьи это воспоминания?"
+          reply:
+            - "Что записано твоей рукой под чужую диктовку, <player>? [pause]Вот и я не знаю."
+      farewell:
+        - "Потрогай висок, когда откроешь глаза."
+        - "[slow]Если он тёплый, значит, он тоже видел сон."
+    - greeting:
+        - "Смотри, у меня дырка в голове! [pause]Через неё так хорошо видно."
+      questions:
+        - ask: "Что там видно?"
+          reply:
+            - "Тебя. Без цифр, без рамки и без подписи. [pause]Ты гораздо меньше, чем пишут."
+        - ask: "Я — это всё ещё я?"
+          reply:
+            - "Поменяй у лодки одну доску. Потом другую. [pause]А теперь поменяй того, кто в ней плывёт."
+        - ask: "А если его снять?"
+          reply:
+            - "Сними маску, которую носил годами. [pause]Уверен, что под ней что-то выросло?"
+        - ask: "Почему ты радуешься?"
+          reply:
+            - "Потому что из нас двоих проснёшься ты."
+      farewell:
+        - "Мне пора. [pause]То есть тебе."
+        - "[fast]Не чини меня больше."
   # Мысль игрока над хотбаром сразу после кошмара, одна наугад. [] — без неё.
   thoughts:
     - "<#D88F8F><italic>Висок ноет. Имплант на месте… Вроде бы на месте.</italic></#D88F8F>"
     - "<#D88F8F><italic>Почему пальцы сжаты так, будто я что-то держал?..</italic></#D88F8F>"
     - "<#D88F8F><italic>Писк уже стих. А я его всё равно слышу…</italic></#D88F8F>"
-    - "<#D88F8F><italic>Он посмотрел на меня. С облегчением…</italic></#D88F8F>"
+    - "<#D88F8F><italic>Ладонь до сих пор холодная. Там что-то лежало…</italic></#D88F8F>"
     - "<#D88F8F><italic>Кожа вокруг импланта горячая. Не трогать. Только не трогать…</italic></#D88F8F>"
-  # Темнота, включился прожектор, свет мигнул, скрежет сбоку, рывок, стон, имплант вырван, сердце, писк.
+  # Темнота, включился прожектор, свет мигнул, скрежет сбоку, рывок, стон, имплант вырван, лёг в ладонь, брошен,
+  # упал в темноте, копия хлопает, смеётся, говорит; выбор и нажатие ответа, сердце, писк.
   sounds:
     dark:    { key: "minecraft:ambient.cave",                     volume: 0.8, pitch: 0.5 }
     lamp:    { key: "minecraft:block.copper_bulb.turn_on",        volume: 1.0, pitch: 0.5 }
@@ -2000,6 +2077,14 @@ implant-dream:
     tug:     { key: "minecraft:block.chain.break",                volume: 1.0, pitch: 0.6 }
     groan:   { key: "minecraft:entity.player.hurt",               volume: 0.6, pitch: 0.6 }
     tear:    { key: "minecraft:entity.item.break",                volume: 1.0, pitch: 0.6 }
+    give:    { key: "minecraft:block.chain.place",                volume: 0.8, pitch: 1.5 }
+    throw:   { key: "minecraft:entity.player.attack.sweep",       volume: 0.6, pitch: 0.8 }
+    land:    { key: "minecraft:block.chain.fall",                 volume: 1.0, pitch: 0.9 }
+    clap:    { key: "minecraft:entity.player.attack.weak",        volume: 0.7, pitch: 1.6 }
+    laugh:   { key: "minecraft:entity.witch.ambient",             volume: 0.5, pitch: 0.8 }
+    voice:   { key: "minecraft:block.note_block.bit",             volume: 0.25, pitch: 0.6 }
+    select:  { key: "minecraft:block.copper_bulb.turn_on",        volume: 0.4, pitch: 1.6 }
+    choose:  { key: "minecraft:block.copper_bulb.turn_off",       volume: 0.7, pitch: 1.0 }
     heart:   { key: "minecraft:entity.warden.heartbeat",          volume: 0.7, pitch: 1.0 }
     squeal:  { key: "minecraft:block.note_block.bit",             volume: 0.5, pitch: 2.0 }
 
@@ -2923,7 +3008,7 @@ messages:
     <aqua>/onpc answer add</aqua> <gray>текст · </gray><aqua>answer then</aqua> <gray>номер куда</gray>
     <aqua>/onpc reply</aqua> <gray>номер_ответа </gray><aqua>add</aqua> <gray>что скажет NPC</gray>
     <aqua>/onpc line walk</aqua> <gray>– уйдёт туда, где вы стоите, и продолжит там · </gray><aqua>line wait</aqua> <gray>секунды</gray>
-    <aqua>/onpc answer ask</aqua> <gray>номер вопрос – уточняющий вопрос · </gray><aqua>/onpc style oculus · paper · grim</aqua>
+    <aqua>/onpc answer ask</aqua> <gray>номер вопрос – уточняющий вопрос · </gray><aqua>/onpc style oculus · paper · grim · mycel</aqua>
     <aqua>/onpc topic open</aqua> <gray>тема · </gray><aqua>/onpc emotions</aqua> <gray>– список эмоций</gray>
     <aqua>/npcroute record</aqua> <gray>– пройди путь сам, затем </gray><aqua>/npcroute stop</aqua>
   # Резервные копии

@@ -1,11 +1,13 @@
 package derti.oculus.applications.npc;
 
+import derti.oculus.config.MyceliumSettings;
 import derti.oculus.config.NightmareSettings;
 import derti.oculus.config.SoundSpec;
 import derti.oculus.hud.ActionBar;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Display;
@@ -17,7 +19,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /** The nightmare of somebody with an implant; {@link NightmarePath} knows what happens in it. */
-final class Nightmare extends Vision {
+final class Nightmare extends Vision implements Riddles.Listener {
 
     /** Enough time to have the skin, and not yet in the light. */
     private static final int DRESSES = NightmarePath.LIGHT - 12;
@@ -30,7 +32,13 @@ final class Nightmare extends Vision {
     private static final float FLICKER = 0.3f;
     private static final Vector3f COPY = new Vector3f(NightmarePath.APART, 1.5f, 0);
 
+    /** An implant that is broken. */
+    private static final TalkLook LOOK = TalkLook.hologram(TextColor.color(0xFF6A5E), TextColor.color(0xB98A86));
+
     private final NightmareSettings settings;
+    private final MyceliumSettings.@Nullable Talk talk;
+    private final double lettersPerSecond;
+    private final String hint;
     private final SkinLibrary skins;
     private final String models;
     private final NightmarePath path = new NightmarePath();
@@ -40,32 +48,47 @@ final class Nightmare extends Vision {
     private final ItemDisplay lid;
     private final ItemDisplay spot;
     private final ItemDisplay implant;
-    private final ItemDisplay torn;
+    private final ItemDisplay wires;
     private final ItemDisplay hole;
     private int shot = -1;
     private boolean flickering;
+    private @Nullable Riddles riddles;
 
-    Nightmare(JavaPlugin plugin, Player player, NightmareSettings settings, SkinLibrary skins, ActionBar actionBar, CameraPackets packets) {
-        super(plugin, player, player.getLocation().getYaw(), new Vector3f(0, 1.3f, 1), actionBar, packets);
+    /** @param talk what the double says in the end, if anything */
+    Nightmare(JavaPlugin plugin, Player player, NightmareSettings settings, MyceliumSettings.@Nullable Talk talk, double lettersPerSecond, String hint,
+              SkinLibrary skins, ActionBar actionBar, CameraPackets packets) {
+        super(plugin, player, new Vector3f(0, 1.3f, 1), actionBar, packets);
         this.settings = settings;
+        this.talk = talk;
+        this.lettersPerSecond = lettersPerSecond;
+        this.hint = hint;
         this.skins = skins;
         models = skins.wear(Conversation.skin(player));
         copy = new Stage(plugin, player, place);
-        for (NightmarePath.Chair chair : NightmarePath.chairs()) {
-            ItemDisplay seat = dark.thing(SkinLibrary.item("dream/seat"));
-            dark.move(seat, new Vector3f(chair.at()).add(0, 0.5f, 0), new Quaternionf(), new Vector3f(1), 0);
-            chairs.add(seat);
+        for (int i = 0; i < NightmarePath.chairs().size(); i++) {
+            chairs.add(dark.thing(SkinLibrary.item("dream/seat")));
         }
         for (int i = 0; i < MOTES; i++) {
             motes.add(dark.thing(SkinLibrary.item("dream/mote")));
-            dark.move(motes.get(i), NightmarePath.mote(i, 0), new Quaternionf(), size(i), 0);
         }
         lid = dark.thing(SkinLibrary.item("dream/lid"));
         spot = dark.thing(SkinLibrary.item("dream/spotlight"));
-        implant = dark.thing(SkinLibrary.item("dream/implant"));
-        torn = copy.thing(SkinLibrary.item("dream/implant"));
+        implant = copy.thing(SkinLibrary.item("dream/implant"));
+        wires = copy.thing(SkinLibrary.item("dream/wires"));
         hole = copy.thing(SkinLibrary.item("dream/hole"));
         light(1);
+        cover(path.view(), true); // before the client looks: the first picture must be black
+    }
+
+    /** Behind the lid. */
+    private void furnish() {
+        List<NightmarePath.Chair> places = NightmarePath.chairs();
+        for (int i = 0; i < chairs.size(); i++) {
+            dark.move(chairs.get(i), new Vector3f(places.get(i).at()).add(0, 0.5f, 0), new Quaternionf(), new Vector3f(1), 0);
+        }
+        for (int i = 0; i < MOTES; i++) {
+            dark.move(motes.get(i), NightmarePath.mote(i, path.age()), new Quaternionf(), size(i), 0);
+        }
     }
 
     private static Vector3f size(int mote) {
@@ -79,7 +102,7 @@ final class Nightmare extends Vision {
 
     /** Whether it still rings in the ears. */
     boolean rings() {
-        return path.age() >= NightmarePath.TORN;
+        return path.gone() >= NightmarePath.SQUEALS;
     }
 
     @Override
@@ -87,6 +110,7 @@ final class Nightmare extends Vision {
         path.tick();
         int now = path.age();
         if (now == DRESSES) {
+            furnish();
             String wears = skins.ready(models) ? models : SkinLibrary.USUAL;
             dark.body(skins, wears);
             copy.body(skins, wears);
@@ -96,14 +120,21 @@ final class Nightmare extends Vision {
         boolean cut = view.shot() != shot;
         shot = view.shot();
         Location eye = dark.world(view.eye());
-        eye.setRotation(place.getYaw() + view.yaw(), view.pitch());
-        camera.move(eye, cut);
+        if (path.still()) { // exactly, for the answers hang before it
+            eye.setRotation(place.getYaw() + NightmarePath.TALK_YAW, NightmarePath.TALK_PITCH);
+            listen(eye);
+        } else {
+            eye.setRotation(place.getYaw() + view.yaw(), view.pitch());
+        }
+        if (now <= NightmarePath.TALKS + 1) {
+            camera.move(eye, cut);
+        }
         looking = true;
-        cover(view, cut || now == NightmarePath.LIGHT || now == NightmarePath.BLACK);
+        cover(view, cut || now == NightmarePath.LIGHT || path.gone() == NightmarePath.BLACK);
         if (now >= DRESSES) {
             bodies(now == DRESSES || now == NightmarePath.OWN ? 0 : path.sharp() ? 1 : 2);
         }
-        if (now % MOTE_STEP == 1) {
+        if (now > DRESSES && now % MOTE_STEP == 1) {
             for (int i = 0; i < MOTES; i++) {
                 dark.move(motes.get(i), NightmarePath.mote(i, now + MOTE_STEP), new Quaternionf(), size(i), MOTE_STEP);
             }
@@ -116,7 +147,18 @@ final class Nightmare extends Vision {
             }
         }
         hear(now, view);
-        return now < NightmarePath.OVER;
+        if (riddles != null) {
+            if (path.gone() == 0) {
+                riddles.tick();
+            }
+        } else if (path.talks()) {
+            if (talk == null) {
+                over();
+            } else {
+                riddles = new Riddles(plugin, player, actionBar, LOOK, settings.name(), talk, lettersPerSecond, hint, eye, this);
+            }
+        }
+        return path.gone() < NightmarePath.OVER;
     }
 
     /** What is right before the camera: nothing but black, or a round hole in it. */
@@ -128,18 +170,18 @@ final class Nightmare extends Vision {
     }
 
     private void bodies(int ticks) {
-        Vector3f size = new Vector3f(NightmarePath.IMPLANT);
         dark.pose(turned(path.place()), ticks);
         if (path.age() == NightmarePath.OWN) {
             dark.behead();
-            dark.move(implant, new Vector3f(), new Quaternionf(), new Vector3f(), 0);
-        } else if (path.age() < NightmarePath.OWN) {
-            dark.move(implant, path.implant().at(), path.implant().turn(), size, ticks);
         }
         if (path.copied()) {
             copy.pose(turned(path.placeCopy()), ticks);
-            copy.move(torn, path.torn().at(), path.torn().turn(), size, ticks);
-            copy.move(hole, path.hole().at(), path.hole().turn(), size, ticks);
+            copy.move(implant, path.implant().at(), path.implant().turn(), new Vector3f(path.there() ? NightmarePath.IMPLANT : 0), ticks);
+            copy.move(hole, path.hole().at(), path.hole().turn(), new Vector3f(NightmarePath.HOLE * path.torn()), ticks);
+            Vector3f[] ends = path.wires();
+            Vector3f way = ends[1].sub(ends[0], new Vector3f());
+            copy.move(wires, new Vector3f(ends[0]).lerp(ends[1], 0.5f), new Quaternionf().rotationTo(new Vector3f(1, 0, 0), way),
+                    path.torn() == 0 || !path.there() ? new Vector3f() : new Vector3f(way.length(), NightmarePath.HOLE, NightmarePath.HOLE), ticks);
         }
     }
 
@@ -176,17 +218,56 @@ final class Nightmare extends Vision {
         } else if (now == NightmarePath.TORN) {
             play("tear", COPY, 1);
             sparks(26);
+        } else if (now == NightmarePath.GIVES) {
+            play("give", here, 1);
+        } else if (now == NightmarePath.THROWS) {
+            play("throw", here, 1);
+        } else if (now == NightmarePath.LANDS) {
+            play("land", path.implant().at(), 1);
+        } else if (now >= NightmarePath.LAUGHS && now <= NightmarePath.LAUGHS + 24 && (now - NightmarePath.LAUGHS) % 6 == 0) { // it claps
+            play("clap", COPY, 0.9f + 0.2f * ThreadLocalRandom.current().nextFloat());
         }
-        if (now > NightmarePath.OWN && now < NightmarePath.TORN && (now - NightmarePath.OWN) % (now < NightmarePath.SEES ? 22 : 14) == 6) {
+        if (now == NightmarePath.LAUGHS || path.gone() == 3) {
+            play("laugh", COPY, path.gone() == 3 ? 0.7f : 1);
+        }
+        if (now > NightmarePath.OWN && now < NightmarePath.LANDS && (now - NightmarePath.OWN) % (now < NightmarePath.SEES ? 22 : 14) == 6) {
             play("heart", here, 1);
         }
-        if (now >= NightmarePath.TORN && now % SQUEAL_STEP == 0) {
+        if (path.gone() >= NightmarePath.SQUEALS && now % SQUEAL_STEP == 0) {
             play("squeal", here, 1);
         }
     }
 
     private void sparks(int count) {
         player.spawnParticle(Particle.ELECTRIC_SPARK, dark.world(path.hole().at()), count, 0.05, 0.05, 0.05, 0.12);
+    }
+
+    // ── the conversation ─────────────────────────────────────────
+
+    @Override
+    public void voice(float pitch) {
+        path.speak();
+        play("voice", COPY, pitch);
+    }
+
+    @Override
+    public void selected() {
+        play("select", path.view().eye(), 1);
+    }
+
+    @Override
+    public void chosen() {
+        play("choose", path.view().eye(), 1);
+    }
+
+    @Override
+    public void over() {
+        path.go();
+    }
+
+    @Override
+    @Nullable Riddles riddles() {
+        return riddles;
     }
 
     @Override

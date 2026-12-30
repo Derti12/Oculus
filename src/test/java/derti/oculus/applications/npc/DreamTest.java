@@ -58,41 +58,66 @@ class DreamTest {
         assertTrue(path.thing().x > 0.2, "it is on the left, the answers are on the right");
     }
 
+    /** It trembles more and more, is the shadow, and its hands reach the player at the moment they fall back. */
     @Test
-    void itFliesIntoTheHead() {
+    void theMushroomBecomesTheShadowAndPushes() {
         DreamPath path = new DreamPath();
         for (int tick = 0; tick < DreamPath.TALKS + 60; tick++) {
             path.tick();
         }
         path.go();
         assertFalse(path.talks());
-        while (path.gone() < DreamPath.BLACK - 2) {
-            path.tick();
-        }
-        assertTrue(path.thing().length() < 0.75);
+        Vector3f before = path.thing();
+        float back = 0;
         while (path.gone() < DreamPath.OVER) {
             path.tick();
+            int gone = path.gone();
+            assertEquals(gone >= DreamPath.BECOMES, path.shade() > 0, gone + " it is a shadow");
+            assertTrue(path.thing().distance(before) < (gone < DreamPath.PUSHES ? 0.45 : 0.65), gone + " the mushroom jumps " + path.thing().distance(before));
+            before = path.thing();
+            assertTrue(path.eye().z <= back + 0.02, gone + " the player falls only back");
+            back = path.eye().z;
+            if (gone < DreamPath.BECOMES) {
+                continue;
+            }
+            Map<Part, Placed> shadow = path.shadow();
+            for (Part part : Part.USUAL) {
+                assertTrue(shadow.get(part).at().isFinite() && shadow.get(part).turn().isFinite(), gone + " " + part);
+            }
+            Vector3f hand = end(shadow.get(Part.RIGHT_FOREARM), 6);
+            if (gone == DreamPath.STARES) {
+                assertTrue(hand.z > 1, "it only looks");
+                assertTrue(Math.abs(shadow.get(Part.HEAD).at().y) < 0.6, "eye to eye");
+            } else if (gone == DreamPath.HITS) {
+                assertTrue(hand.z < 0.6 && hand.y > -0.6, "the hands reach the player: " + hand);
+            }
         }
+        assertTrue(back < -2, "pushed far back");
         assertEquals(0, path.open(), 0.001);
         assertFalse(path.shown());
     }
 
-    /** The nightmare: the picture is calm where it must be, and the implant goes from the temple into the hand. */
+    /** The nightmare: the picture is calm where it must be, and the implant goes from the temple into the
+     * palm of the player and over the seats before them. */
     @Test
-    void theDoubleTearsTheImplantOut() {
+    void theDoubleGivesItsImplantToThePlayer() {
         NightmarePath path = new NightmarePath();
         assertTrue(path.dark());
         View last = null;
         Vector3f implant = null;
         Map<Part, Placed> before = null;
         int tugs = 0;
-        for (int tick = 1; tick <= NightmarePath.OVER; tick++) {
+        for (int tick = 1; path.gone() < NightmarePath.OVER; tick++) {
             path.tick();
+            if (tick == NightmarePath.TALKS + 200) {
+                assertTrue(path.talks());
+                path.go();
+            }
             View view = path.view();
-            assertEquals(tick < NightmarePath.LIGHT || tick >= NightmarePath.BLACK, path.dark());
+            assertEquals(tick < NightmarePath.LIGHT || path.gone() >= NightmarePath.BLACK, path.dark());
             assertEquals(tick >= NightmarePath.OWN, view.own());
             if (last != null && last.shot() == view.shot()) {
-                assertTrue(Math.abs(view.yaw() - last.yaw()) < 14, tick + " the head turns too fast");
+                assertTrue(Math.abs(view.yaw() - last.yaw()) < 16, tick + " the head turns too fast");
                 assertTrue(view.eye().distance(last.eye()) < 0.06, tick + " the camera jumps");
                 if (!view.own()) { // the round light hangs before the camera
                     assertEquals(last.yaw(), view.yaw(), 0.01);
@@ -107,24 +132,35 @@ class DreamTest {
                 assertTrue(before == null || now.get(part).at().distance(before.get(part).at()) < 0.4, tick + " jumps: " + part);
             }
             before = now;
-            Vector3f at = path.torn().at();
-            assertTrue(implant == null || at.distance(implant) < 0.45, tick + " the implant jumps " + (implant == null ? 0 : at.distance(implant)));
+            Vector3f at = path.implant().at();
+            assertTrue(implant == null || at.distance(implant) < 0.55, tick + " the implant jumps " + (implant == null ? 0 : at.distance(implant)));
             implant = at;
-            Vector3f fist = now.get(Part.RIGHT_FOREARM).turn().transform(new Vector3f(0, -6 * PIXEL, 0)).add(now.get(Part.RIGHT_FOREARM).at());
-            if (tick > NightmarePath.SEES) {
-                assertTrue(at.distance(fist) < 0.32, tick + " it is not in the hand: " + at.distance(fist));
+            Vector3f[] wires = path.wires();
+            assertTrue(wires[0].isFinite() && wires[1].isFinite() && wires[0].distance(wires[1]) > 0.01, tick + " the wires have a length");
+            if (tick < NightmarePath.TUGS[2]) {
+                assertTrue(at.distance(path.hole().at()) < 0.15, tick + " it is still in the head");
+            } else if (tick > NightmarePath.TORN + 6 && tick < NightmarePath.GIVES - 6) {
+                assertTrue(at.distance(end(now.get(Part.RIGHT_FOREARM), 6)) < 0.4, tick + " it hangs from the hand");
+            } else if (tick >= NightmarePath.LANDS) {
+                assertTrue(at.z > 4 && !path.there(), tick + " it is gone, somewhere before the other seats");
+            } else if (tick >= NightmarePath.GIVES && tick < NightmarePath.THROWS - 6) {
+                Vector3f palm = end(path.place().get(Part.LEFT_FOREARM), 5);
+                assertTrue(at.distance(palm) < 0.22 && at.y > palm.y, tick + " it lies in the palm: " + at.distance(palm));
             }
-            if (tick < NightmarePath.TUGS[0]) {
-                assertTrue(at.distance(path.hole().at()) < 0.06, tick + " it is still in the head");
-            }
-            if (tick >= NightmarePath.SEES && tick < NightmarePath.BLACK) {
+            if (tick >= NightmarePath.SEES && tick < NightmarePath.THROWS - 5 || tick >= NightmarePath.TALKS) {
                 Vector3f way = new Vector3f(view.aim()).sub(view.eye());
-                assertTrue(Math.toDegrees(way.angle(path.hole().at().sub(view.eye()))) < 30, tick + " the player sees it");
+                Vector3f looksAt = tick < NightmarePath.TORN ? path.hole().at() : tick < NightmarePath.THROWS ? at
+                        : end(now.get(Part.HEAD), -4);
+                assertTrue(Math.toDegrees(way.angle(looksAt.sub(view.eye(), new Vector3f()))) < 34, tick + " the player sees it");
+            }
+            if (path.still()) { // the answers hang before a camera that does not move, and the double is left of them
+                assertEquals(NightmarePath.TALK_YAW, view.yaw(), 0.01);
+                assertEquals(NightmarePath.TALK_PITCH, view.pitch(), 0.01);
+                assertTrue(Math.toDegrees(Math.atan2(-(now.get(Part.HEAD).at().x - view.eye().x), now.get(Part.HEAD).at().z - view.eye().z)) < view.yaw() - 8, tick + " left");
             }
         }
         assertEquals(3, tugs);
-        assertTrue(implant.distance(path.hole().at()) > 0.4, "it is out");
-        assertTrue(NightmarePath.OVER < 20 * 16, "short enough to be seen again");
+        assertTrue(NightmarePath.TALKS < 20 * 19, "short enough to be seen again");
     }
 
     @Test
@@ -133,5 +169,25 @@ class DreamTest {
         assertTrue(chairs.stream().anyMatch(chair -> chair.at().distance(new Vector3f()) < 0.001), "the player has a seat");
         assertTrue(chairs.stream().anyMatch(chair -> chair.at().distance(new Vector3f(NightmarePath.APART, 0, 0)) < 0.001), "the double too");
         assertFalse(new NightmarePath().copied());
+    }
+
+    private static Vector3f end(Placed limb, float pixels) {
+        return limb.turn().transform(new Vector3f(0, -pixels * PIXEL, 0)).add(limb.at());
+    }
+
+    /** On the cushion, whose top is 3.7 of 16 parts of a block, with the feet on the floor and the shins before it. */
+    @Test
+    void thePlayerSitsOnTheSeat() {
+        NightmarePath path = new NightmarePath();
+        for (int tick = 0; tick < NightmarePath.TALKS + 60; tick++) {
+            path.tick();
+            Map<Part, Placed> body = path.place();
+            assertEquals(3.7 / 16, body.get(Part.BODY).at().y - 2 * PIXEL, 0.03);
+            for (String side : List.of("RIGHT_", "LEFT_")) {
+                Placed shin = body.get(Part.valueOf(side + "SHIN"));
+                assertEquals(0, end(shin, 6).y, 0.03, tick + " the sole is on the floor");
+                assertTrue(shin.at().z - 2 * PIXEL > 3.4 / 16 && end(shin, 6).z - 2 * PIXEL > 3.4 / 16, tick + " a shin is in the seat");
+            }
+        }
     }
 }

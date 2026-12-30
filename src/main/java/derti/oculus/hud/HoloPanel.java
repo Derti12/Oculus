@@ -179,7 +179,7 @@ public final class HoloPanel {
         return size;
     }
 
-    /** @param hot the player has chosen it @param set 0 takes the color, 1 is paper, 2 the dark slab */
+    /** @param hot the player has chosen it @param set 0 takes the color, 1 is paper, 2 the dark slab, 3 the mycelium */
     public static Component option(TextColor color, int size, boolean hot, int set) {
         return glyph(0xE020 + set * 0x10 + (hot ? 8 : 0) + size, color);
     }

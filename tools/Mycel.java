@@ -321,6 +321,143 @@ final class Mycel {
         return m.image;
     }
 
+    // ── a conversation with it ───────────────────────────────────
+
+    /** Its cap fits where the paper has a clip. */
+    private static final String[] TINY = {
+            "..ooo..",
+            ".ohllo.",
+            "ohsllmo",
+            "olllmdo",
+            ".oGkGo.",
+            "..kwk..",
+            "..kwk..",
+            "..kek.."};
+
+    /**
+     * A piece of the same body as the windows, for the panels of a conversation. As big as those of {@link Grim}.
+     *
+     * @param base how light it is in the middle
+     */
+    private void flesh(int wide, int high, int base, int rim) {
+        double[][] cells = noise(60, 40);
+        double[][] rough = noise(120, 60);
+        int[] west = wave(high + 2);
+        int[] east = wave(high + 2);
+        int[] north = wave(wide + 2);
+        int[] south = wave(wide + 2);
+        boolean thin = high < 20;
+        boolean[][] solid = new boolean[high + 4][wide + 4];
+        int round = Math.min(6, high / 3);
+        for (int y = 0; y < high; y++) {
+            for (int x = 0; x < wide; x++) {
+                int a = Math.min(x - (thin ? 0 : west[y]), wide - 1 - (thin ? 0 : east[y]) - x);
+                int b = Math.min(y - (thin ? 0 : north[x]), high - 1 - (thin ? 0 : south[x]) - y);
+                solid[y + 2][x + 2] = a >= 0 && b >= 0 && (a >= round || b >= round || Math.hypot(round - a, round - b) <= round + 0.6);
+            }
+        }
+        for (int y = 0; y < high; y++) {
+            for (int x = 0; x < wide; x++) {
+                int i = x + 2;
+                int j = y + 2;
+                if (!solid[j][i]) {
+                    continue;
+                }
+                double grain = smooth(cells, x / 11.0, y / 9.0) * 1.5 + smooth(rough, x / 4.0, y / 4.0) * 0.7;
+                int step = base + (int) (grain + ((x + y) % 2 == 0 ? 0.15 : -0.15));
+                if (!solid[j - 1][i] || !solid[j + 1][i] || !solid[j][i - 1] || !solid[j][i + 1]) {
+                    step = 0;
+                } else if (!solid[j - 2][i] || !solid[j][i - 2]) {
+                    step = rim;
+                } else if (!solid[j + 2][i] || !solid[j][i + 2]) {
+                    step = Math.max(1, rim - 3);
+                }
+                tone(x, y, step);
+            }
+        }
+    }
+
+    /** The window with the words and what grows around it. @param step while it unfolds: 0 to 2, the last one is open */
+    static BufferedImage talk(int step) {
+        int high = new int[] {5, 28, Paper.HEIGHT}[step];
+        Mycel m = new Mycel(71, Grim.SIDE, Grim.ABOVE + (Paper.HEIGHT - high) / 2, Grim.WIDTH, Grim.HEIGHT);
+        int east = Paper.WIDTH - 1;
+        if (step == 2) { // behind it
+            m.thread(2, 40, -26, 8, 5, false, -30, 2);
+            m.thread(2, 46, -29, 50, 5, false, -30, 2);
+            m.thread(-12, 24, -28, 27, 4, false, -30, 2);
+            m.thread(east, 34, east + 27, 4, 5, false, east, east + 30);
+            m.thread(east, 44, east + 29, 48, 5, false, east, east + 30);
+            m.thread(east + 13, 20, east + 28, 24, 4, false, east, east + 30);
+        }
+        m.flesh(Paper.WIDTH, high, 0, 6);
+        if (step < 2) {
+            return m.image;
+        }
+        // Along the edges and in the dark lower part: nothing bright is behind the words.
+        m.thread(4, 6, 6, 51, 6, false, 3, 8);
+        m.thread(east - 4, 6, east - 5, 50, 6, false, east - 8, east - 3);
+        m.thread(6, 52, 92, 52, 5, false, 4, 100);
+        m.thread(east - 6, 52, 176, 52, 5, false, 160, east);
+        m.thread(228, 4, east - 5, 24, 4, false, 200, east);
+        m.thread(236, 52, east - 5, 28, 4, false, 200, east);
+        m.grow(MUSHROOM, 236, -13, false);
+        m.grow(SMALL, 226, -5, true);
+        m.grow(SMALL, 252, -5, false);
+        m.grow(SMALL, 176, -6, false);
+        m.grow(SHELF, 184, -3, false);
+        m.grow(SMALL, east - 5, 44, false);
+        m.grow(SHELF, east - 1, 18, false);
+        m.grow(SHELF, east - 1, 26, false);
+        m.grow(SHELF, -4, 30, true);
+        m.grow(SHELF, -4, 38, true);
+        m.grow(SMALL, -5, 46, true);
+        return m.image;
+    }
+
+    static BufferedImage tag(int width) {
+        Mycel m = new Mycel(200 + width, 0, 0, width, Paper.TAG_HEIGHT);
+        m.flesh(width, Paper.TAG_HEIGHT, 2, 7);
+        m.thread(width - 22, 15, width - 4, 5, 6, false, width - 24, width - 3);
+        return m.image;
+    }
+
+    /** Empty below: the game wants a letter to be higher than its place above the line. */
+    static BufferedImage bud() {
+        Mycel m = new Mycel(5, 0, 0, 7, 26);
+        m.grow(TINY, 0, 9, false);
+        return m.image;
+    }
+
+    /** The plate on the left; as high as {@link Grim#plate}. */
+    static BufferedImage plate(int rows) {
+        int high = Holo.PLATE_HEAD + rows * Holo.PLATE_ROW + Holo.PLATE_FOOT;
+        Mycel m = new Mycel(83, 0, Grim.PLATE_ABOVE, Holo.PLATE_WIDTH, high + Grim.PLATE_ABOVE);
+        m.flesh(Holo.PLATE_WIDTH, high, 0, 6);
+        for (int x = 6; x < Holo.PLATE_WIDTH - 6; x++) { // under the line that shows how long it stays
+            m.tone(x, 16, 3);
+            m.tone(x, 17, 3);
+        }
+        m.grow(SMALL, 108, -5, false);
+        m.grow(SMALL, 99, -4, true);
+        m.grow(SHELF, 118, -3, false);
+        m.grow(SMALL, 119, high - 10, false);
+        return m.image;
+    }
+
+    /** A strip for an answer. @param hot it is chosen */
+    static BufferedImage option(int width, boolean hot) {
+        Mycel m = new Mycel(400 + width, 0, 0, width, Holo.OPTION_HEIGHT);
+        m.flesh(width, Holo.OPTION_HEIGHT, hot ? 4 : 0, hot ? 8 : 5);
+        for (int y = 3; y < Holo.OPTION_HEIGHT - 3; y++) {
+            m.tone(15, y, hot ? 8 : 4);
+        }
+        if (!hot) {
+            m.thread(width - 26, 11, width - 3, 4, 4, false, width - 28, width - 2);
+        }
+        return m.image;
+    }
+
     // ── dots ─────────────────────────────────────────────────────
 
     private void dot(int x, int y, int rgb) {
@@ -744,28 +881,35 @@ final class Mycel {
 
     /** An empty theater: a seat, the round light of a lamp in front of the camera, and the implant with its wires. */
     private static void nightmare() throws IOException {
-        // Its front is north; things turn it around.
+        // One pixel of the pictures is one of the model. Its front is north; things turn it around.
         Map<String, String> seat = new LinkedHashMap<>();
-        seat.put("velvet", "dream/velvet");
-        seat.put("back", "dream/velvet_back");
-        seat.put("frame", "dream/seat_frame");
-        StringBuilder parts = new StringBuilder();
-        box(parts, 2, 0, 6, 14, 4.4, 13, "frame", "frame");
-        box(parts, 0.1, 4.4, 1.2, 15.9, 7.2, 12.4, "velvet", "velvet"); // to sit on
-        box(parts, 0.6, 3.6, 2, 15.4, 4.4, 12, "frame", "frame");
-        box(parts, 0.1, 6, 12, 15.9, 19.5, 15, "velvet", "back"); // the back, round at the top
-        box(parts, 0.9, 19.5, 12, 15.1, 21, 15, "velvet", "back");
-        box(parts, 2.2, 21, 12.2, 13.8, 22, 14.8, "velvet", "back");
-        box(parts, 4.6, 22, 12.4, 11.4, 22.6, 14.6, "velvet", "back");
-        for (int side = 0; side < 2; side++) {
-            double x = side * 17.4 - 1.5;
-            box(parts, x, 3, 2.4, x + 1.6, 10.4, 13.4, "back", "back");
-            box(parts, x - 0.2, 10.4, 1.6, x + 1.8, 11.4, 13.6, "frame", "frame");
+        for (String side : new String[] {"front", "back", "side", "frame"}) {
+            seat.put(side, "dream/seat_" + side);
         }
+        StringBuilder parts = new StringBuilder();
+        cushion(parts, 0, 1.4, 4.4, 16, 3.7, 12, "side", "side"); // to sit on
+        cushion(parts, 0, 0.9, 12, 16, 15, 14.6, "front", "back"); // the back, round at the top
+        cushion(parts, 1, 15, 12, 15, 17, 14.6, "front", "back");
+        cushion(parts, 3, 17, 12, 13, 18, 14.6, "front", "back");
+        for (int side = 0; side < 2; side++) {
+            double x = side * 17.5 - 1.5;
+            cushion(parts, x, 0, 5.4, x + 1.5, 7, 13.6, "frame", "frame");
+            cushion(parts, x, 7, 4.4, x + 1.5, 8.4, 13.6, "side", "side");
+        }
+        cushion(parts, 2, 0, 6.4, 14, 1.4, 11.4, "frame", "frame");
         model("seat", seat, parts.toString());
-        PackGenerator.image("assets/oculus/textures/item/dream/velvet.png", velvet(new int[] {0x7E1A10, 0xA32817, 0xBC331D, 0xD04126}));
-        PackGenerator.image("assets/oculus/textures/item/dream/velvet_back.png", velvet(new int[] {0x5A100B, 0x741A10, 0x862113, 0x982A19}));
-        PackGenerator.image("assets/oculus/textures/item/dream/seat_frame.png", velvet(new int[] {0x150B0A, 0x1E100D, 0x271511, 0x331C15}));
+        PackGenerator.image("assets/oculus/textures/item/dream/seat_front.png", upholstery(true));
+        PackGenerator.image("assets/oculus/textures/item/dream/seat_back.png", upholstery(false));
+        BufferedImage cloth = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage wood = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                cloth.setRGB(x, y, 0xFF000000 | RED[(x * 7 + y * 5) % 11 == 0 ? 2 : 3]);
+                wood.setRGB(x, y, 0xFF000000 | (x % 4 == 0 ? 0x1C100E : (x + y / 5) % 3 == 0 ? 0x2A1814 : 0x241411));
+            }
+        }
+        PackGenerator.image("assets/oculus/textures/item/dream/seat_side.png", cloth);
+        PackGenerator.image("assets/oculus/textures/item/dream/seat_frame.png", wood);
 
         BufferedImage light = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
         Random random = new Random(3);
@@ -787,44 +931,148 @@ final class Mycel {
         pictures.put("light", "dream/spotlight");
         model("spotlight", pictures, mask.toString());
 
-        // In pixels of the body. Its wires are in the head until it is pulled out.
-        StringBuilder implant = new StringBuilder();
-        box(implant, 7.4, 6, 6, 8.6, 10, 10, "metal", "metal");
-        box(implant, 8.6, 6.6, 6.6, 9, 9.4, 9.4, "rim", "rim");
-        element(implant, 9, 7.2, 7.2, 9.3, 8.8, 8.8, all("glow"), "\"light_emission\": 15, \"shade\": false, ");
-        for (double[] wire : new double[][] {{6.7, 9.1, 3.2}, {8.9, 8.4, 2.4}, {7.8, 6.7, 3.9}}) {
-            element(implant, wire[2], wire[1], wire[0], 7.4, wire[1] + 0.45, wire[0] + 0.45, all(wire[2] == 2.4 ? "glow" : "wire"), "");
-        }
+        implant();
         Map<String, String> colors = new LinkedHashMap<>();
-        colors.put("metal", "dream/implant_metal");
         colors.put("rim", "dream/implant_rim");
         colors.put("glow", "dream/implant_glow");
         colors.put("wire", "dream/implant_wire");
-        model("implant", colors, implant.toString());
-        paint("implant_metal", 0x4A5260);
         paint("implant_rim", 0x8E9AAC);
         paint("implant_glow", 0x5FE6FF);
         paint("implant_wire", 0xB4402E);
+        // As long as a block; things stretch them. A little wavy.
+        StringBuilder wires = new StringBuilder();
+        double[][] waves = {{0, 0.25, -0.15, 0.1}, {0.3, -0.1, 0.2, -0.2}, {-0.2, 0.1, 0.3, 0}};
+        for (int which = 0; which < 3; which++) {
+            for (int i = 0; i < 4; i++) {
+                double y = 7.8 + (which - 1) * 0.75 + waves[which][i];
+                double z = 7.8 + (which == 1 ? 0.6 : -0.2) + waves[which][3 - i];
+                element(wires, i * 4, y, z, i * 4 + 4, y + 0.5, z + 0.5, all(which == 1 ? "glow" : which == 0 ? "wire" : "rim"), which == 1 ? "\"light_emission\": 15, \"shade\": false, " : "");
+            }
+        }
+        model("wires", colors, wires.toString());
         plain("hole", 0x2A0808, "{ \"from\": [7.9, 6.4, 6.4], \"to\": [8.1, 9.6, 9.6], \"faces\": { " + all("all") + " } }");
         plain("mote", 0x9A3A22, "{ \"from\": [7, 7, 7], \"to\": [9, 9, 9], \"light_emission\": 9, \"shade\": false, \"faces\": { " + all("all") + " } }");
     }
 
-    /** Woven, a little lighter towards the top. */
-    private static BufferedImage velvet(int[] ramp) {
-        BufferedImage picture = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-        Random random = new Random(ramp[0]);
-        for (int y = 0; y < 16; y++) {
-            for (int x = 0; x < 16; x++) {
-                boolean edge = x == 0 || x == 15 || y == 15;
-                int shade = edge ? 0 : y == 0 || y == 1 && x % 3 != 0 ? 3 : (x + y / 3) % 4 == 0 ? 1 : 2;
-                shade = Math.max(0, shade - (random.nextInt(9) == 0 || y > 11 && !edge && random.nextInt(3) == 0 ? 1 : 0));
-                picture.setRGB(x, y, 0xFF000000 | ramp[shade]);
+    /** Of the implant: steel from dark to light, light from the upper left like on every item of the game. */
+    private static final Map<Character, Integer> STEEL = Map.ofEntries(Map.entry('0', 0x14171E), Map.entry('1', 0x232832), Map.entry('2', 0x343B48),
+            Map.entry('3', 0x485161), Map.entry('4', 0x616C7F), Map.entry('5', 0x8793A6), Map.entry('6', 0xB9C4D2), Map.entry('7', 0xE8EEF5),
+            Map.entry('g', 0x7A4E16), Map.entry('G', 0xB8822C), Map.entry('Y', 0xF0C75E),
+            Map.entry('a', 0x0B3344), Map.entry('b', 0x12617A), Map.entry('c', 0x24A5C6), Map.entry('d', 0x5FE6FF), Map.entry('e', 0xD4FBFF), Map.entry('r', 0xC2402C));
+
+    /** Twelve dots wide: a plate with cut corners, screws and conductors, a housing with slits, a ring and a lens. */
+    private static void implant() throws IOException {
+        dots("implant_plate", "..55555554..", ".5444444432.", "564333334321", "54G3g3g3G321", "54g2222223g1", "543222222321", "543222222321", "53g222222g21",
+                "53G3g3g3G321", "542333333211", ".3222222211.", "..11111111..");
+        dots("implant_housing", "56666654", "65555543", "65111432", "65555432", "65555432", "65111432", "54444332", "43222221");
+        dots("implant_ring", ".6765.", "720012", "60aa03", "50aa03", "410024", ".2345.");
+        dots("implant_lens", "ebcc", "bdcc", "cdda", "ccbb");
+        dots("implant_side", "654321", "543210", "654321", "432100", "654321", "543210");
+        dots("implant_back", "111111111111", "122222222221", "12Y2Y2Y2Y221", "12G2G2G2G221", "122222222221", "123333333321", "123333333321", "122222222221",
+                "12Y2Y2Y2Y221", "12G2G2G2G221", "122222222221", "111111111111");
+        dots("implant_gold", "YG", "Gg");
+        dots("implant_screw", "76", "42");
+        Map<String, String> parts = new LinkedHashMap<>();
+        for (String part : new String[] {"plate", "housing", "ring", "lens", "side", "back", "gold", "screw"}) {
+            parts.put(part, "dream/implant_" + part);
+        }
+        StringBuilder all = new StringBuilder();
+        // From the head outwards; four of its dots are one of the body.
+        slab(all, 6, 8, 12, 12, "plate", "back", "");
+        slab(all, 8, 9.4, 8, 8, "housing", "back", "");
+        slab(all, 9.4, 10.2, 6, 6, "ring", "side", "");
+        slab(all, 10.2, 10.6, 4, 4, "lens", "lens", "\"light_emission\": 15, \"shade\": false, ");
+        for (double[] at : new double[][] {{3.2, 3.2}, {3.2, 11.8}, {11.8, 3.2}, {11.8, 11.8}}) { // screws
+            element(all, 8, at[0], at[1], 8.5, at[0] + 1, at[1] + 1, all("screw"), "");
+        }
+        for (double z : new double[] {4.5, 7.5, 10.5}) { // cooling ribs above and contacts below
+            element(all, 6.6, 14, z, 8.6, 14.8, z + 1, all("side"), "");
+            element(all, 6.4, 1, z, 7.4, 2, z + 1, all("gold"), "");
+        }
+        element(all, 8, 11, 3, 8.4, 13, 3.8, all("gold"), ""); // a small aerial
+        element(all, 8.4, 12.2, 3, 10.4, 13, 3.8, all("screw"), "");
+        element(all, 10.4, 12, 2.8, 11.2, 13.2, 4, face("east", "lens", 0, 0, 8, 8) + ", " + face("up", "lens", 0, 0, 8, 8) + ", " + face("down", "lens", 8, 8, 16, 16)
+                + ", " + face("north", "lens", 0, 8, 8, 16) + ", " + face("south", "lens", 8, 0, 16, 8), "\"light_emission\": 12, ");
+        for (double y : new double[] {5, 7.6, 10.2}) { // what was in the head
+            element(all, 4.6, y, 7.6, 6, y + 0.8, 8.4, all("gold"), "");
+        }
+        model("implant", parts, all.toString());
+    }
+
+    /** A plate that looks to +X, in the middle of the others. @param more of the element */
+    private static void slab(StringBuilder out, double x0, double x1, double high, double wide, String front, String back, String more) {
+        double y = 8 - high / 2;
+        double z = 8 - wide / 2;
+        element(out, x0, y, z, x1, y + high, z + wide, String.join(", ", face("east", front, 0, 0, 16, 16), face("west", back, 0, 0, 16, 16),
+                face("up", "side", 0, 0, 16, 3), face("down", "side", 0, 13, 16, 16), face("north", "side", 13, 0, 16, 16), face("south", "side", 0, 0, 3, 16)), more);
+    }
+
+    private static void dots(String name, String... rows) throws IOException {
+        int size = rows.length > 8 ? 12 : rows.length > 6 ? 8 : rows.length > 4 ? 6 : rows.length > 2 ? 4 : 2;
+        BufferedImage picture = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < size; y++) { // a dot is empty
+            for (int x = 0; x < size; x++) {
+                Integer color = STEEL.get(rows[y].charAt(x));
+                if (color != null) {
+                    picture.setRGB(x, y, 0xFF000000 | color);
+                }
+            }
+        }
+        BufferedImage large = new BufferedImage(size % 3 == 0 ? 48 : 16, size % 3 == 0 ? 48 : 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < large.getHeight(); y++) {
+            for (int x = 0; x < large.getWidth(); x++) {
+                large.setRGB(x, y, picture.getRGB(x * size / large.getWidth(), y * size / large.getHeight()));
+            }
+        }
+        PackGenerator.image("assets/oculus/textures/item/dream/" + name + ".png", large);
+    }
+
+    private static final int[] RED = {0x4A0E0B, 0x74170F, 0x942016, 0xAE2A1B, 0xC63A25, 0xDB5236};
+
+    /** The picture of the back of a seat, as large as the model: soft ribs in front, a smooth back with a number on it. */
+    private static BufferedImage upholstery(boolean front) {
+        BufferedImage picture = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        int[] ribs = {1, 3, 4, 3, 1, 3, 4, 3, 3, 4, 3, 1, 3, 4, 3, 1};
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                int up = 17 - y; // from the floor
+                int inset = up >= 17 ? 3 : up >= 15 ? 1 : 0;
+                boolean seam = x <= inset || x >= 15 - inset || up >= 17;
+                int shade;
+                if (front) {
+                    shade = seam ? 2 : up == 15 || up == 16 ? 4 : ribs[Math.min(x, 15)];
+                    shade -= !seam && up == 14 ? 1 : 0;
+                } else {
+                    shade = seam ? 4 : x == inset + 1 || x == 14 - inset || up == 16 ? 1 : up > 11 ? 3 : (x * 5 + y * 3) % 13 == 0 ? 3 : 2;
+                    shade = up < 3 ? 1 : shade;
+                }
+                picture.setRGB(x, y, 0xFF000000 | RED[Math.clamp(shade, 0, 5)]);
+            }
+        }
+        if (!front) {
+            for (int x = 6; x < 10; x++) {
+                picture.setRGB(x, 5, 0xFFD9A648);
+                picture.setRGB(x, 6, x == 7 || x == 8 ? 0xFF6B4715 : 0xFFB98330);
             }
         }
         return picture;
     }
 
-    /** @param front of the sides that are seen from the front and from above, {@code back} of the others */
+    /** A box whose pictures are as large as it is; those of the front and the back go on over several boxes. */
+    private static void cushion(StringBuilder out, double x0, double y0, double z0, double x1, double y1, double z1, String front, String back) {
+        double left = x0 < 0 ? 0 : x0 > 15 ? 0 : x0;
+        double wide = x1 - x0;
+        String side = front.equals("front") ? "side" : front;
+        element(out, x0, y0, z0, x1, y1, z1, String.join(", ", part("north", front, left, 18 - y1, wide, y1 - y0), part("south", back, left, 18 - y1, wide, y1 - y0),
+                part("west", side, z0, 18 - y1, z1 - z0, y1 - y0), part("east", side, z0, 18 - y1, z1 - z0, y1 - y0),
+                part("up", side, left, z0, wide, z1 - z0), part("down", side, left, z0, wide, z1 - z0)), "");
+    }
+
+    /** @param u in pixels of a picture of 32 */
+    private static String part(String side, String texture, double u, double v, double wide, double high) {
+        return String.format(Locale.ROOT, "\"%s\": { \"uv\": [%.2f, %.2f, %.2f, %.2f], \"texture\": \"#%s\" }", side, u / 2, v / 2, (u + wide) / 2, (v + high) / 2, texture);
+    }
+
     private static void box(StringBuilder out, double x0, double y0, double z0, double x1, double y1, double z1, String front, String back) {
         element(out, x0, y0, z0, x1, y1, z1, String.join(", ", face("north", front, 0, 0, 16, 16), face("up", front, 0, 0, 16, 16), face("south", back, 0, 0, 16, 16),
                 face("west", back, 0, 0, 4, 16), face("east", back, 12, 0, 16, 16), face("down", back, 0, 0, 16, 16)), "");

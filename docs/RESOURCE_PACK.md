@@ -67,12 +67,12 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Торговец | `items/npc/merchant/`, `models/item/npc/merchant/`, `textures/item/npc/merchant.png` (рисует `tools/Merchant.java`) |
 | Тело для любого скина | `items/npc/any/`, `models/item/npc/any/`, карта пикселей `skin_map.json` (делает `tools/Canvas.java`) |
 | Механик | `items/npc/`, `models/item/npc/`, скин `textures/item/npc/mechanic.png` (исходник — `tools/npc/mechanic.png`) |
-| Разговор с NPC | `textures/talk/`, шрифты `font/talk.json` и `font/talk/`; ответы — `textures/holo/option_*.png` |
+| Разговор с NPC | `textures/talk/`, шрифты `font/talk.json` и `font/talk/`; ответы — `textures/holo/option_*.png`; вид «Грибница» (сон заражённых) — `mycel_*.png` и `option_mycel_*.png` |
 | Шейдер имплантации | `post_effect/implant_blur.json` |
 | Помехи при сбое | `post_effect/glitch.json` |
 | Начало новой стадии мицелия | `post_effect/mycelium.json` |
 | Сон: темнота, веки, искры | `dream/void`, `dream/lid`, `dream/spark` в `items/`, `models/item/`, `textures/item/` |
-| Кошмар: кресло, круг прожектора, имплант, дыра от него, пылинки | `dream/seat`, `dream/spotlight`, `dream/implant`, `dream/hole`, `dream/mote` там же; ткань `velvet.png`, `velvet_back.png` |
+| Кошмар: кресло, круг прожектора, имплант, дыра от него, пылинки | `dream/seat`, `dream/spotlight`, `dream/implant`, `dream/wires`, `dream/hole`, `dream/mote` там же; имплант — `implant_plate, _housing, _ring, _lens, _side, _back, _gold, _screw.png`; ткань `seat_front.png`, `seat_back.png`, `seat_side.png` |
 | Тень | `npc/shadow_1` … `npc/shadow_4` в `items/`, `models/item/`; кожа `textures/item/npc/shadow_*.png`, от едва заметной до полной |
 | Грибы на окнах Oculus | `textures/gui/growth_1…3.png` и `growth_bank_1…3.png` |
 | Синий гриб и настойка | `textures/item/mycel/` (`…_detail.png`; рисунки 16×16 буквами в `tools/Mycel.java`, в стиле самой игры); их показывают `warped_fungus.json` и `dragon_breath.json` в `assets/minecraft/items/` |

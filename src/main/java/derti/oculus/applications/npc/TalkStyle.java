@@ -13,7 +13,9 @@ public enum TalkStyle {
     /** Old sheets of paper, as if there was no implant. */
     PAPER("paper", "Бумага", 1, 136, 3, 38, 256, -130, -127, 82, 10),
     /** A dark slab with moss, twigs and dull mushrooms, for those who are no humans. */
-    GRIM("grim", "Тёмное фэнтези", 2, 136, 3, 38, 256, -130, -127, 82, 10);
+    GRIM("grim", "Тёмное фэнтези", 2, 136, 3, 38, 256, -130, -127, 82, 10),
+    /** The dark blue body of the mycelium with its threads and mushrooms, like the windows of the infected. */
+    MYCEL("mycel", "Грибница", 3, 136, 3, 38, 256, -130, -127, 82, 10);
 
     public static final List<NpcOption> OPTIONS = Arrays.stream(values()).map(style -> new NpcOption(style.id, style.label)).toList();
 

@@ -141,7 +141,7 @@ public record MyceliumSettings(
             "entry-whisper", "entry-death", "entry-joined", "entry-mark", "entry-mark-own", "member", "member-away", "empty", "tile", "covered");
     public static final List<String> TITLES = List.of("main", "memory", "marks", "network");
     public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "mark", "cough", "calm",
-            "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-heart",
+            "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-push", "dream-heart",
             "pick", "feed", "shadow-come", "shadow-voice", "shadow-leave");
 
     public @Nullable SoundSpec sound(String id) {
@@ -224,7 +224,7 @@ public record MyceliumSettings(
                 sounds);
     }
 
-    private static List<Talk> talks(ConfigReader reader, String path) {
+    static List<Talk> talks(ConfigReader reader, String path) {
         List<Talk> talks = new ArrayList<>();
         for (Map<?, ?> each : reader.config().getMapList(path)) {
             List<Question> questions = new ArrayList<>();

@@ -233,7 +233,8 @@ final class Npc {
             glyph(font, "sign_" + i, sign, PLATE_TOP + 4, 0xE040 + i);
         }
         paper(font, next);
-        grim(font, next);
+        grown(font, next, "grim", 0xE200, new BufferedImage[] {Grim.window(0), Grim.window(1), Grim.window(2)}, Grim::tag, Grim.growth(), Grim.plate(PLATE_ROWS));
+        grown(font, next, "mycel", 0xE300, new BufferedImage[] {Mycel.talk(0), Mycel.talk(1), Mycel.talk(2)}, Mycel::tag, Mycel.bud(), Mycel.plate(PLATE_ROWS));
         PackGenerator.write("assets/oculus/font/talk.json", font.append("\n  ]\n}\n").toString());
 
         for (int i = 0; i < PANEL_LETTERS.length; i++) {
@@ -275,32 +276,32 @@ final class Npc {
         }
     }
 
-    /** The same things of the dark window: codes are 0x200 higher. Letters are where they are on paper. */
-    private static void grim(StringBuilder font, BufferedImage next) throws IOException {
+    /** The same things of the dark window and of the mycelium, which have room around them for what grows. Letters are where they are on paper. */
+    private static void grown(StringBuilder font, BufferedImage next, String name, int codes, BufferedImage[] windows,
+                              java.util.function.IntFunction<BufferedImage> tag, BufferedImage bud, BufferedImage plate) throws IOException {
         for (int step = 0; step < 3; step++) {
-            BufferedImage window = Grim.window(step);
+            BufferedImage window = windows[step];
             int half = Grim.WIDTH / 2;
             for (int side = 0; side < 2; side++) {
-                glyph(font, "grim_" + step + (side == 0 ? "_left" : "_right"), window.getSubimage(side * half, 0, half, Grim.HEIGHT),
-                        PAPER_TOP - Grim.ABOVE, 0xE200 + step * 2 + side);
+                glyph(font, name + "_" + step + (side == 0 ? "_left" : "_right"), window.getSubimage(side * half, 0, half, Grim.HEIGHT),
+                        PAPER_TOP - Grim.ABOVE, codes + 0x00 + step * 2 + side);
             }
         }
-        glyph(font, "next_grim", next, PAPER_TOP + 45, 0xE206);
+        glyph(font, "next_" + name, next, PAPER_TOP + 45, codes + 0x06);
         for (int i = 0; i < Paper.TAGS.length; i++) {
-            glyph(font, "grim_tag_" + i, Grim.tag(Paper.TAGS[i]), TAG_TOP, 0xE208 + i);
+            glyph(font, name + "_tag_" + i, tag.apply(Paper.TAGS[i]), TAG_TOP, codes + 0x08 + i);
         }
-        glyph(font, "grim_growth", Grim.growth(), TAG_TOP - 11, 0xE20C);
-        BufferedImage plate = Grim.plate(PLATE_ROWS);
+        glyph(font, name + "_growth", bud, TAG_TOP - 11, codes + 0x0C);
         int head = Grim.PLATE_ABOVE + Holo.PLATE_HEAD;
-        glyph(font, "grim_plate_head", plate.getSubimage(0, 0, Holo.PLATE_WIDTH, head), PLATE_TOP - Grim.PLATE_ABOVE, 0xE210);
+        glyph(font, name + "_plate_head", plate.getSubimage(0, 0, Holo.PLATE_WIDTH, head), PLATE_TOP - Grim.PLATE_ABOVE, codes + 0x10);
         BufferedImage foot = plate.getSubimage(0, plate.getHeight() - Holo.PLATE_FOOT, Holo.PLATE_WIDTH, Holo.PLATE_FOOT);
         for (int i = 0; i <= PLATE_ROWS; i++) {
             int top = Holo.PLATE_HEAD + i * Holo.PLATE_ROW;
             if (i < PLATE_ROWS) {
-                glyph(font, "grim_plate_row_" + i, plate.getSubimage(0, head + i * Holo.PLATE_ROW, Holo.PLATE_WIDTH, Holo.PLATE_ROW),
-                        PLATE_TOP + top, 0xE211 + i);
+                glyph(font, name + "_plate_row_" + i, plate.getSubimage(0, head + i * Holo.PLATE_ROW, Holo.PLATE_WIDTH, Holo.PLATE_ROW),
+                        PLATE_TOP + top, codes + 0x11 + i);
             }
-            glyph(font, "grim_plate_foot", foot, PLATE_TOP + top, 0xE220 + i);
+            glyph(font, name + "_plate_foot", foot, PLATE_TOP + top, codes + 0x20 + i);
         }
     }
 

@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -80,6 +81,7 @@ public final class DreamManager implements Listener {
     private final GuardManager guards;
     private final @Nullable CameraPackets packets = CameraPackets.create();
     private final NamespacedKey seenKey;
+    private final NamespacedKey nightmaresKey;
     private final NamespacedKey nightKey;
     private final Map<UUID, Vision> dreams = new HashMap<>();
     /** Those who will dream as soon as they wake up. */
@@ -100,6 +102,7 @@ public final class DreamManager implements Listener {
         this.actionBar = actionBar;
         this.guards = guards;
         seenKey = new NamespacedKey(plugin, "dreams");
+        nightmaresKey = new NamespacedKey(plugin, "nightmares");
         nightKey = new NamespacedKey(plugin, "dream_night");
     }
 
@@ -265,17 +268,25 @@ public final class DreamManager implements Listener {
         if (!possible(player, kind) || packets == null) {
             return false;
         }
+        double letters = config.settings().npc().lettersPerSecond();
+        String hint = config.settings().npc().hint();
         if (kind == Kind.IMPLANT) {
-            dreams.put(player.getUniqueId(), new Nightmare(plugin, player, nightmare(), skins, actionBar, packets));
-            return true;
+            dreams.put(player.getUniqueId(), new Nightmare(plugin, player, nightmare(), turn(player, nightmaresKey, nightmare().talks()), letters, hint, skins, actionBar, packets));
+        } else {
+            dreams.put(player.getUniqueId(), new Dream(plugin, player, settings(), Objects.requireNonNull(turn(player, seenKey, settings().dream().talks())),
+                    letters, hint, actionBar, packets));
         }
-        List<MyceliumSettings.Talk> talks = settings().dream().talks();
-        int seen = player.getPersistentDataContainer().getOrDefault(seenKey, PersistentDataType.INTEGER, 0);
-        player.getPersistentDataContainer().set(seenKey, PersistentDataType.INTEGER, seen + 1);
-        // All of them in their order, and from the beginning again.
-        dreams.put(player.getUniqueId(), new Dream(plugin, player, settings(), talks.get(seen % talks.size()),
-                config.settings().npc().lettersPerSecond(), config.settings().npc().hint(), actionBar, packets));
         return true;
+    }
+
+    /** All of them in their order, and from the beginning again. */
+    private static MyceliumSettings.@Nullable Talk turn(Player player, NamespacedKey key, List<MyceliumSettings.Talk> talks) {
+        if (talks.isEmpty()) {
+            return null;
+        }
+        int seen = player.getPersistentDataContainer().getOrDefault(key, PersistentDataType.INTEGER, 0);
+        player.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, seen + 1);
+        return talks.get(seen % talks.size());
     }
 
     private MyceliumSettings settings() {

@@ -177,7 +177,7 @@ class SkinCanvasTest {
                     assertEquals(Part.values().length, now.size());
                     for (Part part : Part.values()) {
                         assertTrue(now.get(part).at().isFinite() && now.get(part).turn().isFinite(), when + " " + part);
-                        assertTrue(now.get(part).at().distance(before.get(part).at()) < (gesture == Gesture.KNOCK ? 0.7 : 0.45), when + " jumps: " + part + now.get(part).at().distance(before.get(part).at()));
+                        assertTrue(now.get(part).at().distance(before.get(part).at()) < (gesture == Gesture.KNOCK ? 0.7 : gesture == Gesture.STRIKE ? 3 : 0.45), when + " jumps: " + part + now.get(part).at().distance(before.get(part).at()));
                         assertTrue(now.get(part).at().y > -0.02, when + " under the ground: " + part);
                     }
                     before = now;

@@ -64,6 +64,10 @@ final class Catalog {
         gesture(gestures, "swivel", Gesture.SWIVEL, "Поворачивает голову назад и ухает (торговец)");
         gesture(gestures, "bob", Gesture.BOB, "Водит головой по кругу, как сова (торговец)");
         gesture(gestures, "groan", Gesture.GROAN, "Кряхтит, опираясь на посох (торговец)");
+        gesture(gestures, "scorn", Gesture.SCORN, "Медленно переворачивает голову вверх ногами (торговец)");
+        gesture(gestures, "threat", Gesture.THREAT, "Угрожает: крылья в стороны, шипит (торговец)");
+        gesture(gestures, "strike", Gesture.STRIKE, "Бьёт посохом сверху, в диалоге без урона (торговец)");
+        gesture(gestures, "soothe", Gesture.SOOTHE, "Успокаивается, отряхивается (торговец)");
         GESTURE_OPTIONS = List.copyOf(gestures);
 
         List<NpcOption> shots = new ArrayList<>();

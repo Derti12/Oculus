@@ -35,6 +35,8 @@ import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
@@ -118,6 +120,8 @@ public final class NpcManager implements Listener {
     /** What waits for the end of a conversation. */
     private final Map<UUID, Runnable> later = new HashMap<>();
     private int ticks;
+    /** Whose blow a player gets right now; if they die of it, everybody shall know. */
+    private @Nullable NpcFigure striker;
 
     public NpcManager(JavaPlugin plugin, ConfigManager config, Messages messages, NpcStorage storage, Workshop workshop,
                       ImplantActivation activation, ResourcePackTracker packs, SkinLibrary skins, ActionBar actionBar, GuardManager guards) {
@@ -190,6 +194,7 @@ public final class NpcManager implements Listener {
         }
         for (NpcFigure figure : figures()) {
             figure.tick(settings());
+            figure.struck().forEach(player -> strike(figure, player));
             if (figure.jumped() || ticks % CHECK_TICKS == 0) {
                 check(figure);
             }
@@ -199,7 +204,7 @@ public final class NpcManager implements Listener {
     /** Nobody sees him walk where nobody is, so there he waits. */
     private void stroll(NpcFigure figure) {
         Stroll stroll = strolls.get(figure.npc().id());
-        World world = stroll == null || figure.busy() || !figure.present() ? null : figure.world();
+        World world = stroll == null || figure.busy() || figure.angry() || !figure.present() ? null : figure.world();
         if (world != null && !figure.previews()) {
             stroll.tick(figure, world);
         }
@@ -228,7 +233,7 @@ public final class NpcManager implements Listener {
             home(figure);
             return true;
         }
-        if (figure.present() && !figure.busy() && !figure.previews()) {
+        if (figure.present() && !figure.busy() && !figure.previews() && !figure.angry()) {
             outing.tick(figure, world);
         }
         return true;
@@ -251,7 +256,7 @@ public final class NpcManager implements Listener {
     /** Whether the player is near and does nothing else. */
     private boolean follows(Player player, NpcFigure figure) {
         InventoryType open = player.getOpenInventory().getType();
-        if (conversations.containsKey(player.getUniqueId()) || !reaches(player, figure) || !settled(player) || !able(player)
+        if (figure.angry() || conversations.containsKey(player.getUniqueId()) || !reaches(player, figure) || !settled(player) || !able(player)
                 || open != InventoryType.CRAFTING && open != InventoryType.CREATIVE) {
             return false;
         }
@@ -593,6 +598,9 @@ public final class NpcManager implements Listener {
             editor.accept(player, figure.npc().id());
             return;
         }
+        if (refuses(player, figure)) {
+            return;
+        }
         Outing outing = outings.get(figure.npc().id());
         Errand errand = outing == null ? null : outing.errand();
         if (errand != null && !errand.there()) {
@@ -674,6 +682,14 @@ public final class NpcManager implements Listener {
         return !player.isInsideVehicle() && !player.isGliding() && ((Entity) player).isOnGround();
     }
 
+    /** Whether he is too angry to talk; tells the player so. */
+    private boolean refuses(Player player, NpcFigure figure) {
+        if (figure.angry()) {
+            messages.actionBar(player, "npc-angry", Placeholder.unparsed("name", name(figure.npc())));
+        }
+        return figure.angry();
+    }
+
     /** Whether he is on his way somewhere, so that nobody can talk to him. */
     private boolean walks(String id) {
         Outing outing = outings.get(id);
@@ -682,6 +698,9 @@ public final class NpcManager implements Listener {
 
     private @Nullable Conversation begin(Player player, NpcFigure figure, NpcCard card) {
         if (!able(player)) {
+            return null;
+        }
+        if (refuses(player, figure)) {
             return null;
         }
         if (!settled(player)) {
@@ -900,8 +919,40 @@ public final class NpcManager implements Listener {
     public void onAttack(PrePlayerAttackEntityEvent event) {
         deny(event, event.getPlayer());
         NpcFigure hit = event.isCancelled() ? null : figure(event.getAttacked());
-        if (hit != null) {
+        if (hit == null) {
+            return;
+        }
+        if (!hit.grudges(settings())) {
             hit.startle(event.getPlayer(), settings());
+        } else if (hit.provoke(event.getPlayer(), settings())) {
+            conversations.values().stream().filter(talk -> talk.figure() == hit).toList().forEach(talk -> end(talk, true));
+        }
+    }
+
+    /** What a blow with the crook does: it hurts, and it throws the player away from him. */
+    private void strike(NpcFigure figure, Player player) {
+        NpcSettings.Anger anger = settings().anger();
+        Location feet = figure.feet(player.getWorld());
+        if (anger.damage() > 0) {
+            striker = figure;
+            player.damage(anger.damage(), DamageSource.builder(DamageType.MOB_ATTACK).withDamageLocation(feet).build());
+            striker = null;
+        }
+        if (anger.push() > 0 && !player.isDead() && !player.isInsideVehicle() && player.getGameMode() != GameMode.SPECTATOR) {
+            Vector away = player.getLocation().toVector().subtract(feet.toVector()).setY(0);
+            if (away.lengthSquared() < 0.01) {
+                away = Seat.way(figure.ahead());
+            }
+            player.setVelocity(away.normalize().multiply(anger.push()).setY(0.42));
+        }
+    }
+
+    /** The game would call nobody by name. Whoever has hidden the message before keeps it hidden. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onSlain(PlayerDeathEvent event) {
+        if (striker != null && event.deathMessage() != null) {
+            event.deathMessage(messages.component("npc-slain", Placeholder.component("player", event.getEntity().displayName()),
+                    Placeholder.unparsed("name", name(striker.npc()))));
         }
     }
 

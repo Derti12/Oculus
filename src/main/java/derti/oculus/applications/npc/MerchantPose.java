@@ -6,9 +6,11 @@ import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.applications.npc.NpcPose.Placed;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -25,7 +27,7 @@ import org.joml.Vector3f;
 final class MerchantPose {
 
     /** Something that can be heard. */
-    enum Cue { GROAN, BREATH, HOOT, RUFFLE, KNOCK, STEP, LAUGH, MUTTER }
+    enum Cue { GROAN, BREATH, HOOT, RUFFLE, KNOCK, STEP, LAUGH, MUTTER, SNAP, HISS, SWING, BLOW }
 
     /** What is on a spring. */
     private enum Axis {
@@ -65,6 +67,11 @@ final class MerchantPose {
     /** The lids wait this much above the eyes. */
     private static final float LID = 2.6f;
     private static final double FASTEST_TURN = 46;
+    /** Tick of {@link Gesture#STRIKE} in which the crook comes down. */
+    static final int LANDS = 10;
+    /** What is quick when he strikes; feathers and cloak come after it. */
+    private static final Set<Axis> QUICK = EnumSet.of(Axis.HIP_Y, Axis.HIP_Z, Axis.PITCH, Axis.YAW, Axis.STAFF_X, Axis.STAFF_Y, Axis.STAFF_Z,
+            Axis.STAFF_SIDE, Axis.STAFF_LEAN, Axis.STAFF_TWIST, Axis.GRIP, Axis.HOLD, Axis.HAND_X, Axis.HAND_Y, Axis.HAND_Z);
     private static final Vector3f TIP = new Vector3f(0, 40.2f, 11);
     private static final Vector3f RING = new Vector3f(0, 42.8f, 5.2f);
 
@@ -79,6 +86,11 @@ final class MerchantPose {
     private long time;
     private double kneel;
     private boolean knelt;
+    /** From 0 to 1, and how it wants to be. */
+    private double anger;
+    private boolean angry;
+    /** From 0 to 1: how much quicker than usual those of QUICK are in this tick. */
+    private double haste;
     // where he looks; positive yaw is to his right
     private double gazeYaw;
     private double gazePitch;
@@ -119,6 +131,11 @@ final class MerchantPose {
         return heard;
     }
 
+    /** Whether somebody has made him angry: he bristles and does not let anybody out of his sight. */
+    void angry(boolean now) {
+        angry = now;
+    }
+
     /** @param much 0 stands, 1 walks; the others as in {@link NpcPose#walking} */
     void walk(double phase, double much, double speed) {
         walkPhase = phase;
@@ -138,6 +155,8 @@ final class MerchantPose {
     void tick(Gesture gesture, int age, boolean sees, double yaw, double pitch, double down) {
         time++;
         kneel = down;
+        anger += ((angry ? 1 : 0) - anger) * 0.08;
+        haste = 0;
         if (down > 0.3 != knelt) { // old bones
             knelt = !knelt;
             cues.add(Cue.GROAN);
@@ -150,7 +169,8 @@ final class MerchantPose {
         double yawBefore = at(Axis.HEAD_YAW);
         for (Axis axis : AXES) {
             int i = axis.ordinal();
-            speed[i] += (goal[i] - at[i]) * axis.pull - speed[i] * axis.brake;
+            double quick = QUICK.contains(axis) ? haste : 0;
+            speed[i] += (goal[i] - at[i]) * mix(axis.pull, 0.5, quick) - speed[i] * mix(axis.brake, 0.8, quick);
             if (axis == Axis.HEAD_YAW) {
                 speed[i] = Math.clamp(speed[i], -FASTEST_TURN, FASTEST_TURN);
             }
@@ -214,6 +234,16 @@ final class MerchantPose {
         set(Axis.RIGHT_WING, 3 - 2 * breath);
         set(Axis.LEFT_WING, 3 - 2 * breath);
         set(Axis.CLOAK, 2 + 2 * drift(0.03, 8) + 5 * kneel);
+        if (anger > 0.01) {
+            add(Axis.HIP_Y, -1.5 * anger);
+            add(Axis.PITCH, 6 * anger);
+            add(Axis.SHOULDERS, (1.6 + 0.5 * Math.sin(time * 0.22)) * anger);
+            add(Axis.RIGHT_WING, (17 + 3 * Math.sin(time * 0.22)) * anger);
+            add(Axis.LEFT_WING, (17 + 3 * Math.sin(time * 0.22)) * anger);
+            add(Axis.CLOAK, 6 * anger);
+            add(Axis.REACH, 2.5 * anger);
+            set(Axis.LIDS, 0.35 * anger);
+        }
         if (walkMuch > 0.02) {
             add(Axis.HIP_Y, -1.2 * walkMuch + 0.8 * walkMuch * Math.cos(walkPhase * Math.PI * 4));
             add(Axis.HIP_X, 1.2 * walkMuch * Math.sin(walkPhase * Math.PI * 2));
@@ -250,7 +280,7 @@ final class MerchantPose {
         }
         set(Axis.HEAD_YAW, -gazeYaw);
         set(Axis.HEAD_PITCH, gazePitch);
-        set(Axis.HEAD_ROLL, tilt);
+        set(Axis.HEAD_ROLL, tilt * (1 - anger));
     }
 
     /** What he does all the time besides. */
@@ -550,7 +580,92 @@ final class MerchantPose {
                 groan(age, 8);
                 groan(age, 50);
             }
+            case SCORN -> { // he does not even start: the body is still, and the head goes slowly over
+                double over = ramp(age, 8, 34) * (1 - ramp(age, 52, 56));
+                set(Axis.HEAD_ROLL, 155 * over);
+                add(Axis.NECK, 3 * over);
+                add(Axis.REACH, 4 * over);
+                add(Axis.HIP_Y, 1.5 * over);
+                set(Axis.LIDS, 0); // and not a blink
+                if (age == 1 || age == 38 || age == 42) {
+                    cues.add(Cue.SNAP);
+                }
+            }
+            case THREAT -> { // as owls do it: low, as wide as possible, and from side to side
+                double wide = ramp(age, 0, 7) * (1 - ramp(age, 56, 70));
+                double sway = Math.sin(age * 0.2);
+                add(Axis.HIP_Y, -3 * wide * (1 - kneel));
+                add(Axis.HIP_X, 3 * wide * sway);
+                add(Axis.ROLL, -7 * wide * sway);
+                add(Axis.PITCH, 14 * wide);
+                add(Axis.NECK, -1.5 * wide);
+                add(Axis.REACH, 5 * wide);
+                set(Axis.HEAD_ROLL, 16 * wide * sway);
+                add(Axis.CLOAK, 16 * wide);
+                add(Axis.SHOULDERS, 2 * wide);
+                add(Axis.RIGHT_WING, (74 + 5 * Math.sin(age * 1.3)) * wide);
+                add(Axis.LEFT_WING, (74 - 5 * Math.sin(age * 1.3)) * wide);
+                set(Axis.LIDS, 0);
+                if (age == 4 || age == 40) {
+                    cues.add(Cue.HISS);
+                }
+                if (age == 24 || age == 28 || age == 32) {
+                    cues.add(Cue.SNAP);
+                }
+            }
+            case STRIKE -> strike(age);
+            case SOOTHE -> { // shakes it off, and is above it all again
+                shake(age - 6);
+                double proud = ramp(age, 36, 46) * (1 - ramp(age, 72, 86));
+                add(Axis.HIP_Y, 1.5 * proud);
+                add(Axis.PITCH, -8 * proud);
+                add(Axis.HEAD_YAW, 55 * proud);
+                add(Axis.HEAD_PITCH, -12 * proud);
+                if (age > 30) {
+                    set(Axis.HEAD_ROLL, 0);
+                    set(Axis.LIDS, blink < 5 ? 1 : 0.6 * proud);
+                }
+                if (age == 34) {
+                    cues.add(Cue.BREATH);
+                }
+                if (age == 48) {
+                    cues.add(Cue.MUTTER);
+                }
+            }
             default -> asOthers(gesture, age);
+        }
+    }
+
+    /** The crook goes up behind his right shoulder and comes down in front of him; the left hand lets go and the wing opens. */
+    private void strike(int age) {
+        double back = 1 - ramp(age, 16, 28);
+        double leans = 1 - ramp(age, 14, 22); // upright first, or the wood would be out of his reach on the way back
+        double down = Math.clamp((age - (LANDS - 4)) / 3.0, 0, 1);
+        haste = age < 14 ? 1 : 0.5;
+        set(Axis.HIP_Y, mix(goal[Axis.HIP_Y.ordinal()], mix(23, 18, down), back));
+        set(Axis.HIP_Z, mix(goal[Axis.HIP_Z.ordinal()], mix(-4, 1, down), back));
+        set(Axis.PITCH, mix(goal[Axis.PITCH.ordinal()], mix(-6, 34, down), back));
+        set(Axis.YAW, mix(goal[Axis.YAW.ordinal()], mix(-32, 14, down), back));
+        set(Axis.STAFF_X, mix(goal[Axis.STAFF_X.ordinal()], -8, back));
+        set(Axis.STAFF_Y, mix(0, mix(31, 27, down), back));
+        set(Axis.STAFF_Z, mix(goal[Axis.STAFF_Z.ordinal()], mix(9, 5, down), back));
+        set(Axis.STAFF_SIDE, mix(goal[Axis.STAFF_SIDE.ordinal()], mix(12, -4, down), back));
+        set(Axis.STAFF_LEAN, mix(goal[Axis.STAFF_LEAN.ordinal()], mix(-40, 102, down), leans));
+        set(Axis.STAFF_TWIST, mix(goal[Axis.STAFF_TWIST.ordinal()], 0, back));
+        set(Axis.GRIP, mix(goal[Axis.GRIP.ordinal()], 14, back));
+        set(Axis.HOLD, 1 - back);
+        hand(mix(12, 14, down), mix(-2, 3, down), mix(8, -4, down));
+        add(Axis.LEFT_WING, mix(50, 80, down) * back);
+        add(Axis.RIGHT_WING, mix(60, 20, down) * back);
+        add(Axis.CLOAK, 14 * back);
+        add(Axis.REACH, 3 * down * back);
+        set(Axis.HEAD_ROLL, 0);
+        set(Axis.LIDS, 0);
+        if (age == 1) {
+            cues.add(Cue.SNAP);
+        }
+        if (age == LANDS - 3) {
+            cues.add(Cue.SWING);
         }
     }
 

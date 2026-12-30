@@ -56,6 +56,7 @@ final class NpcFigure {
     private static final float TOOL = 0.62f;
     private static final float TURN = 0.2f;
     private static final float SLOW_TURN = 0.09f;
+    private static final float QUICK_TURN = 0.35f;
     /** The same as {@link #GLIDE} for steps: they are quick, and body and feet must come at the same time. */
     private static final int STEP_GLIDE = 2;
     /** Blocks in a tick that are more than running. */
@@ -63,6 +64,8 @@ final class NpcFigure {
     private static final double STANDS = 0.004;
     /** The merchant waits only this part of the usual time between two things he does out of boredom. */
     private static final double RESTLESS = 0.4;
+    /** Blocks from his feet that he can hit with the crook: farther than a player reaches. */
+    private static final double REACH = 6;
     /** Ticks he stays on his feet after a conversation. */
     private static final int LINGERS = 75;
     /** Between two things he does in his stance. */
@@ -166,6 +169,10 @@ final class NpcFigure {
     private double used = -1;
     private int thirst;
     private double eyes;
+    /** Blows he remembers, who has to get one back, and who got it since somebody asked. Only for the merchant. */
+    private final Grudge grudge = new Grudge();
+    private final Set<UUID> owed = new HashSet<>();
+    private final List<Player> struck = new ArrayList<>();
     /** Players he talks to; he looks at the first one. */
     private final List<Player> partners = new ArrayList<>();
 
@@ -219,6 +226,7 @@ final class NpcFigure {
         build = models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : Build.HUMAN;
         pose = new NpcPose();
         owl = build == Build.MERCHANT ? new MerchantPose(ThreadLocalRandom.current().nextLong()) : null;
+        grudge.forget();
     }
 
     Build build() {
@@ -762,6 +770,7 @@ final class NpcFigure {
         sent.clear();
         around.clear();
         guests.clear();
+        owed.clear();
         focus = null;
         tool = null;
         thing = null;
@@ -871,13 +880,83 @@ final class NpcFigure {
 
     /** Somebody hit him or something exploded. */
     void startle(@Nullable Player who, NpcSettings settings) {
-        if (!settings.reactions() || entities.isEmpty() || !partners.isEmpty() || gesture == Gesture.START) {
+        if (!settings.reactions() || entities.isEmpty() || !partners.isEmpty() || gesture == Gesture.START || grudge.sore()) {
             return;
         }
         awake = settings.idleAfter() * 20;
         patience = awake;
         focus = who;
         perform(Gesture.START);
+    }
+
+    /** Whether he answers blows in his own way. */
+    boolean grudges(NpcSettings settings) {
+        return owl != null && host == null && settings.reactions() && settings.anger().enabled();
+    }
+
+    /** Somebody hit him, and he {@link #grudges}. @return whether he gives it back, so nobody can talk to him any more */
+    boolean provoke(Player who, NpcSettings settings) {
+        Grudge.Answer answer = !present() ? null : grudge.blow(who.getUniqueId(), settings.anger().endures(), settings.anger().calmSeconds() * SECOND);
+        if (answer == null) {
+            return false;
+        }
+        patience = settings.idleAfter() * SECOND;
+        if (answer == Grudge.Answer.STRIKE) {
+            focus = who;
+            owed.add(who.getUniqueId());
+            return true;
+        }
+        if (partners.isEmpty()) {
+            focus = who;
+            preview = 0;
+            again(answer == Grudge.Answer.THREAT ? Gesture.THREAT : Gesture.SCORN);
+        } else { // he does not interrupt himself for that
+            sound(settings, answer == Grudge.Answer.THREAT ? MerchantPose.Cue.HISS : MerchantPose.Cue.SNAP);
+        }
+        return false;
+    }
+
+    /** He talks to nobody now. */
+    boolean angry() {
+        return grudge.angry();
+    }
+
+    /** Who was hit with the crook since the last call. */
+    List<Player> struck() {
+        if (struck.isEmpty()) {
+            return List.of();
+        }
+        List<Player> hit = List.copyOf(struck);
+        struck.clear();
+        return hit;
+    }
+
+    /** One blow is for all who have earned it until it comes down; whoever hits him after that gets the next one. */
+    private void strikeBack(NpcSettings settings) {
+        if (owed.isEmpty() || !partners.isEmpty()) {
+            return;
+        }
+        if (gesture != Gesture.STRIKE || age > MerchantPose.LANDS) {
+            preview = 0;
+            gesture = Gesture.STRIKE;
+            next = Gesture.STRIKE;
+            age = 0;
+        } else if (age == MerchantPose.LANDS) {
+            Location feet = parts.get(Part.BODY).getLocation();
+            for (UUID id : owed) {
+                Player player = plugin.getServer().getPlayer(id);
+                if (player != null && !player.isDead() && player.getWorld().equals(feet.getWorld()) && player.getLocation().distance(feet) <= REACH) {
+                    struck.add(player);
+                }
+            }
+            owed.clear();
+            if (!struck.isEmpty()) {
+                sound(settings, MerchantPose.Cue.BLOW);
+            }
+            if (plain != null) {
+                plain.swingMainHand();
+            }
+        }
     }
 
     /** What he does while he speaks; only the first of several players directs him. */
@@ -911,6 +990,7 @@ final class NpcFigure {
             follow(host);
         }
         travel();
+        boolean calm = grudge.tick();
         if (watchers.isEmpty() || entities.isEmpty()) {
             return;
         }
@@ -925,6 +1005,11 @@ final class NpcFigure {
             gesture = gesture == Gesture.STOW ? next : Gesture.STAND;
             age = 0;
         }
+        if (calm && partners.isEmpty()) {
+            preview = 0;
+            perform(Gesture.SOOTHE);
+        }
+        strikeBack(settings);
         boolean ready = live(settings);
         handle(settings);
         Player partner = partners.isEmpty() ? null : partners.getFirst();
@@ -950,7 +1035,7 @@ final class NpcFigure {
             }
         } else if (partner == null && gesture == Gesture.STAND && awake <= 0 && night(settings)) {
             perform(Gesture.SLEEP);
-        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down() && used < 0) {
+        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down() && used < 0 && !grudge.sore()) {
             patience--;
             if (patience <= 0) {
                 Gesture[] bored = owl != null
@@ -969,14 +1054,24 @@ final class NpcFigure {
         if (seen == null && (gesture == Gesture.STAND || gesture.looks || preview > 0)) {
             seen = (gesture.looks || preview > 0) && focus != null && focus.isOnline() ? focus : nearest(settings.lookRange());
         }
+        boolean faces = grudge.angry() || gesture == Gesture.THREAT || gesture == Gesture.STRIKE;
+        if (partner == null && grudge.angry() && glares(settings)) {
+            seen = focus;
+        }
         boolean kneels = build == Build.MERCHANT && partner != null && !walks();
         kneeling += ((kneels ? 1 : 0) - kneeling) * 0.14;
         sees = seen != null;
-        look(seen, partner != null && host == null && ready);
+        look(seen, partner != null && host == null && ready || partner == null && faces);
         draw(GLIDE);
         if (owl != null) {
             owl.heard().forEach(cue -> sound(settings, cue));
         }
+    }
+
+    /** Whether the one who made him angry is still near. */
+    private boolean glares(NpcSettings settings) {
+        return focus != null && focus.isOnline() && !focus.isDead() && focus.getWorld().equals(world())
+                && focus.getLocation().distance(parts.get(Part.BODY).getLocation()) <= settings.range();
     }
 
     /** At the beginning of what he says. */
@@ -1021,7 +1116,7 @@ final class NpcFigure {
                 continue;
             }
             double distance = player.getLocation().distance(feet);
-            boolean free = settings.reactions() && partners.isEmpty() && gesture == Gesture.STAND && !player.isInvisible();
+            boolean free = settings.reactions() && partners.isEmpty() && gesture == Gesture.STAND && !player.isInvisible() && !grudge.sore();
             if (distance > range + 1) { // a step to and fro at the edge is neither coming nor going
                 around.remove(id);
                 if (guests.remove(id) && free && range > 0) {
@@ -1054,7 +1149,7 @@ final class NpcFigure {
             if (owl != null) { // nobody is behind an owl
                 headYaw = Location.normalizeYaw(way.getYaw() - yaw);
                 headPitch = Math.clamp(way.getPitch(), -30f, 45f);
-                yaw = Location.normalizeYaw(yaw + Location.normalizeYaw(wantedBody - yaw) * SLOW_TURN);
+                yaw = Location.normalizeYaw(yaw + Location.normalizeYaw(wantedBody - yaw) * (gesture == Gesture.STRIKE ? QUICK_TURN : SLOW_TURN));
                 return;
             }
             float side = Location.normalizeYaw(way.getYaw() - (talking ? wantedBody : yaw));
@@ -1086,6 +1181,7 @@ final class NpcFigure {
 
     private void draw(int ticks) {
         if (owl != null) {
+            owl.angry(grudge.angry());
             owl.walk(stride, walking, pace());
             owl.tick(gesture, age, sees, headYaw, headPitch, walks() ? 0 : kneeling);
             Map<Part, NpcPose.Placed> places = owl.place(yaw);

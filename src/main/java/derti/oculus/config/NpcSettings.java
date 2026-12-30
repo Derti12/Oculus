@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
  * @param cameraMoves  the camera changes its place during the conversation; otherwise it shows both from the side
  * @param playerSpeaks the answer that was chosen is said by the player before he goes on
  * @param options      texts of the answers of the player by id
+ * @param anger        how the merchant answers blows
  * @param speech       what he says by id; {@code harm-2}, {@code harm-3} and so on are for those who keep asking
  */
 public record NpcSettings(boolean enabled, String name, int range, int lookRange,
@@ -35,7 +36,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
                           @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper,
-                          @Nullable SoundSpec grim, Map<String, SoundSpec> merchant) {
+                          @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Anger anger) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
             "upgrade-yes", "refuse", "bye");
@@ -47,13 +48,23 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     /** He says only one line of these. */
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");
     /** Sounds of the merchant: names of MerchantPose.Cue. */
-    public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter");
+    public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter",
+            "snap", "hiss", "swing", "blow");
     public static final List<String> TOASTS = List.of("installed", "cured", "price", "upgraded");
     /** Letters of a line that fit between the edges of a small screen without a panel. */
     public static final int LINE = 54;
 
     /** The plate on the left. */
     public record Toast(String title, List<String> lines) {
+    }
+
+    /**
+     * @param endures     blows he does not give back
+     * @param calmSeconds without a blow until everything is as before
+     * @param damage      of his blow, in half hearts; 0 only pushes
+     * @param push        how hard it throws somebody away; 0 does not
+     */
+    public record Anger(boolean enabled, int endures, int calmSeconds, double damage, double push) {
     }
 
     static NpcSettings parse(ConfigReader reader) {
@@ -110,7 +121,12 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 reader.sound(base + ".sounds.installed"),
                 reader.sound(base + ".sounds.plate"),
                 reader.sound(base + ".sounds.paper"),
-                reader.sound(base + ".sounds.grim"), merchant);
+                reader.sound(base + ".sounds.grim"), merchant,
+                new Anger(reader.config().getBoolean(base + ".anger.enabled", true),
+                        reader.intIn(base + ".anger.endures", 2, 0, 100),
+                        reader.intIn(base + ".anger.calm-seconds", 30, 1, 3600),
+                        reader.doubleIn(base + ".anger.damage", 5, 0, 1000),
+                        reader.doubleIn(base + ".anger.push", 1.1, 0, 4)));
     }
 
     /**

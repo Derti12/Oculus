@@ -1616,6 +1616,17 @@ npc:
     pause-seconds: 12
   # Кивает тому, кто подошёл, машет вслед после разговора, вздрагивает от удара или взрыва рядом.
   reactions: true
+  # Как торговец отвечает на удары (только он, и только при reactions: true). Первые endures ударов терпит: смотрит на
+  # обидчика, перевернув голову, потом расправляет крылья и шипит. На каждый следующий бьёт посохом в ответ, кто бы ни ударил,
+  # и ни с кем не разговаривает. Через calm-seconds секунд после последнего удара всё забывает.
+  anger:
+    enabled: true
+    endures: 2
+    calm-seconds: 30
+    # Урон посохом: 2 — одно сердце, броня и щит защищают. 0 — только отталкивает.
+    damage: 5
+    # Как сильно отбрасывает, от 0 до 4. 0 — не отбрасывает.
+    push: 1.1
   # Ночью дремлет стоя, если с ним долго не говорят. Только в обычном мире.
   sleep: true
   # Лечит имплант от вируса. price — цена в АР: снимается со счёта в банке и идёт в казну.
@@ -1816,6 +1827,11 @@ npc:
       ruffle:  { key: "minecraft:entity.phantom.flap",        volume: 0.45, pitch: 1.3 }
       knock:   { key: "minecraft:block.wood.place",           volume: 0.9,  pitch: 0.6 }
       step:    { key: "minecraft:block.roots.step",           volume: 0.4,  pitch: 0.8 }
+      # Когда его бьют: щёлкает клювом, шипит, взмах посоха и попадание.
+      snap:    { key: "minecraft:block.bone_block.break",     volume: 0.8,  pitch: 1.5 }
+      hiss:    { key: "minecraft:entity.cat.hiss",            volume: 0.9,  pitch: 0.6 }
+      swing:   { key: "minecraft:entity.player.attack.sweep", volume: 0.9,  pitch: 0.6 }
+      blow:    { key: "minecraft:entity.player.attack.knockback", volume: 1.0, pitch: 0.6 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы
@@ -2322,6 +2338,9 @@ messages:
   npc-deal-gave: "<prefix><gray>Отдано:</gray> <white><goods></white>"
   npc-deal-got: "<prefix><gray>Получено:</gray> <white><goods></white>"
   npc-silent: "<gray>Диалога у него ещё нет. Присядьте и нажмите ПКМ, чтобы написать</gray>"
+  npc-angry: "<gray><name> не станет с вами говорить, пока не остынет</gray>"
+  # В чат для всех, вместо обычного сообщения о смерти.
+  npc-slain: "<player> не стоило бить того, кого зовут <name>"
   npc-goes: "<gray><name> сейчас идёт. Поговорите, когда остановится</gray>"
   npc-waits: "<white><name></white> <gray>ждёт вас, чтобы продолжить разговор</gray>"
   npc-note: "<prefix><gray><text></gray>"

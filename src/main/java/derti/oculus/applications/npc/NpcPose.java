@@ -89,9 +89,11 @@ final class NpcPose {
         OPEN(0), SHRUG(0), POINT(0), CHEST(0), REFUSE(0), CROSSED(0), THINK(0), HUSH(0), CONFIDE(0), PEER(0), TURN(0), LAUGH(0),
         /** Only the merchant does these, see {@link MerchantPose}; anybody else does something like it. Hangs over the
          * player; a mocking bow; the head to one side; looks at a vial; knocks with the crook; wraps himself in his wings;
-         * opens them; shakes his feathers; the head all the way round; the head goes in circles; a groan on the crook. */
+         * opens them; shakes his feathers; the head all the way round; the head goes in circles; a groan on the crook.
+         * When he is hit: the head slowly turns upside down; spreads his wings and hisses; a blow with the crook; is calm again. */
         LOOM(PEER), BOW(66, true, CHEST), TILT(84, true, THINK), VIAL(120, THINK), KNOCK(58, NOD), WRAP(110, CROSSED), UNVEIL(OPEN),
-        RUFFLE(34, true, SCRATCH), SWIVEL(84, LOOK_AROUND), BOB(56, true, PEER), GROAN(76, STRETCH);
+        RUFFLE(34, true, SCRATCH), SWIVEL(84, LOOK_AROUND), BOB(56, true, PEER), GROAN(76, STRETCH),
+        SCORN(64, true, PEER), THREAT(70, true, REFUSE), STRIKE(28, true, POINT), SOOTHE(86, CROSSED);
 
         final int ticks;
         /** What a human does instead; {@code null}: the same. */

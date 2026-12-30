@@ -122,6 +122,18 @@ record Seat(double sitZ, double sitY, double standZ, double standY, boolean clim
         return hit == null ? y : Math.min(0, (hit.getHitPosition().getY() - home.getY()) / PIXEL);
     }
 
+    /** The same place for somebody whose feet are not where the search began. @param blocks how much lower they are */
+    Seat above(double blocks) {
+        double up = blocks / PIXEL;
+        return new Seat(sitZ, sitY + up, standZ, standY + up, climbs, found, passing, turn);
+    }
+
+    /** How far the ground is below, in blocks; 0 when there is none near. */
+    static double gap(World world, Location feet) {
+        RayTraceResult hit = world.rayTraceBlocks(feet.clone().add(0, 0.1, 0), new Vector(0, -1, 0), 0.1 + LOW, FluidCollisionMode.NEVER, true);
+        return hit == null ? 0 : Math.max(0, feet.getY() - hit.getHitPosition().getY());
+    }
+
     /** The same for somebody who sits down from another place than where he gets up. */
     Seat from(double z, double y) {
         return new Seat(sitZ, sitY, z, y, true, found, true, turn);

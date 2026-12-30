@@ -294,6 +294,9 @@ final class NpcFigure {
             return;
         }
         boolean goes = way > STANDS;
+        if (shiftY < 0 && y < from.getY()) { // he was moved down to the ground, and now his feet come there themselves
+            shiftY = Math.min(0, shiftY + (from.getY() - y) / Seat.PIXEL);
+        }
         speed = goes ? speed + (way - speed) * (walking < 0.05 ? 1 : 0.3) : speed;
         walking += ((goes ? 1 : 0) - walking) * 0.3;
         if (goes) {
@@ -321,7 +324,7 @@ final class NpcFigure {
             World world = world();
             manner = wanted;
             if (world != null && present() && risen <= 0) {
-                seat = Seat.find(world, place(world), manner); // only moved a little
+                seat = seat(world); // only moved a little
                 turn = seat.turn();
             }
             return;
@@ -378,6 +381,24 @@ final class NpcFigure {
         return Location.normalizeYaw(ahead + turn);
     }
 
+    /**
+     * Where he would sit now. The shift was chosen for his home, which may be above the ground; when he has walked,
+     * his feet are on the ground, and the same shift would put him into it.
+     */
+    private Seat seat(World in) {
+        Location now = place(in);
+        Npc home = npc();
+        if (Math.hypot(home.x() - x, home.z() - z) < 0.1) {
+            now.setY(home.y());
+            return Seat.find(in, now, manner).above(home.y() - y);
+        }
+        if (manner.up() >= 0) {
+            return Seat.find(in, now, manner);
+        }
+        double less = Seat.gap(in, home.feet(in)) - Seat.gap(in, now);
+        return Seat.find(in, now, manner.withShift(manner.forward(), Math.clamp(Math.round(manner.up() + less * 100), manner.up(), 0)));
+    }
+
     private Location place(World in) {
         Location home = feet(in);
         home.setYaw(ahead);
@@ -387,7 +408,7 @@ final class NpcFigure {
     /** What is wrong with his place; {@code null}: nothing, or he is not there. */
     @Nullable Stance misplaced() {
         World world = world();
-        return plainly() || world == null || !present() || Seat.find(world, place(world), manner).found() ? null : manner.stance();
+        return plainly() || world == null || !present() || seat(world).found() ? null : manner.stance();
     }
 
     /** When somebody comes near he has been sitting there for a long time. */
@@ -398,7 +419,7 @@ final class NpcFigure {
         risen = sits ? 0 : 1;
         rising = false;
         patience = sits ? ThreadLocalRandom.current().nextInt(BORED) : patience;
-        seat = sits ? Seat.find(shown.getWorld(), place(shown.getWorld()), manner) : Seat.NONE;
+        seat = sits ? seat(shown.getWorld()) : Seat.NONE;
         turn = seat.turn();
         yaw = sits ? facing() : yaw;
         double[] shift = sits ? StancePose.shift(0, seat) : new double[2];
@@ -569,7 +590,7 @@ final class NpcFigure {
         if (manner.stance() == Stance.STAND || !StancePose.seated(gesture) || shown == null) {
             return;
         }
-        Seat found = Seat.find(shown.getWorld(), place(shown.getWorld()), manner);
+        Seat found = seat(shown.getWorld());
         turn = found.turn();
         if (Math.abs(Location.normalizeYaw(yaw - facing())) > 6) {
             return; // he turns there first
@@ -585,7 +606,7 @@ final class NpcFigure {
     /** He is there: from now on he gets up as that place wants it, and does something from time to time. */
     private void rest(NpcSettings settings) {
         if (seat.passing()) {
-            seat = Seat.find(shown.getWorld(), place(shown.getWorld()), manner);
+            seat = seat(shown.getWorld());
             turn = seat.turn();
         }
         if (act >= 0) {

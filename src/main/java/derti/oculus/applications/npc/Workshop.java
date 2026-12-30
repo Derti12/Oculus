@@ -89,6 +89,11 @@ public final class Workshop {
         return implants.hasImplant(player.getUniqueId());
     }
 
+    /** Whether something in this body would kill an implant. */
+    boolean rejects(Player player) {
+        return implants.rejects(player.getUniqueId());
+    }
+
     boolean install(Player player) {
         return implants.install(player.getUniqueId());
     }
@@ -98,7 +103,7 @@ public final class Workshop {
         UUID id = player.getUniqueId();
         boolean works = implants.hasImplant(id) && !implants.isActivationPending(id);
         return switch (action) {
-            case Catalog.IMPLANT -> implants.hasImplant(id) ? ActionResult.CANCELLED : ActionResult.SUCCESS;
+            case Catalog.IMPLANT -> implants.hasImplant(id) ? ActionResult.CANCELLED : implants.rejects(id) ? ActionResult.FAILED : ActionResult.SUCCESS;
             case Catalog.CURE -> !settings().cure() ? ActionResult.FAILED
                     : !works || !sick(id) ? ActionResult.CANCELLED
                     : afford(player) == BankManager.Payment.OK ? ActionResult.SUCCESS : ActionResult.FAILED;

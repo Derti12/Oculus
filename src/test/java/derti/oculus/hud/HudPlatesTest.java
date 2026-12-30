@@ -196,8 +196,9 @@ class HudPlatesTest {
         Map<Integer, Integer> advances = advances("gui");
         for (Themes.Screen screen : Themes.Screen.values()) {
             boolean office = screen == Themes.Screen.OFFICE; // one background for every kind of panel, no themes
+            boolean mycelium = screen == Themes.Screen.MYCELIUM; // a main window and a list
             int moves = screen == Themes.Screen.BANK || office ? 0xF003 : 0xF001;
-            for (int theme = 0; theme < (office ? BankPanel.Kind.values().length : 10); theme++) {
+            for (int theme = 0; theme < (office ? BankPanel.Kind.values().length : mycelium ? 2 : 10); theme++) {
                 assertEquals(0, advances.get(moves) + advances.get(0xE000 + 0x100 * screen.ordinal() + theme) + advances.get(moves + 1));
             }
             assertEquals(0, width(Themes.title(Component.empty(), THEME, screen), advances));

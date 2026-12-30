@@ -21,9 +21,10 @@ public final class Themes {
 
     /**
      * Kinds of window backgrounds, in the order of the font. {@code OFFICE} is the bank for players
-     * without an implant: it has no themes, its number is the kind of the panel.
+     * without an implant: it has no themes, its number is the kind of the panel. {@code MYCELIUM} has none either: 0 is its
+     * main window, 1 a list.
      */
-    public enum Screen { MAIN, APP, CORE, BANK, OFFICE }
+    public enum Screen { MAIN, APP, CORE, BANK, OFFICE, MYCELIUM }
 
     private Themes() {
     }

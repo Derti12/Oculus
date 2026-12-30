@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "cases": [
+      { "when": "oculus_tincture", "model": { "type": "minecraft:model", "model": "oculus:item/mycel/tincture" } }
+    ],
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/dragon_breath" }
+  }
+}

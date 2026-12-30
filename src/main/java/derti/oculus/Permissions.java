@@ -15,6 +15,8 @@ public final class Permissions {
     public static final String IMPLANT_ADMIN = "oculus.implant.admin";
 
     public static final String VIRUS_ADMIN = "oculus.virus.admin";
+    /** Mushrooms, infection and marks of the mycelium. */
+    public static final String MYCELIUM_ADMIN = "oculus.mycelium.admin";
     /** Makes a player a mechanic; the same can be done with {@code /oculus mechanic add}. */
     public static final String MECHANIC = "oculus.mechanic";
     /** Opens the bank with {@code /bank}. */
@@ -35,7 +37,7 @@ public final class Permissions {
     public static final String GUARD = "guard.use";
     /** Any of these makes {@code /oculus} visible; each branch then checks its own node. */
     public static final List<String> ROOT_VISIBLE = List.of(USE, ADMIN, NOTES_ADMIN, ROUTES_ADMIN, IMPLANT_ADMIN,
-            VIRUS_ADMIN, MECHANIC, BOARD_ADMIN, NPC_ADMIN);
+            VIRUS_ADMIN, MYCELIUM_ADMIN, MECHANIC, BOARD_ADMIN, NPC_ADMIN);
 
     private Permissions() {
     }

@@ -59,6 +59,7 @@ public final class VirusManager implements Listener {
     private final Map<UUID, Double> heat = new HashMap<>();
     private final Map<UUID, Long> nextSymptom = new HashMap<>();
     private Consumer<Player> cured = player -> { };
+    private Consumer<UUID> cleaned = id -> { };
 
     public VirusManager(JavaPlugin plugin, ConfigManager config, Messages messages, AccessGuard access,
                         ImplantManager implants, PlayerStorage storage, ResourcePackTracker packs, GuiManager gui,
@@ -78,6 +79,11 @@ public final class VirusManager implements Listener {
     /** @param action runs when an online player's implant was cured */
     public void onCured(Consumer<Player> action) {
         cured = action;
+    }
+
+    /** @param action runs when an implant was cured, also for a player who is not here */
+    public void onCleaned(Consumer<UUID> action) {
+        cleaned = action;
     }
 
     /** Plugin shutdown cancels the task. */
@@ -141,6 +147,7 @@ public final class VirusManager implements Listener {
             lumy.react(player, "cured");
             cured.accept(player);
         }
+        cleaned.accept(playerId);
         return true;
     }
 

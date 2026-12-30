@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/mycel/mark_own",
+    "layer1": "oculus:item/mycel/mark_own_detail"
+  }
+}

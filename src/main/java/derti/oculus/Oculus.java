@@ -23,6 +23,8 @@ import derti.oculus.applications.map.MapApp;
 import derti.oculus.applications.map.MapChat;
 import derti.oculus.applications.map.MapManager;
 import derti.oculus.applications.map.RouteTracker;
+import derti.oculus.applications.mycelium.MyceliumItems;
+import derti.oculus.applications.mycelium.MyceliumManager;
 import derti.oculus.applications.npc.NpcApi;
 import derti.oculus.applications.npc.NpcEditor;
 import derti.oculus.applications.npc.NpcManager;
@@ -50,6 +52,8 @@ import derti.oculus.commands.DoctorSubCommand;
 import derti.oculus.commands.DossierSubCommand;
 import derti.oculus.commands.ImplantSubCommand;
 import derti.oculus.commands.MechanicSubCommand;
+import derti.oculus.commands.MyceliumCommand;
+import derti.oculus.commands.MyceliumSubCommand;
 import derti.oculus.commands.NetherHeatCommand;
 import derti.oculus.commands.NotesSubCommand;
 import derti.oculus.commands.NpcSubCommand;
@@ -74,6 +78,7 @@ import derti.oculus.storage.BackupManager;
 import derti.oculus.storage.BoardStorage;
 import derti.oculus.storage.ContractStorage;
 import derti.oculus.storage.HeatStorage;
+import derti.oculus.storage.MyceliumStorage;
 import derti.oculus.storage.NoteDraftStorage;
 import derti.oculus.storage.NotesStorage;
 import derti.oculus.storage.NpcStorage;
@@ -105,6 +110,7 @@ public final class Oculus extends JavaPlugin {
     private DossierManager dossierManager;
     private NoticeManager noticeManager;
     private GuardManager guardManager;
+    private MyceliumManager myceliumManager;
     private BoardManager boardManager;
     private NpcManager npcManager;
     private BackupManager backupManager;
@@ -152,6 +158,10 @@ public final class Oculus extends JavaPlugin {
         bankManager = new BankManager(this, configManager, messages, playerTargets);
         ChatPrompt chatPrompt = new ChatPrompt(this, configManager, messages);
         BankApp bankApp = new BankApp(guiManager, bankManager, chatPrompt);
+        myceliumManager = new MyceliumManager(this, configManager, messages, playerStorage, implantManager, implantActivation,
+                virusManager, guiManager, packTracker, actionBar, chatPrompt, new MyceliumItems(this, configManager),
+                new MyceliumStorage(getDataPath(), fileWriter, getLogger()));
+        virusManager.onCleaned(myceliumManager::implantCleaned);
         dossierManager = new DossierManager(this, configManager, messages, playerStorage,
                 new ScanStorage(getDataPath(), fileWriter, getLogger()), implantManager, accessGuard, firmwareManager,
                 virusManager, mechanicManager, guiManager, bankApp, chatPrompt);
@@ -209,15 +219,22 @@ public final class Oculus extends JavaPlugin {
         getServer().getPluginManager().registerEvents(packTracker, this);
         for (Listener listener : List.of(glitchManager, virusManager, mechanicManager, lumyMoods, unreadNotifier,
                 contractManager, packHost, bankManager, chatPrompt, dossierManager, noticeManager, boardManager,
-                heatManager, guardManager, guardManager.items(), npcManager)) {
+                heatManager, guardManager, guardManager.items(), npcManager, myceliumManager)) {
             getServer().getPluginManager().registerEvents(listener, this);
         }
 
-        OculusCommand command = new OculusCommand(guiManager, messages, List.of(
+        OculusCommand command = new OculusCommand(guiManager, messages, player -> {
+            boolean grown = !implantManager.hasImplant(player.getUniqueId()) && myceliumManager.hasInterface(player);
+            if (grown) {
+                myceliumManager.open(player);
+            }
+            return grown;
+        }, List.of(
                 new ReloadSubCommand(this, messages),
                 new ImplantSubCommand(implantManager, implantActivation, guiManager, messages, configManager, playerTargets,
                         firmwareManager, virusManager),
                 new VirusSubCommand(virusManager, implantManager, messages, playerTargets),
+                new MyceliumSubCommand(myceliumManager, messages, playerTargets),
                 new MechanicSubCommand(mechanicManager, messages, playerTargets),
                 new ContractSubCommand(contractsApp, contractManager, messages),
                 new BoardSubCommand(boardManager, messages),
@@ -234,9 +251,10 @@ public final class Oculus extends JavaPlugin {
         Skins skinSearch = new Skins(this, skins);
         NpcEditor npcEditor = new NpcEditor(this, npcManager, skinSearch, messages);
         npcManager.onEdit(npcEditor::open);
-        new OwnNpcCommand(npcManager, npcEditor, skinSearch, messages).register(this);
+        new OwnNpcCommand(npcManager, npcEditor, skinSearch, messages, myceliumManager).register(this);
         new BankCommand(bankApp, messages, playerTargets, configManager).register(this);
 
+        new MyceliumCommand(myceliumManager).register(this);
         new NetherHeatCommand(heatManager, messages).register(this);
 
         // Players already online when the plugin enables (e.g. after a plugin reload).
@@ -262,6 +280,7 @@ public final class Oculus extends JavaPlugin {
         guardManager.start();
         boardManager.start();
         npcManager.start();
+        myceliumManager.start();
         getServer().getServicesManager().register(OculusNpcApi.class, new NpcApi(npcManager), this, ServicePriority.Normal);
         backupManager.start();
     }
@@ -274,6 +293,9 @@ public final class Oculus extends JavaPlugin {
         }
         if (npcManager != null) {
             npcManager.shutdown();
+        }
+        if (myceliumManager != null) {
+            myceliumManager.shutdown();
         }
         if (dossierManager != null) {
             dossierManager.shutdown();
@@ -334,6 +356,7 @@ public final class Oculus extends JavaPlugin {
         packHost.start();
         boardManager.clear();
         npcManager.clear();
+        myceliumManager.reloaded();
         bankManager.start(); // does nothing unless the bank is still closed
         long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
         return new ReloadResult(elapsedMs, warnings, playersReloaded);

@@ -13,7 +13,7 @@ import javax.imageio.ImageIO;
 
 /**
  * Draws the Oculus resource pack: pixel icons, the terminal behind every menu ({@link Terminal}),
- * the bank ({@link Vault}, {@link Bank}, {@link Office}), HUD plates ({@link Hud}), the hologram ({@link Holo}), the mechanic ({@link Npc}) and the two post effects.
+ * the bank ({@link Vault}, {@link Bank}, {@link Office}), HUD plates ({@link Hud}), the hologram ({@link Holo}), the mechanic ({@link Npc}) , the mycelium ({@link Mycel}) and the post effects.
  *
  * <pre>java tools/PackGenerator.java resourcepack [preview-folder]</pre>
  *
@@ -109,10 +109,18 @@ public final class PackGenerator {
                     .append(".png\", \"height\": ").append(Vault.HEIGHT).append(", \"ascent\": ").append(13 + Vault.TOP)
                     .append(", \"chars\": [\"").append(Hud.code(Office.BACKGROUNDS + panel.ordinal())).append("\"] }");
         }
+        for (int i = 0; i < 2; i++) { // neither has the mycelium
+            String name = i == 0 ? "mycel_main" : "mycel_list";
+            image("assets/oculus/textures/gui/" + name + ".png", Mycel.window(i == 1));
+            font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:gui/").append(name)
+                    .append(".png\", \"height\": ").append(Terminal.HEIGHT).append(", \"ascent\": ").append(13 + Terminal.TOP)
+                    .append(", \"chars\": [\"").append(Hud.code(Mycel.BACKGROUNDS + i)).append("\"] }");
+        }
         write("assets/oculus/font/gui.json", font.append("\n  ]\n}\n").toString());
         Hud.write();
         Heat.write();
         Guard.write();
+        Mycel.write();
         Npc.write();
         Bank.write();
         Holo.write();
@@ -127,6 +135,9 @@ public final class PackGenerator {
                 convolve("0.45, 0.35, 0.10", "0.15, 0.70, 0.20", "0.15, 0.45, 0.55"), blit()));
         write("assets/oculus/post_effect/glitch.json", effect(
                 convolve("0.85, 0.05, 0.10", "0.05, 0.80, 0.25", "0.20, 0.10, 0.95"), bits(64, 3)));
+        write("assets/oculus/post_effect/mycelium.json", effect(
+                blur("minecraft:main", "swap", 1, 0, 3), blur("swap", "minecraft:main", 0, 1, 3),
+                convolve("0.25, 0.15, 0.10", "0.15, 0.55, 0.25", "0.25, 0.50, 0.70"), blit()));
         if (args.length > 1) {
             preview(Path.of(args[1]), icons);
         }
@@ -398,6 +409,21 @@ public final class PackGenerator {
             g.dispose();
             ImageIO.write(windows, "png", folder.resolve(vault ? "bank.png" : "windows.png").toFile());
         }
+        List<Map<Integer, String>> grown = List.of(
+                Map.of(4, "mycel/status", 20, "mycel/sense", 22, "mycel/whisper", 24, "mycel/mark", 38, "mycel/cough", 40, "mycel/memory",
+                        42, "mycel/network", 49, "mycel/close"),
+                Map.of(3, "mycel/memory", 4, "mycel/mark", 5, "mycel/network", 19, "mycel/whisper", 20, "mycel/death", 21, "mycel/joined",
+                        22, "mycel/mark_own", 23, "mycel/away", 49, "gui/back", 50, "gui/next"));
+        BufferedImage mycel = new BufferedImage(Terminal.WIDTH * scale * 2, Terminal.HEIGHT * scale, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D m = mycel.createGraphics();
+        for (int i = 0; i < 2; i++) {
+            int left = i * Terminal.WIDTH * scale;
+            m.drawImage(Mycel.window(i == 1), left, 0, Terminal.WIDTH * scale, Terminal.HEIGHT * scale, null);
+            grown.get(i).forEach((slot, icon) -> icon(m, icons.get(icon), left + (Terminal.SIDE + 8 + slot % 9 * 18) * scale,
+                    (Terminal.TOP + 18 + slot / 9 * 18) * scale, 16 * scale, 0x9FE0FF));
+        }
+        m.dispose();
+        ImageIO.write(mycel, "png", folder.resolve("mycel.png").toFile());
         int rgb = THEMES[7].rgb();
         BufferedImage hud = new BufferedImage(Hud.TITLE * 3, 420, BufferedImage.TYPE_INT_RGB);
         Graphics2D h = hud.createGraphics();

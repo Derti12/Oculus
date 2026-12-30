@@ -10,6 +10,7 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.List;
+import java.util.function.Predicate;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -26,8 +27,11 @@ public final class OculusCommand {
     private final GuiManager gui;
     private final Messages messages;
     private final List<SubCommand> subCommands;
+    private final Predicate<Player> instead;
 
-    public OculusCommand(GuiManager gui, Messages messages, List<SubCommand> subCommands) {
+    /** @param instead opens something else for a player who has no implant and never can have one */
+    public OculusCommand(GuiManager gui, Messages messages, Predicate<Player> instead, List<SubCommand> subCommands) {
+        this.instead = instead;
         this.gui = gui;
         this.messages = messages;
         this.subCommands = List.copyOf(subCommands);
@@ -58,7 +62,9 @@ public final class OculusCommand {
             messages.send(sender, "players-only");
             return 0;
         }
-        gui.startSession(player);
+        if (!instead.test(player)) {
+            gui.startSession(player);
+        }
         return Command.SINGLE_SUCCESS;
     }
 }

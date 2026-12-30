@@ -78,7 +78,7 @@ final class SettingsParser {
                 RoutesSettings.parse(reader), LocatorBarSettings.parse(reader),
                 CoreSettings.parse(reader), ContractsSettings.parse(reader), UnreadSettings.parse(reader),
                 BootSettings.parse(reader), PackHostSettings.parse(reader),
-                VirusSettings.parse(reader), DossierSettings.parse(reader), NoticeSettings.parse(reader),
+                VirusSettings.parse(reader), MyceliumSettings.parse(reader), DossierSettings.parse(reader), NoticeSettings.parse(reader),
                 HeatSettings.parse(reader), GuardSettings.parse(reader), NpcSettings.parse(reader),
                 BackupSettings.parse(reader), sideButtons,
                 prefix, messages);

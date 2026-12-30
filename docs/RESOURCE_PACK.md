@@ -45,7 +45,7 @@ resource-pack:
 `Terminal` — корпус и экран, `Vault` и `Bank` — корпус и экран банка, `Office` — отделение
 банка для игроков без импланта, `Hud` —
 таблички, буквы и лица Люми, `Heat` — шкала нагрева и пот, `Holo` — голограммы: досье, уведомления, доска
-контрактов, `Guard` — дубинка, наручники и паяльник механика, `Npc` — механик и шрифт разговора с ним. Запуск из папки проекта:
+контрактов, `Guard` — дубинка, наручники и паяльник механика, `Npc` — механик и шрифт разговора с ним, `Mycel` — окна мицелия. Запуск из папки проекта:
 
 ```
 java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java resourcepack <папка для превью>
@@ -70,6 +70,8 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Разговор с NPC | `textures/talk/`, шрифты `font/talk.json` и `font/talk/`; ответы — `textures/holo/option_*.png` |
 | Шейдер имплантации | `post_effect/implant_blur.json` |
 | Помехи при сбое | `post_effect/glitch.json` |
+| Начало новой стадии мицелия | `post_effect/mycelium.json` |
+| Синий гриб и настойка | `textures/item/mycel/`; их показывают `warped_fungus.json` и `dragon_breath.json` в `assets/minecraft/items/` |
 
 Основной слой иконки (`vault.png`) окрашивается в цвет темы: плагин передаёт его в
 `custom_model_data` (цвет 0). Слой `_detail` сохраняет свои цвета; цвет 1 затемняет его, когда
@@ -92,6 +94,7 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | `U+E200 + n` | экран диагностики CORE |
 | `U+E300 + n` | корпус терминала для банка |
 | `U+E400` … `U+E403` | отделение банка (без импланта): счёт, список, казна, список казны |
+| `U+E500`, `U+E501` | мицелий: главное окно и список |
 | `U+F001`, `U+F002` | сдвиги к левому краю корпуса и обратно к заголовку |
 | `U+F003`, `U+F004` | то же для корпуса банка |
 

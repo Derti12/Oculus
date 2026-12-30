@@ -13,6 +13,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import derti.oculus.Permissions;
 import derti.oculus.api.NpcOption;
+import derti.oculus.applications.mycelium.MyceliumManager;
+import derti.oculus.applications.npc.Goods;
 import derti.oculus.applications.npc.Held;
 import derti.oculus.applications.npc.Npc;
 import derti.oculus.applications.npc.NpcApi;
@@ -75,9 +77,11 @@ public final class OwnNpcCommand {
     private final NpcEditor editor;
     private final Skins skins;
     private final Messages messages;
+    private final MyceliumManager mycelium;
     private final Map<UUID, Work> work = new HashMap<>();
 
-    public OwnNpcCommand(NpcManager npcs, NpcEditor editor, Skins skins, Messages messages) {
+    public OwnNpcCommand(NpcManager npcs, NpcEditor editor, Skins skins, Messages messages, MyceliumManager mycelium) {
+        this.mycelium = mycelium;
         this.npcs = npcs;
         this.editor = editor;
         this.skins = skins;
@@ -89,6 +93,11 @@ public final class OwnNpcCommand {
             event.registrar().register(build().build(), "NPCs with your own dialogues", List.of());
             event.registrar().register(route("npcroute").requires(OwnNpcCommand::allowed).build(), "Routes of NPCs", List.of());
         });
+    }
+
+    private NpcCard withMushroom(NpcCard card) {
+        String copy = NpcManager.copy(mycelium.items().mushroom());
+        return copy == null ? card : Goods.mushroom(card, copy, mycelium.settings().mushroomPrice());
     }
 
     private static boolean allowed(CommandSourceStack source) {
@@ -109,9 +118,17 @@ public final class OwnNpcCommand {
                 })))
                 .then(Commands.literal("create").then(words("name").executes(context -> withPlayer(context, player -> create(context, player)))))
                 .then(Commands.literal("merchant").executes(context -> withPlayer(context, player -> {
-                    select(player, npcs.create(player.getLocation(), NpcCard.merchant()));
+                    select(player, npcs.create(player.getLocation(), mycelium.settings().enabled() ? withMushroom(NpcCard.merchant()) : NpcCard.merchant()));
                     return "Торговец на месте и выбран. Поговорить – ПКМ, настроить – присядь и ПКМ.";
-                })))
+                }))
+                        .then(Commands.literal("goods").executes(run((context, job) -> {
+                            NpcCard before = npcs.card(job.npc());
+                            if (withMushroom(before) == before) {
+                                return "Не добавил: тема «товар» у него уже есть или для вопроса нет места.";
+                            }
+                            npcs.update(job.npc(), this::withMushroom);
+                            return "Теперь он продаёт синий гриб. Цена и слова – в его диалоге, тема «товар».";
+                        }))))
                 .then(Commands.literal("list").executes(context -> withPlayer(context, this::list)))
                 .then(Commands.literal("select")
                         .executes(context -> withPlayer(context, player -> select(player, npcs.nearest(player.getLocation(), REACH))))

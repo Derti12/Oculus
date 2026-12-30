@@ -39,6 +39,7 @@ permissions:
       oculus.routes.admin: true
       oculus.implant.admin: true
       oculus.virus.admin: true
+      oculus.mycelium.admin: true
       oculus.board.admin: true
       oculus.npc.admin: true
       oculus.netherheat.admin: true
@@ -53,6 +54,9 @@ permissions:
     default: op
   oculus.virus.admin:
     description: Infect and cure players, appoint mechanics.
+    default: op
+  oculus.mycelium.admin:
+    description: Blue mushrooms and tinctures, infect and clean players, remove their marks.
     default: op
   oculus.board.admin:
     description: Hang up and remove contract boards.

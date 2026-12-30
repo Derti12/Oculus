@@ -1,0 +1,150 @@
+package derti.oculus.config;
+
+import derti.oculus.applications.mycelium.Infection;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Material;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The blue mushroom ({@code mycelium}): how it grows, what the infected can do and what it costs them.
+ *
+ * @param implantMinutes about how long an implant needs to notice it
+ * @param fightHours     from then on until the implant loses
+ * @param calmHours      how long one tincture holds it
+ * @param recipe         what a tincture is made of; empty: it cannot be crafted
+ * @param sunFactor      everything costs this many times as much in the sun
+ */
+public record MyceliumSettings(
+        boolean enabled,
+        Infection.Growth growth,
+        int implantMinutes,
+        int fightHours,
+        int calmHours,
+        IconSpec mushroom,
+        int mushroomPrice,
+        IconSpec tincture,
+        List<Material> recipe,
+        int sunFactor,
+        int symptomMin,
+        int symptomMax,
+        List<String> whispers,
+        Sense sense,
+        Whisper whisper,
+        Marks marks,
+        Cough cough,
+        int memorySize,
+        @Nullable Key postEffect,
+        Gui gui,
+        Map<String, SoundSpec> sounds
+) {
+
+    /** @param food points of hunger it costs */
+    public record Sense(int food, int range, int seconds, int cooldownSeconds) {
+    }
+
+    public record Whisper(int food, int length, int cooldownSeconds) {
+    }
+
+    /** @param limit marks of one player at the same time; twice as many at the last stage */
+    public record Marks(int food, int limit, int length, int days, int range) {
+    }
+
+    public record Cough(int food, int cooldownSeconds) {
+    }
+
+    /** @param icons by what they stand for, see {@link #ICONS}; their slots are drawn on the background */
+    public record Gui(Map<String, String> titles, Map<String, IconSpec> icons, TextColor primary, TextColor secondary, TextColor muted) {
+
+        public IconSpec icon(String id) {
+            return icons.get(id);
+        }
+
+        public String title(String id) {
+            return titles.getOrDefault(id, id);
+        }
+    }
+
+    public static final List<String> ICONS = List.of("status", "sense", "whisper", "mark", "cough", "memory", "network", "close",
+            "entry-whisper", "entry-death", "entry-joined", "entry-mark", "entry-mark-own", "member", "member-away", "empty");
+    public static final List<String> TITLES = List.of("main", "memory", "marks", "network");
+    public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "mark", "cough", "calm");
+
+    public @Nullable SoundSpec sound(String id) {
+        return sounds.get(id);
+    }
+
+    static MyceliumSettings parse(ConfigReader reader) {
+        String b = "mycelium";
+        long minute = 60_000L;
+        int signs = reader.intIn(b + ".stages.signs-minutes", 60, 0, 1_000_000);
+        int bloom = reader.intIn(b + ".stages.bloom-minutes", 360, 0, 1_000_000);
+        int deep = reader.intIn(b + ".stages.deep-minutes", 4320, 0, 1_000_000);
+        if (bloom < signs || deep < bloom) {
+            reader.warn(b + ".stages", "every stage must begin after the one before it");
+            bloom = Math.max(signs, bloom);
+            deep = Math.max(bloom, deep);
+        }
+        List<Material> recipe = new ArrayList<>();
+        for (String name : reader.config().getStringList(b + ".tincture.recipe")) {
+            Material material = Material.matchMaterial(name);
+            if (material == null || !material.isItem() || material.isAir() || recipe.size() == 9) {
+                reader.warn(b + ".tincture.recipe", "'" + name + "' is not an item or the tenth one, ignored");
+                continue;
+            }
+            recipe.add(material);
+        }
+        int min = reader.intIn(b + ".symptoms.min-interval-seconds", 240, 10, 86_400);
+        int max = reader.intIn(b + ".symptoms.max-interval-seconds", 900, 10, 86_400);
+        if (max < min) {
+            reader.warn(b + ".symptoms.max-interval-seconds", "is smaller than min-interval-seconds, using " + min);
+            max = min;
+        }
+        Map<String, IconSpec> icons = new LinkedHashMap<>();
+        ICONS.forEach(id -> icons.put(id, reader.requireIcon(b + ".gui.icons." + id, Material.PAPER)));
+        Map<String, String> titles = new LinkedHashMap<>();
+        TITLES.forEach(id -> titles.put(id, reader.string(b + ".gui.titles." + id, id)));
+        Map<String, SoundSpec> sounds = new LinkedHashMap<>();
+        for (String id : SOUNDS) {
+            SoundSpec sound = reader.sound(b + ".sounds." + id);
+            if (sound != null) {
+                sounds.put(id, sound);
+            }
+        }
+        String effect = reader.string(b + ".post-effect", "");
+        return new MyceliumSettings(
+                reader.config().getBoolean(b + ".enabled", true),
+                new Infection.Growth(signs * minute, bloom * minute, deep * minute),
+                reader.intIn(b + ".implant.notices-after-minutes", 10, 0, 100_000),
+                reader.intIn(b + ".implant.fight-hours", 24, 1, 10_000),
+                reader.intIn(b + ".tincture.hours", 12, 1, 10_000),
+                reader.requireIcon(b + ".mushroom.icon", Material.COOKIE),
+                reader.intIn(b + ".mushroom.price", 16, 0, 1_000_000),
+                reader.requireIcon(b + ".tincture.icon", Material.COOKIE),
+                List.copyOf(recipe),
+                reader.intIn(b + ".sun-factor", 2, 1, 10),
+                min, max,
+                List.copyOf(reader.config().getStringList(b + ".symptoms.whispers")),
+                new Sense(food(reader, "sense", 3), reader.intIn(b + ".sense.range", 300, 8, 10_000),
+                        reader.intIn(b + ".sense.seconds", 12, 1, 600), reader.intIn(b + ".sense.cooldown-seconds", 45, 0, 86_400)),
+                new Whisper(food(reader, "whisper", 1), reader.intIn(b + ".whisper.length", 100, 10, 250),
+                        reader.intIn(b + ".whisper.cooldown-seconds", 10, 0, 86_400)),
+                new Marks(food(reader, "marks", 2), reader.intIn(b + ".marks.limit", 3, 1, 50), reader.intIn(b + ".marks.length", 40, 5, 100),
+                        reader.intIn(b + ".marks.days", 7, 1, 3650), reader.intIn(b + ".marks.range", 32, 4, 128)),
+                new Cough(food(reader, "cough", 4), reader.intIn(b + ".cough.cooldown-seconds", 600, 0, 1_000_000)),
+                reader.intIn(b + ".memory-size", 100, 1, 1000),
+                effect.isBlank() ? null : reader.key(effect, b + ".post-effect"),
+                new Gui(titles, icons, reader.color(b + ".gui.colors.primary", TextColor.color(0x9FE0FF)),
+                        reader.color(b + ".gui.colors.secondary", TextColor.color(0x7F9FD0)),
+                        reader.color(b + ".gui.colors.muted", TextColor.color(0x50629A))),
+                sounds);
+    }
+
+    private static int food(ConfigReader reader, String what, int usual) {
+        return reader.intIn("mycelium." + what + ".food", usual, 0, 20);
+    }
+}

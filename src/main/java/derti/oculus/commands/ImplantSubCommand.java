@@ -101,7 +101,7 @@ public final class ImplantSubCommand implements SubCommand {
     private int give(CommandSender sender, PlayerTargets.Target target) {
         TagResolver player = Placeholder.unparsed("player", target.name());
         if (!implants.install(target.uuid())) {
-            messages.send(sender, "implant-already-installed", player);
+            messages.send(sender, implants.hasImplant(target.uuid()) ? "implant-already-installed" : "implant-rejected", player);
             return 0;
         }
         TagResolver serial = Placeholder.unparsed("serial", ImplantManager.serialOf(target.uuid()));

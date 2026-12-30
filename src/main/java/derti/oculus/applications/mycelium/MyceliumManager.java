@@ -1,0 +1,808 @@
+package derti.oculus.applications.mycelium;
+
+import derti.oculus.applications.bank.ChatPrompt;
+import derti.oculus.applications.mycelium.Infection.Stage;
+import derti.oculus.applications.virus.VirusManager;
+import derti.oculus.config.ConfigManager;
+import derti.oculus.config.Messages;
+import derti.oculus.config.MyceliumSettings;
+import derti.oculus.config.Text;
+import derti.oculus.gui.GuiManager;
+import derti.oculus.gui.applications.MyceliumMenu;
+import derti.oculus.hud.ActionBar;
+import derti.oculus.hud.ResourcePackTracker;
+import derti.oculus.implant.ImplantActivation;
+import derti.oculus.implant.ImplantManager;
+import derti.oculus.storage.MyceliumStorage;
+import derti.oculus.storage.PlayerStorage;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.Vector;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The mycelium: whoever eats the blue mushroom, or food an infected player has coughed on, carries it for good. It
+ * grows in real time and in the end gives them an interface of its own instead of Oculus. A body holds either an
+ * implant or the mycelium: an implant fights it, and a mechanic has a day to clean it ({@link VirusManager#cure}).
+ * <p>
+ * Nobody is told that food was infected. There is no cure for players, only a tincture that holds it for some hours;
+ * an admin can take it away.
+ */
+public final class MyceliumManager implements Listener {
+
+    private static final long HOUR = 3_600_000L;
+    private static final long MINUTE = 60_000L;
+    /** How often the threads of the sense are drawn. */
+    private static final long THREAD_TICKS = 4L;
+    private static final double THREAD_LENGTH = 9;
+    private static final int EFFECT_TICKS = 120;
+    private static final Particle.DustOptions BRIGHT = new Particle.DustOptions(Color.fromRGB(0x7FE3FF), 0.8f);
+    private static final Particle.DustOptions DEEP = new Particle.DustOptions(Color.fromRGB(0x2F62E8), 0.6f);
+
+    /** Things that have to wait after they were done. */
+    private enum Wait { SENSE, WHISPER, COUGH }
+
+    private final JavaPlugin plugin;
+    private final ConfigManager config;
+    private final Messages messages;
+    private final PlayerStorage storage;
+    private final ImplantManager implants;
+    private final ImplantActivation activation;
+    private final VirusManager virus;
+    private final GuiManager gui;
+    private final ResourcePackTracker packs;
+    private final ActionBar actionBar;
+    private final ChatPrompt prompt;
+    private final MyceliumItems items;
+    private final MyceliumStorage shared;
+    private final MarkDisplays displays;
+
+    /** The newest first. */
+    private final List<Memory.Entry> memory = new ArrayList<>();
+    private final List<Memory.Mark> marks = new ArrayList<>();
+
+    private final Map<UUID, Long> nextSymptom = new HashMap<>();
+    private final Map<UUID, Long> nextReminder = new HashMap<>();
+    /** Who is held by a tincture now, to notice when it ends. */
+    private final Set<UUID> calm = new HashSet<>();
+    /** Until when somebody feels the others. */
+    private final Map<UUID, Long> sensing = new HashMap<>();
+    private final Map<Wait, Map<UUID, Long>> waits = new HashMap<>();
+    private long phase;
+
+    public MyceliumManager(JavaPlugin plugin, ConfigManager config, Messages messages, PlayerStorage storage,
+                           ImplantManager implants, ImplantActivation activation, VirusManager virus, GuiManager gui,
+                           ResourcePackTracker packs, ActionBar actionBar, ChatPrompt prompt, MyceliumItems items,
+                           MyceliumStorage shared) {
+        this.plugin = plugin;
+        this.config = config;
+        this.messages = messages;
+        this.storage = storage;
+        this.implants = implants;
+        this.activation = activation;
+        this.virus = virus;
+        this.gui = gui;
+        this.packs = packs;
+        this.actionBar = actionBar;
+        this.prompt = prompt;
+        this.items = items;
+        this.shared = shared;
+        displays = new MarkDisplays(plugin, items);
+    }
+
+    /** Plugin shutdown cancels the tasks. */
+    public void start() {
+        MyceliumStorage.Content content = shared.load();
+        memory.addAll(content.memory());
+        marks.addAll(content.marks());
+        items.registerRecipe();
+        plugin.getServer().getOnlinePlayers().forEach(this::removeEffect);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::drawThreads, THREAD_TICKS, THREAD_TICKS);
+    }
+
+    public void reloaded() {
+        items.registerRecipe();
+        displays.clear();
+        plugin.getServer().getOnlinePlayers().forEach(Player::updateCommands);
+    }
+
+    public void shutdown() {
+        displays.clear();
+        plugin.getServer().getOnlinePlayers().forEach(this::removeEffect);
+    }
+
+    // ── state ────────────────────────────────────────────────────
+
+    public Infection infection(UUID playerId) {
+        return storage.profile(playerId).mycelium();
+    }
+
+    public Stage stage(UUID playerId) {
+        return infection(playerId).stage(now(), settings().growth());
+    }
+
+    /** From 0 to 1: how far it is to the next stage; 1 at the last one. */
+    public double progress(UUID playerId) {
+        Infection infection = infection(playerId);
+        Stage stage = stage(playerId);
+        if (stage == Stage.NONE || stage == Stage.DEEP) {
+            return stage == Stage.DEEP ? 1 : 0;
+        }
+        long from = settings().growth().of(stage);
+        long to = settings().growth().of(Stage.values()[stage.ordinal() + 1]);
+        return to <= from ? 1 : Math.clamp((infection.growth(now()) - from) / (double) (to - from), 0.0, 1.0);
+    }
+
+    /** Whether the player has the interface of the mycelium, also while it is calm. */
+    public boolean hasInterface(Player player) {
+        return settings().enabled() && stage(player.getUniqueId()).atLeast(Stage.BLOOM);
+    }
+
+    /** Whether the interface answers now; if not, the player is told why. */
+    public boolean ensure(Player player) {
+        if (!hasInterface(player)) {
+            messages.send(player, "mycelium-silent");
+        } else if (infection(player.getUniqueId()).calm(now())) {
+            messages.send(player, "mycelium-calm", left(infection(player.getUniqueId()).calmUntil() - now()));
+        } else {
+            return true;
+        }
+        play(player, "deny");
+        return false;
+    }
+
+    /** Whether the player hears the others now. */
+    private boolean listens(Player player, Stage from) {
+        UUID id = player.getUniqueId();
+        return stage(id).atLeast(from) && !infection(id).calm(now());
+    }
+
+    private List<Player> listeners(Stage from) {
+        List<Player> result = new ArrayList<>();
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            if (listens(player, from)) {
+                result.add(player);
+            }
+        }
+        return result;
+    }
+
+    /** Everybody whom the network knows, those who are here first. */
+    public List<Infection.Member> members() {
+        return storage.mycelium().entrySet().stream()
+                .filter(each -> each.getValue().stage(now(), settings().growth()).atLeast(Stage.BLOOM))
+                .map(each -> new Infection.Member(each.getKey(), each.getValue()))
+                .sorted(Comparator.comparing((Infection.Member member) -> plugin.getServer().getPlayer(member.id()) == null)
+                        .thenComparing(member -> member.infection().since()))
+                .toList();
+    }
+
+    public List<Memory.Entry> memory() {
+        return List.copyOf(memory);
+    }
+
+    /** The newest first. */
+    public List<Memory.Mark> marks() {
+        return List.copyOf(marks.reversed());
+    }
+
+    public MyceliumItems items() {
+        return items;
+    }
+
+    /** Opens the interface if there is one that answers. */
+    public void open(Player player) {
+        if (ensure(player)) {
+            MyceliumMenu menu = new MyceliumMenu(gui, player, this);
+            menu.render(player);
+            gui.open(player, menu);
+            play(player, "open");
+        }
+    }
+
+    // ── catching it ──────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEat(PlayerItemConsumeEvent event) {
+        ItemStack item = event.getItem();
+        Player player = event.getPlayer();
+        if (!settings().enabled()) {
+            return;
+        }
+        if (items.isTincture(item)) {
+            calm(player);
+        } else if (items.isMushroom(item)) {
+            expose(player.getUniqueId());
+        } else if (items.hasSpores(item) && expose(player.getUniqueId())) {
+            UUID source = items.source(item);
+            if (source != null && !source.equals(player.getUniqueId())) {
+                change(source, infection -> infection.withSpread(infection.spread() + 1));
+            }
+        }
+    }
+
+    /**
+     * Something of it got into the body. The player is told nothing.
+     *
+     * @return false when it is there already, or the implant was cleaned a moment ago
+     */
+    public boolean expose(UUID playerId) {
+        Infection before = infection(playerId);
+        if (before.infected() || before.fighting()) {
+            return false;
+        }
+        if (!implants.hasImplant(playerId)) {
+            change(playerId, infection -> infection.caught(now(), 0));
+            return true;
+        }
+        if (storage.profile(playerId).immuneUntil() > now()) {
+            return false;
+        }
+        // Not at once: otherwise the last thing eaten would give it away.
+        double part = ThreadLocalRandom.current().nextDouble(0.5, 1.5);
+        long from = now() + Math.max(1L, (long) (settings().implantMinutes() * MINUTE * part));
+        change(playerId, infection -> infection.resisted(from));
+        return true;
+    }
+
+    /** A mechanic has cleaned the implant in time. */
+    public void implantCleaned(UUID playerId) {
+        boolean noticed = infection(playerId).noticed();
+        if (!infection(playerId).fighting()) {
+            return;
+        }
+        change(playerId, Infection::cleaned);
+        nextReminder.remove(playerId);
+        Player player = plugin.getServer().getPlayer(playerId);
+        if (player != null && noticed) {
+            messages.send(player, "mycelium-cleaned");
+        }
+    }
+
+    private void fight(Player player, Infection infection) {
+        UUID id = player.getUniqueId();
+        long now = now();
+        if (!implants.hasImplant(id) || infection.noticed() && now >= infection.fightUntil()) {
+            overcome(player);
+        } else if (!infection.noticed()) {
+            if (now >= infection.fightFrom()) {
+                long until = now + settings().fightHours() * HOUR;
+                change(id, before -> before.noticed(until));
+                virus.infect(id); // whoever repairs it cleans it from both
+                messages.send(player, "mycelium-fight", left(until - now));
+                nextReminder.put(id, now + HOUR);
+            }
+        } else if (now >= nextReminder.getOrDefault(id, 0L)) {
+            messages.send(player, "mycelium-fight-left", left(infection.fightUntil() - now));
+            nextReminder.put(id, now + HOUR);
+        }
+    }
+
+    /** The implant is lost and the mycelium takes its place. */
+    private void overcome(Player player) {
+        UUID id = player.getUniqueId();
+        boolean lost = implants.remove(id);
+        virus.clear(id);
+        activation.cancel(player);
+        nextReminder.remove(id);
+        change(id, infection -> infection.caught(now(), settings().growth().signs()).withTold(Stage.SIGNS));
+        if (lost) {
+            gui.close(player);
+            messages.send(player, "mycelium-implant-lost");
+        }
+        arrived(player, Stage.SIGNS);
+    }
+
+    // ── growing ──────────────────────────────────────────────────
+
+    private void tick() {
+        if (!settings().enabled()) {
+            displays.clear();
+            sensing.clear();
+            return;
+        }
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            Infection infection = infection(player.getUniqueId());
+            if (player.isDead() || !infection.infected() && !infection.fighting()) {
+                continue;
+            }
+            if (infection.fighting()) {
+                fight(player, infection);
+            } else {
+                grow(player, infection);
+            }
+        }
+        long oldest = now() - settings().marks().days() * 24 * HOUR;
+        if (marks.removeIf(mark -> mark.at() < oldest)) {
+            save();
+        }
+        displays.update(marks, listeners(Stage.BLOOM), settings().marks().range());
+    }
+
+    private void grow(Player player, Infection infection) {
+        UUID id = player.getUniqueId();
+        if (infection.calm(now())) {
+            calm.add(id);
+            return;
+        }
+        if (calm.remove(id)) {
+            messages.send(player, "mycelium-awake");
+            player.updateCommands();
+        }
+        Stage stage = infection.stage(now(), settings().growth());
+        if (stage.ordinal() > infection.told()) {
+            change(id, before -> before.withTold(stage));
+            if (stage != Stage.HIDDEN) {
+                messages.send(player, switch (stage) {
+                    case SIGNS -> "mycelium-signs";
+                    case BLOOM -> "mycelium-bloom";
+                    default -> "mycelium-deep";
+                });
+                arrived(player, stage);
+                if (infection.told() < Stage.BLOOM.ordinal() && stage.atLeast(Stage.BLOOM)) {
+                    remember(new Memory.Entry(Memory.Kind.JOINED, player.getName(), "", now()));
+                    for (Player other : listeners(Stage.BLOOM)) {
+                        if (!other.equals(player)) {
+                            messages.send(other, "mycelium-joined", Placeholder.unparsed("player", player.getName()));
+                        }
+                    }
+                }
+            }
+        }
+        if (!stage.atLeast(Stage.SIGNS)) {
+            return;
+        }
+        Long next = nextSymptom.get(id);
+        if (next == null || now() >= next) {
+            nextSymptom.put(id, now() + 1000L * ThreadLocalRandom.current().nextInt(settings().symptomMin(), settings().symptomMax() + 1));
+            if (next != null) {
+                symptom(player);
+            }
+        }
+    }
+
+    /** What the player sees when a stage begins. */
+    private void arrived(Player player, Stage stage) {
+        player.updateCommands();
+        if (stage == Stage.SIGNS) {
+            items.teach(player);
+            symptom(player);
+            return;
+        }
+        play(player, "bloom");
+        cloud(player, 60);
+        Key effect = settings().postEffect();
+        if (effect != null && packs.hasOculusPack(player)) {
+            player.postEffects().add(effect);
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> player.postEffects().remove(effect), EFFECT_TICKS);
+        }
+    }
+
+    private void removeEffect(Player player) {
+        if (settings().postEffect() != null) {
+            player.postEffects().remove(settings().postEffect());
+        }
+    }
+
+    /** Only the player sees and hears it: it must not give them away. */
+    private void symptom(Player player) {
+        List<String> whispers = settings().whispers();
+        if (!whispers.isEmpty()) {
+            actionBar.send(player, Text.parse(whispers.get(ThreadLocalRandom.current().nextInt(whispers.size()))));
+        }
+        play(player, "symptom");
+        cloud(player, 14);
+    }
+
+    private void cloud(Player player, int count) {
+        Location at = player.getLocation().add(0, 1.1, 0);
+        player.spawnParticle(Particle.DUST, at, count, 0.6, 0.6, 0.6, 0, BRIGHT);
+        player.spawnParticle(Particle.DUST, at, count, 0.7, 0.7, 0.7, 0, DEEP);
+    }
+
+    /** A tincture was drunk. */
+    private void calm(Player player) {
+        UUID id = player.getUniqueId();
+        if (!infection(id).infected()) {
+            messages.send(player, "mycelium-calm-nothing");
+            return;
+        }
+        change(id, infection -> infection.calmed(now(), settings().calmHours() * HOUR));
+        calm.add(id);
+        sensing.remove(id);
+        player.updateCommands();
+        play(player, "calm");
+        messages.send(player, "mycelium-calmed", left(settings().calmHours() * HOUR));
+    }
+
+    // ── what the infected can do ─────────────────────────────────
+
+    /** Threads to everybody near who carries it. */
+    public void sense(Player player) {
+        MyceliumSettings.Sense sense = settings().sense();
+        if (!ensure(player) || waiting(player, Wait.SENSE)) {
+            return;
+        }
+        if (felt(player).isEmpty()) {
+            messages.send(player, "mycelium-alone");
+            play(player, "deny");
+            return;
+        }
+        if (pay(player, sense.food())) {
+            wait(player, Wait.SENSE, sense.cooldownSeconds());
+            sensing.put(player.getUniqueId(), now() + sense.seconds() * 1000L);
+            play(player, "sense");
+        }
+    }
+
+    /** The nearest first. */
+    private List<Player> felt(Player player) {
+        double range = settings().sense().range() * (stage(player.getUniqueId()) == Stage.DEEP ? 2 : 1);
+        Location from = player.getLocation();
+        return listeners(Stage.SIGNS).stream()
+                .filter(other -> !other.equals(player) && other.getWorld().equals(player.getWorld()) && !other.isDead()
+                        && other.getGameMode() != GameMode.SPECTATOR && player.canSee(other)
+                        && other.getLocation().distanceSquared(from) <= range * range)
+                .sorted(Comparator.comparingDouble(other -> other.getLocation().distanceSquared(from))).toList();
+    }
+
+    private void drawThreads() {
+        if (sensing.isEmpty()) {
+            return;
+        }
+        phase++;
+        sensing.values().removeIf(until -> until < now());
+        for (UUID id : List.copyOf(sensing.keySet())) {
+            Player player = plugin.getServer().getPlayer(id);
+            if (player == null || player.isDead() || !listens(player, Stage.BLOOM)) {
+                sensing.remove(id);
+                continue;
+            }
+            List<Player> felt = felt(player);
+            for (Player other : felt) {
+                thread(player, other);
+            }
+            if (!felt.isEmpty()) {
+                Player nearest = felt.getFirst();
+                messages.actionBar(player, "mycelium-felt", Placeholder.unparsed("player", nearest.getName()),
+                        Placeholder.unparsed("distance", Integer.toString((int) nearest.getLocation().distance(player.getLocation()))),
+                        Placeholder.unparsed("count", Integer.toString(felt.size())));
+            }
+        }
+    }
+
+    /** Dots that run away from the player towards the other one. */
+    private void thread(Player player, Player other) {
+        Vector from = player.getLocation().toVector().add(new Vector(0, 0.9, 0));
+        Vector way = other.getLocation().toVector().add(new Vector(0, 0.9, 0)).subtract(from);
+        double length = Math.min(THREAD_LENGTH, way.length() - 0.6);
+        if (length <= 1) {
+            return;
+        }
+        way.normalize();
+        World world = player.getWorld();
+        for (double gone = 1 + phase % 4 * 0.2; gone < length; gone += 0.4) {
+            Vector at = from.clone().add(way.clone().multiply(gone)).add(new Vector(0, Math.sin(gone * 1.7 + phase * 0.35) * 0.09, 0));
+            player.spawnParticle(Particle.DUST, at.toLocation(world), 1, 0, 0, 0, 0, (int) (gone * 5 + phase) % 7 == 0 ? BRIGHT : DEEP);
+        }
+    }
+
+    /** Asks for words that every one of them hears. */
+    public void whisper(Player player) {
+        if (!ensure(player) || waiting(player, Wait.WHISPER)) {
+            return;
+        }
+        int length = settings().whisper().length();
+        prompt.ask(player, "mycelium-ask-whisper", text -> {
+            if (tooLong(player, text, length)) {
+                return false;
+            }
+            if (ensure(player) && pay(player, settings().whisper().food())) {
+                wait(player, Wait.WHISPER, settings().whisper().cooldownSeconds());
+                remember(new Memory.Entry(Memory.Kind.WHISPER, player.getName(), text, now()));
+                plugin.getLogger().info("[mycelium] " + player.getName() + ": " + text);
+                for (Player other : listeners(Stage.SIGNS)) {
+                    if (stage(other.getUniqueId()).atLeast(Stage.BLOOM)) {
+                        messages.send(other, "mycelium-whisper", Placeholder.unparsed("player", player.getName()), Placeholder.unparsed("text", text));
+                    } else {
+                        messages.actionBar(other, "mycelium-whisper-unclear");
+                    }
+                    play(other, "whisper");
+                }
+            }
+            return true;
+        }, Placeholder.unparsed("max", Integer.toString(length)));
+    }
+
+    /** Asks for words that stay where the player stood then. */
+    public void mark(Player player) {
+        MyceliumSettings.Marks limits = settings().marks();
+        if (!ensure(player) || full(player)) {
+            return;
+        }
+        Location at = player.getLocation();
+        prompt.ask(player, "mycelium-ask-mark", text -> {
+            if (tooLong(player, text, limits.length())) {
+                return false;
+            }
+            if (ensure(player) && !full(player) && pay(player, limits.food())) {
+                marks.add(new Memory.Mark(UUID.randomUUID(), at.getWorld().getName(), at.getX(), at.getY(), at.getZ(),
+                        player.getUniqueId(), player.getName(), text, now()));
+                save();
+                plugin.getLogger().info("[mycelium] mark of " + player.getName() + " at " + at.getWorld().getName() + " "
+                        + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ() + ": " + text);
+                messages.send(player, "mycelium-marked", Placeholder.unparsed("days", Integer.toString(limits.days())));
+                play(player, "mark");
+            }
+            return true;
+        }, Placeholder.unparsed("max", Integer.toString(limits.length())));
+    }
+
+    private boolean full(Player player) {
+        int limit = markLimit(player);
+        if (marks.stream().filter(mark -> mark.author().equals(player.getUniqueId())).count() < limit) {
+            return false;
+        }
+        messages.send(player, "mycelium-marks-full", Placeholder.unparsed("max", Integer.toString(limit)));
+        play(player, "deny");
+        return true;
+    }
+
+    public int markLimit(Player player) {
+        return settings().marks().limit() * (stage(player.getUniqueId()) == Stage.DEEP ? 2 : 1);
+    }
+
+    private boolean tooLong(Player player, String text, int length) {
+        if (!text.isBlank() && text.length() <= length) {
+            return false;
+        }
+        messages.send(player, "mycelium-too-long", Placeholder.unparsed("max", Integer.toString(length)));
+        return true;
+    }
+
+    /** @param author whose marks may be removed by this; {@code null}: anybody's */
+    public boolean removeMark(UUID id, @Nullable UUID author) {
+        boolean removed = marks.removeIf(mark -> mark.id().equals(id) && (author == null || mark.author().equals(author)));
+        if (removed) {
+            save();
+        }
+        return removed;
+    }
+
+    /** @return how many there were */
+    public int removeMarksOf(UUID author) {
+        int before = marks.size();
+        if (marks.removeIf(mark -> mark.author().equals(author))) {
+            save();
+        }
+        return before - marks.size();
+    }
+
+    /** Sneaking and the key that swaps hands. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSwap(PlayerSwapHandItemsEvent event) {
+        Player player = event.getPlayer();
+        if (player.isSneaking() && settings().enabled() && listens(player, Stage.BLOOM)
+                && items.isFood(player.getInventory().getItemInMainHand())) {
+            event.setCancelled(true);
+            cough(player);
+        }
+    }
+
+    /** On the food in the main hand, all of the stack: a part of it would not stack with the rest and be noticed. */
+    public void cough(Player player) {
+        if (!ensure(player)) {
+            return;
+        }
+        ItemStack food = player.getInventory().getItemInMainHand();
+        if (!items.isFood(food)) {
+            messages.send(player, "mycelium-cough-food");
+            play(player, "deny");
+            return;
+        }
+        if (items.hasSpores(food)) {
+            messages.actionBar(player, "mycelium-cough-already");
+            return;
+        }
+        if (waiting(player, Wait.COUGH) || !pay(player, settings().cough().food())) {
+            return;
+        }
+        wait(player, Wait.COUGH, settings().cough().cooldownSeconds());
+        items.infect(food, player.getUniqueId());
+        player.getInventory().setItemInMainHand(food);
+        var sound = settings().sound("cough");
+        if (sound != null) { // others hear a cough, but not on what
+            for (Player near : player.getLocation().getNearbyPlayers(10)) {
+                sound.play(near, player.getEyeLocation(), sound.pitch());
+            }
+        }
+        player.spawnParticle(Particle.DUST, player.getEyeLocation().add(player.getLocation().getDirection().multiply(0.6)), 12, 0.12, 0.1, 0.12, 0, BRIGHT);
+        messages.actionBar(player, "mycelium-coughed", Placeholder.unparsed("count", Integer.toString(food.getAmount())));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        sensing.remove(player.getUniqueId());
+        if (!settings().enabled() || !listens(player, Stage.BLOOM)) {
+            return;
+        }
+        Location at = player.getLocation();
+        String place = at.getWorld().getName() + " " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ();
+        remember(new Memory.Entry(Memory.Kind.DEATH, player.getName(), place, now()));
+        for (Player other : listeners(Stage.BLOOM)) {
+            if (!other.equals(player)) {
+                messages.send(other, "mycelium-died", Placeholder.unparsed("player", player.getName()), Placeholder.unparsed("place", place));
+            }
+        }
+    }
+
+    // ── price ────────────────────────────────────────────────────
+
+    /** What something costs the player here and now. */
+    public int price(Player player, int food) {
+        return food * (sunlit(player) ? settings().sunFactor() : 1);
+    }
+
+    public boolean sunlit(Player player) {
+        World world = player.getWorld();
+        return world.getEnvironment() == World.Environment.NORMAL && world.isDayTime() && world.isClearWeather()
+                && player.getEyeLocation().getBlock().getLightFromSky() == 15;
+    }
+
+    private boolean pay(Player player, int food) {
+        if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
+            return true;
+        }
+        int price = price(player, food);
+        if (player.getFoodLevel() < price) {
+            messages.send(player, sunlit(player) ? "mycelium-hungry-sun" : "mycelium-hungry");
+            play(player, "deny");
+            return false;
+        }
+        player.setFoodLevel(player.getFoodLevel() - price);
+        return true;
+    }
+
+    private void wait(Player player, Wait what, int seconds) {
+        waits.computeIfAbsent(what, key -> new HashMap<>()).put(player.getUniqueId(), now() + seconds * 1000L);
+    }
+
+    private boolean waiting(Player player, Wait what) {
+        long left = waits.getOrDefault(what, Map.of()).getOrDefault(player.getUniqueId(), 0L) - now();
+        if (left <= 0) {
+            return false;
+        }
+        messages.send(player, "mycelium-wait", Placeholder.unparsed("left", duration(left)));
+        play(player, "deny");
+        return true;
+    }
+
+    // ── admin ────────────────────────────────────────────────────
+
+    /** Puts the mycelium at the beginning of a stage; an implant is lost. */
+    public void setStage(UUID playerId, Stage stage) {
+        Player player = plugin.getServer().getPlayer(playerId);
+        if (implants.remove(playerId)) {
+            virus.clear(playerId);
+            if (player != null) {
+                activation.cancel(player);
+                gui.close(player);
+            }
+        }
+        // The player is told about it by the next tick, or when they come back.
+        change(playerId, infection -> infection.caught(now(), settings().growth().of(stage)));
+        nextSymptom.remove(playerId);
+        calm.remove(playerId);
+        if (player != null) {
+            player.updateCommands();
+        }
+    }
+
+    /** @return false when there was nothing */
+    public boolean clear(UUID playerId) {
+        if (!infection(playerId).infected() && !infection(playerId).fighting()) {
+            return false;
+        }
+        boolean told = infection(playerId).told() >= Stage.SIGNS.ordinal();
+        change(playerId, Infection::cleaned);
+        nextSymptom.remove(playerId);
+        nextReminder.remove(playerId);
+        calm.remove(playerId);
+        sensing.remove(playerId);
+        Player player = plugin.getServer().getPlayer(playerId);
+        if (player != null) {
+            player.updateCommands();
+            if (told) {
+                gui.close(player);
+                messages.send(player, "mycelium-gone");
+            }
+        }
+        return true;
+    }
+
+    // ── the rest ─────────────────────────────────────────────────
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        removeEffect(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        nextSymptom.remove(id);
+        nextReminder.remove(id);
+        sensing.remove(id);
+        waits.values().forEach(each -> each.values().removeIf(until -> until < now())); // running ones outlive a rejoin
+        displays.forget(event.getPlayer());
+    }
+
+    private void remember(Memory.Entry entry) {
+        memory.addFirst(entry);
+        while (memory.size() > settings().memorySize()) {
+            memory.removeLast();
+        }
+        save();
+    }
+
+    private void save() {
+        shared.save(memory, marks);
+    }
+
+    private void change(UUID playerId, java.util.function.UnaryOperator<Infection> change) {
+        storage.updateProfile(playerId, profile -> profile.mycelium(change.apply(profile.mycelium())));
+    }
+
+    public void play(Player player, String sound) {
+        gui.play(player, settings().sound(sound));
+    }
+
+    private TagResolver left(long millis) {
+        return Placeholder.unparsed("left", duration(millis));
+    }
+
+    /** Rounded up to minutes, or seconds when it is less than one. */
+    public static String duration(long millis) {
+        if (millis < MINUTE) {
+            return Math.max(1, Math.ceilDiv(millis, 1000L)) + " с";
+        }
+        long minutes = Math.ceilDiv(millis, MINUTE);
+        return minutes < 60 ? minutes + " мин" : minutes / 60 + " ч" + (minutes % 60 == 0 ? "" : " " + minutes % 60 + " мин");
+    }
+
+    private static long now() {
+        return System.currentTimeMillis();
+    }
+
+    public MyceliumSettings settings() {
+        return config.settings().mycelium();
+    }
+}

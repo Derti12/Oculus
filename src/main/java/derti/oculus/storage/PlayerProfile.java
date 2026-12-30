@@ -1,5 +1,6 @@
 package derti.oculus.storage;
 
+import derti.oculus.applications.mycelium.Infection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,6 +31,7 @@ public final class PlayerProfile {
     private long npcSeenAt;
     private final Map<String, Integer> npcCounts = new TreeMap<>();
     private final Map<String, Long> npcMemory = new TreeMap<>();
+    private Infection mycelium = Infection.NONE;
 
     public int firmware() {
         return firmware;
@@ -157,6 +159,15 @@ public final class PlayerProfile {
         return npcMemory;
     }
 
+    /** What the blue mushroom has done to the player. */
+    public Infection mycelium() {
+        return mycelium;
+    }
+
+    public void mycelium(Infection infection) {
+        mycelium = infection;
+    }
+
     static PlayerProfile read(@Nullable ConfigurationSection section) {
         PlayerProfile profile = new PlayerProfile();
         if (section == null) {
@@ -175,6 +186,7 @@ public final class PlayerProfile {
         profile.toolOwed = section.getBoolean("tool-owed", false);
         profile.motto = section.getString("motto");
         profile.hiddenRows.addAll(section.getStringList("hidden-rows"));
+        profile.mycelium = Infection.read(section.getConfigurationSection("mycelium"));
         profile.npcSeenAt = section.getLong("npc.seen-at", 0L);
         ConfigurationSection counts = section.getConfigurationSection("npc.counts");
         if (counts != null) {
@@ -204,6 +216,7 @@ public final class PlayerProfile {
         root.set(path + ".tool-owed", toolOwed ? true : null);
         root.set(path + ".motto", motto);
         root.set(path + ".hidden-rows", hiddenRows.isEmpty() ? null : List.copyOf(hiddenRows));
+        mycelium.write(root, path + ".mycelium");
         root.set(path + ".npc.seen-at", npcSeenAt == 0L ? null : npcSeenAt);
         root.set(path + ".npc.memory", npcMemory.isEmpty() ? null
                 : npcMemory.entrySet().stream().map(known -> known.getValue() + " " + known.getKey()).toList());

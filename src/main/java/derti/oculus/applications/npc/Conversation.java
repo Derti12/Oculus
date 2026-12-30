@@ -596,6 +596,8 @@ final class Conversation {
             case "install" -> {
                 if (workshop.hasImplant(player)) {
                     say("already", this::ask);
+                } else if (workshop.rejects(player)) {
+                    say("mycelium", this::ask);
                 } else {
                     work("install", () -> say("installed", this::install, this::ask));
                 }
@@ -727,7 +729,7 @@ final class Conversation {
         }
         director.away();
         say(switch (answer.action()) {
-            case Catalog.IMPLANT -> "already";
+            case Catalog.IMPLANT -> possible == ActionResult.CANCELLED ? "already" : "mycelium";
             case Catalog.CURE -> possible == ActionResult.CANCELLED ? "healthy" : "poor";
             default -> "upgrade-poor";
         }, then);

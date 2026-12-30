@@ -42,7 +42,7 @@ class ResourcePackTest {
         List<String> missing = new ArrayList<>();
         int checked = 0;
         for (String path : yaml.getKeys(true)) {
-            if (path.endsWith(".item-model")) {
+            if (path.endsWith(".item-model") && !yaml.getString(path).startsWith("minecraft:")) {
                 String name = yaml.getString(path).replace("oculus:", "");
                 checked++;
                 for (String file : List.of("items/" + name + ".json", "models/item/" + name + ".json",
@@ -74,14 +74,17 @@ class ResourcePackTest {
         for (String theme : themes.getKeys(false)) {
             int background = themes.getInt(theme + ".background");
             for (Themes.Screen screen : Themes.Screen.values()) {
-                if (screen == Themes.Screen.OFFICE) {
-                    continue; // it has no themes
+                if (screen == Themes.Screen.OFFICE || screen == Themes.Screen.MYCELIUM) {
+                    continue; // they have no themes
                 }
                 assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * screen.ordinal() + background)), theme + " " + screen);
             }
         }
         for (BankPanel.Kind kind : BankPanel.Kind.values()) {
             assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * Themes.Screen.OFFICE.ordinal() + kind.ordinal())), kind.name());
+        }
+        for (int i = 0; i < 2; i++) {
+            assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * Themes.Screen.MYCELIUM.ordinal() + i)), "mycelium " + i);
         }
         Matcher files = Pattern.compile("oculus:(gui/\\w+\\.png)").matcher(font);
         while (files.find()) {
@@ -93,8 +96,8 @@ class ResourcePackTest {
     }
 
     /**
-     * Only these windows work without an implant: the bank office, a note shown by an admin and the
-     * mechanic's repair. The buttons of the terminal must not appear in any of them.
+     * Only these windows work without an implant: the bank office, a note shown by an admin, the
+     * mechanic's repair and those of the mycelium. The buttons of the terminal must not appear in any of them.
      */
     @Test
     void nothingElseOpensWithoutAnImplant() throws Exception {
@@ -106,7 +109,7 @@ class ResourcePackTest {
                 }
             }
         }
-        assertEquals(Set.of("BankScreen.java", "NoteViewMenu.java", "RepairMenu.java"), open);
+        assertEquals(Set.of("BankScreen.java", "MyceliumScreen.java", "NoteViewMenu.java", "RepairMenu.java"), open);
         String menu = Files.readString(Path.of("src/main/java/derti/oculus/gui/OculusMenu.java"));
         assertTrue(menu.contains("hasSideButtons() && rows() == 6 && gui.access().check(viewer) == null"));
         for (String entry : List.of("applications/radar/RadarApp", "commands/RadarCommand")) {
@@ -116,7 +119,7 @@ class ResourcePackTest {
 
     @Test
     void postEffectsUsedByTheConfigExist() throws Exception {
-        for (String path : List.of("implant.activation.post-effect.id", "core.glitches.post-effect")) {
+        for (String path : List.of("implant.activation.post-effect.id", "core.glitches.post-effect", "mycelium.post-effect")) {
             String name = config().getString(path).replace("oculus:", "");
             assertTrue(Files.isRegularFile(ASSETS.resolve("post_effect/" + name + ".json")), path);
         }
@@ -327,6 +330,33 @@ class ResourcePackTest {
         }
     }
 
+    /** The mushroom and the tincture look like themselves only with their mark; without it the vanilla items stay as they are. */
+    @Test
+    void myceliumItemsKeepTheVanillaLook() throws Exception {
+        for (String item : List.of("mushroom", "tincture")) {
+            String base = "mycelium." + item + ".icon.";
+            String vanilla = config().getString(base + "item-model").replace("minecraft:", "");
+            var model = JsonParser.parseString(Files.readString(Path.of("resourcepack/assets/minecraft/items/" + vanilla + ".json")))
+                    .getAsJsonObject().getAsJsonObject("model");
+            var marked = model.getAsJsonArray("cases").get(0).getAsJsonObject();
+            assertEquals(config().getStringList(base + "custom-model-data"), List.of(marked.get("when").getAsString()));
+            assertEquals("oculus:item/mycel/" + item, marked.getAsJsonObject("model").get("model").getAsString());
+            assertEquals("minecraft:item/" + vanilla, model.getAsJsonObject("fallback").get("model").getAsString());
+            assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/mycel/" + item + ".json")));
+        }
+    }
+
+    /** Everything the windows of the mycelium look up by id. */
+    @Test
+    void myceliumIsComplete() throws Exception {
+        YamlConfiguration yaml = config();
+        MyceliumSettings.ICONS.forEach(id -> assertTrue(yaml.isConfigurationSection("mycelium.gui.icons." + id), id));
+        MyceliumSettings.TITLES.forEach(id -> assertTrue(yaml.isString("mycelium.gui.titles." + id), id));
+        MyceliumSettings.SOUNDS.forEach(id -> assertTrue(yaml.isString("mycelium.sounds." + id + ".key"), id));
+        assertFalse(yaml.getStringList("mycelium.tincture.recipe").isEmpty());
+        assertFalse(yaml.getStringList("mycelium.symptoms.whispers").isEmpty());
+    }
+
     /** Buttons must not cover the gauges (columns 0-7 of rows 0-4) or each other. */
     @Test
     void terminalButtonsDoNotOverlap() throws Exception {
@@ -348,7 +378,7 @@ class ResourcePackTest {
     @Test
     void everyMessageUsedInTheCodeExists() throws Exception {
         YamlConfiguration yaml = config();
-        Pattern key = Pattern.compile("\"((?:core|virus|mechanic|repair|contract|firmware|notes|route|radar|implant|app|bank|dossier|board|backup|doctor|netherheat|guard|npc)-[a-z-]+[a-z])\"");
+        Pattern key = Pattern.compile("\"((?:core|virus|mechanic|repair|contract|firmware|notes|route|radar|implant|app|bank|dossier|board|backup|doctor|netherheat|guard|npc|mycelium)-[a-z-]+[a-z])\"");
         Pattern verdict = Pattern.compile("tell\\(sender, [^\"]*\"([a-z-]+)\"(?: : \"([a-z-]+)\")?");
         List<String> missing = new ArrayList<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {

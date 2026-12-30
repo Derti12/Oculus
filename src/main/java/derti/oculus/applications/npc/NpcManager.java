@@ -137,6 +137,11 @@ public final class NpcManager implements Listener {
         this.guards = guards;
     }
 
+    /** An item as a card keeps it; {@code null} when there is too much in it. */
+    public static @Nullable String copy(org.bukkit.inventory.ItemStack item) {
+        return Memory.copy(item);
+    }
+
     /** Plugin shutdown cancels the task. */
     public void start() {
         if (packets == null) {

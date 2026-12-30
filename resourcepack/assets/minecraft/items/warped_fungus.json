@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "cases": [
+      { "when": "oculus_mushroom", "model": { "type": "minecraft:model", "model": "oculus:item/mycel/mushroom" } }
+    ],
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/warped_fungus" }
+  }
+}

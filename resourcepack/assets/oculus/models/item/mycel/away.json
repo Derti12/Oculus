@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/mycel/away",
+    "layer1": "oculus:item/mycel/away_detail"
+  }
+}

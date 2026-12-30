@@ -44,6 +44,8 @@
     { "type": "bitmap", "file": "oculus:gui/office_account.png", "height": 246, "ascent": 37, "chars": ["\uE400"] },
     { "type": "bitmap", "file": "oculus:gui/office_list.png", "height": 246, "ascent": 37, "chars": ["\uE401"] },
     { "type": "bitmap", "file": "oculus:gui/office_treasury.png", "height": 246, "ascent": 37, "chars": ["\uE402"] },
-    { "type": "bitmap", "file": "oculus:gui/office_treasury_list.png", "height": 246, "ascent": 37, "chars": ["\uE403"] }
+    { "type": "bitmap", "file": "oculus:gui/office_treasury_list.png", "height": 246, "ascent": 37, "chars": ["\uE403"] },
+    { "type": "bitmap", "file": "oculus:gui/mycel_main.png", "height": 234, "ascent": 25, "chars": ["\uE500"] },
+    { "type": "bitmap", "file": "oculus:gui/mycel_list.png", "height": 234, "ascent": 25, "chars": ["\uE501"] }
   ]
 }

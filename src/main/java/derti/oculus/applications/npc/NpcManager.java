@@ -19,7 +19,6 @@ import derti.oculus.storage.NpcStorage;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -620,21 +619,46 @@ public final class NpcManager implements Listener {
         }
     }
 
-    /** The stance he cannot take well where he is: there is no wall or no edge. */
     /** A copy of what the player has in the hand; it stays there. @return what is wrong, or null */
     public @Nullable String give(String id, Player from) {
         ItemStack item = from.getInventory().getItemInMainHand();
         if (item.isEmpty()) {
             return "Возьми в руку предмет, который дать NPC.";
         }
-        String copy = Base64.getEncoder().encodeToString(item.asOne().serializeAsBytes());
-        if (copy.length() > Held.ITEM_LENGTH) {
+        String copy = Memory.copy(item);
+        if (copy == null) {
             return "В этом предмете слишком много данных. Возьми такой же, но пустой.";
         }
         update(id, card -> card.withManner(card.manner().withHeld(Held.own(copy))));
         return null;
     }
 
+    /** The player is a stranger to him again. */
+    public void forget(Player player, String id) {
+        workshop.memory().forget(player.getUniqueId(), id, card(id));
+    }
+
+    /** All marks that some answer leaves or takes away. */
+    java.util.SortedSet<String> marks() {
+        java.util.SortedSet<String> marks = new java.util.TreeSet<>();
+        cards.values().stream().flatMap(card -> card.topics().values().stream()).flatMap(topic -> topic.answers().stream()).forEach(answer -> {
+            marks.add(answer.terms().mark());
+            marks.add(answer.terms().forget());
+        });
+        marks.remove("");
+        return marks;
+    }
+
+    private void dealt(Player player, Terms terms) {
+        if (!terms.takes().nothing()) {
+            messages.send(player, "npc-deal-gave", Placeholder.component("goods", Memory.name(terms.takes())));
+        }
+        if (!terms.gives().nothing()) {
+            messages.send(player, "npc-deal-got", Placeholder.component("goods", Memory.name(terms.gives())));
+        }
+    }
+
+    /** The stance he cannot take well where he is: there is no wall or no edge. */
     @Nullable Stance misplaced(String id) {
         NpcFigure figure = figure(id);
         return figure == null || figure.busy() ? null : figure.misplaced();
@@ -665,7 +689,7 @@ public final class NpcManager implements Listener {
             return null;
         }
         Conversation talk = new Conversation(plugin, player, figure, card, figure.stand(player.getWorld()),
-                settings(), workshop, actionBar, packets, packs.hasOculusPack(player));
+                settings(), workshop, actionBar, packets, packs.hasOculusPack(player), terms -> dealt(player, terms));
         conversations.put(player.getUniqueId(), talk);
         return talk;
     }

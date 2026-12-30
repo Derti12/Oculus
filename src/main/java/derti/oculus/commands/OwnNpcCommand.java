@@ -200,6 +200,10 @@ public final class OwnNpcCommand {
                         : "Сейчас не получится: он с кем-то говорит."))
                 .then(step("play", (context, job) -> npcs.rehearse(job.player(), job.npc(), null, () -> { }) ? null
                         : "Не получилось. Подойди к нему ближе 6 блоков, встань на землю и проверь, что диалог не пустой."))
+                .then(step("forget", (context, job) -> {
+                    npcs.forget(job.player(), job.npc());
+                    return "Он тебя забыл: разговор начнётся как в первый раз.";
+                }))
                 .then(step("map", (context, job) -> {
                     editor.map(job.player(), job.npc(), NpcCard.START);
                     return null;
@@ -468,7 +472,8 @@ public final class OwnNpcCommand {
         for (int i = 0; i < topic.answers().size(); i++) {
             Answer answer = topic.answers().get(i);
             messages.send(job.player(), "onpc-answer", Placeholder.unparsed("n", Integer.toString(i + 1)), Placeholder.unparsed("text", answer.text()),
-                    Placeholder.unparsed("then", answer.then() + (answer.action().isEmpty() ? "" : ", " + answer.action())));
+                    Placeholder.unparsed("then", answer.then() + (answer.action().isEmpty() ? "" : ", " + answer.action())
+                            + (answer.terms().equals(derti.oculus.applications.npc.Terms.NONE) ? "" : " ◆")));
             printLines(job.player(), answer.reply(), "      ");
         }
         return null;
@@ -479,7 +484,7 @@ public final class OwnNpcCommand {
             Line line = lines.get(i);
             messages.send(player, "onpc-line", Placeholder.unparsed("margin", margin), Placeholder.unparsed("n", Integer.toString(i + 1)),
                     Placeholder.unparsed("text", line.step() != null ? step(line.step()) : (line.player() ? "Игрок: " : "") + line.text()),
-                    Placeholder.unparsed("emotion", (line.emotion().isEmpty() ? "" : line.emotion())
+                    Placeholder.unparsed("emotion", (line.when().isEmpty() ? "" : "◆ ") + (line.emotion().isEmpty() ? "" : line.emotion())
                             + (line.zoom() == NpcCard.ZOOM_USUAL ? "" : " " + line.zoom() + "%")
                             + (line.plate() == null ? "" : " ▣ " + (line.plate().title() + " " + line.plate().text()).replace('\n', ' ').strip())));
         }

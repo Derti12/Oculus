@@ -9,6 +9,7 @@ import derti.oculus.applications.npc.Npc;
 import derti.oculus.applications.npc.NpcCard;
 import derti.oculus.applications.npc.Stance;
 import derti.oculus.applications.npc.TalkStyle;
+import derti.oculus.applications.npc.Terms;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -68,7 +69,9 @@ class NpcStorageTest {
         NpcCard.Answer answer = new NpcCard.Answer("Кто ты?", List.of(line, NpcCard.Line.of("Да так.").withPlayer(true),
                 NpcCard.Line.of("").withPlate(new NpcCard.Plate("ЗАДАНИЕ: 1", "Найди <player>\nи вернись", 20, "task")),
                 NpcCard.Line.of(NpcCard.Step.walk(new NpcCard.Point(1.5, 64, -3.25, 90, 0), 3.5)),
-                NpcCard.Line.of(NpcCard.Step.pause(4)).withEmotion("think")), "О работе. 2", "cure");
+                NpcCard.Line.of(NpcCard.Step.pause(4)).withEmotion("think")
+                        .withWhen(List.of(new Terms.Condition(Terms.Kind.MET, true, "", 0)))), "О работе. 2", "cure")
+                .withTerms(Terms.NONE.withTakes(new Terms.Goods("YWJj", 5, 0)).withMemory(Terms.ONCE, "взял", ""));
         NpcCard card = new NpcCard(false, "Борис", new NpcCard.Look("nick", "dGV4", "sig", true), 80,
                 new NpcCard.Route(List.of(new NpcCard.Point(1.5, 64, -2.25, 90, 5), new NpcCard.Point(3, 64, 0, 0, 0)), true, true, 3.1),
                 Map.of(NpcCard.START, new NpcCard.Topic(List.of(line), List.of(answer)), "О работе. 2", new NpcCard.Topic(List.of(), List.of())), TalkStyle.PAPER,

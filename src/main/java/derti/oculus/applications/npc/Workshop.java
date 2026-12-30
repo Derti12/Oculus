@@ -37,6 +37,7 @@ public final class Workshop {
     private final VirusManager virus;
     private final FirmwareManager firmware;
     private final BankManager bank;
+    private final Memory memory;
 
     public Workshop(ConfigManager config, PlayerStorage storage, ImplantManager implants, VirusManager virus,
                     FirmwareManager firmware, BankManager bank) {
@@ -46,6 +47,12 @@ public final class Workshop {
         this.virus = virus;
         this.firmware = firmware;
         this.bank = bank;
+        memory = new Memory(storage, implants, bank);
+    }
+
+    /** That of the NPCs with a dialogue of an admin. */
+    Memory memory() {
+        return memory;
     }
 
     // ── what he offers ───────────────────────────────────────────

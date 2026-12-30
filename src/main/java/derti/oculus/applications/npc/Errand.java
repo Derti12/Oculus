@@ -18,8 +18,13 @@ final class Errand {
      * @param answer    that the player has chosen in the topic; {@code null}: the lines are those of the topic itself
      * @param trail     topics that led to this one
      * @param rehearsal only the lines, without what follows
+     * @param met       whether they knew each other before all of it
      */
-    record Rest(NpcCard card, List<Line> lines, String topic, @Nullable Answer answer, List<String> trail, boolean rehearsal) {
+    record Rest(NpcCard card, List<Line> lines, String topic, @Nullable Answer answer, List<String> trail, boolean rehearsal, boolean met) {
+
+        Rest(NpcCard card, List<Line> lines, String topic, @Nullable Answer answer, List<String> trail, boolean rehearsal) {
+            this(card, lines, topic, answer, trail, rehearsal, false);
+        }
 
         Rest {
             lines = List.copyOf(lines);

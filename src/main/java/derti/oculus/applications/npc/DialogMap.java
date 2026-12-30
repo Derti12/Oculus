@@ -379,7 +379,7 @@ final class DialogMap {
 
     private Row answer(Place place, Answer answer, boolean wired) {
         String all = words(answer.text());
-        String tip = "Ответ игрока: " + all + (answer.action().isEmpty() ? "" : "\nДействие: " + NpcEditor.action(answer.action()))
+        String tip = "Ответ игрока: " + all + (answer.action().isEmpty() ? "" : "\nДействие: " + NpcEditor.action(answer.action())) + NpcEditor.terms(answer)
                 + "\nПотом: " + NpcEditor.then(npc, answer);
         List<Zone> zones = new ArrayList<>();
         int end = CARD - 4;

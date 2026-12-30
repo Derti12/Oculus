@@ -425,6 +425,37 @@ public final class BankManager implements Listener {
         }
     }
 
+    /** Of the account; nothing while the bank is closed. */
+    public long funds(Player player) {
+        if (!isOpen()) {
+            return 0;
+        }
+        try {
+            return balance(player);
+        } catch (BankStorage.BankException e) {
+            logger.log(Level.SEVERE, "The account of " + player.getName() + " could not be read", e);
+            return 0;
+        }
+    }
+
+    /** Pays from the treasury to the account. @return {@code POOR} when the treasury does not have so much */
+    public Payment reward(Player player, long amount, String kind, String from) {
+        if (amount <= 0) {
+            return Payment.OK;
+        }
+        if (!isOpen()) {
+            return Payment.CLOSED;
+        }
+        try {
+            return storage().apply(
+                    new Change(BankStorage.TREASURY, BankStorage.TREASURY_NAME, -amount, kind + "-out", player.getName()),
+                    new Change(owner(player), player.getName(), amount, kind, from)) ? Payment.OK : Payment.POOR;
+        } catch (BankStorage.BankException e) {
+            logger.log(Level.SEVERE, "A payment to " + player.getName() + " failed and was rolled back", e);
+            return Payment.CLOSED;
+        }
+    }
+
     // ── treasury ─────────────────────────────────────────────────
 
     /** Hands ore from the treasury to the admin. */

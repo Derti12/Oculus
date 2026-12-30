@@ -88,6 +88,8 @@ final class Conversation {
     /** Since the last visit. */
     private long daysAway;
     private final ActionBar actionBar;
+    /** Tells the player what was exchanged. */
+    private final Consumer<Terms> dealt;
     private final TalkLook look;
     private final boolean pack;
     private final boolean woken;
@@ -134,6 +136,8 @@ final class Conversation {
     private @Nullable Runnable offer;
     /** Topics that led to this one. */
     private final List<String> trail = new ArrayList<>();
+    /** Whether they had talked before this conversation. */
+    private boolean met;
     /** Only some lines are played, to see how they look, and what happens after that. */
     private boolean rehearsal;
     private @Nullable Runnable curtain;
@@ -158,7 +162,8 @@ final class Conversation {
     private boolean sneak;
 
     Conversation(JavaPlugin plugin, Player player, NpcFigure figure, NpcCard card, Location npcFeet, NpcSettings settings,
-                 Workshop workshop, ActionBar actionBar, CameraPackets packets, boolean pack) {
+                 Workshop workshop, ActionBar actionBar, CameraPackets packets, boolean pack, Consumer<Terms> dealt) {
+        this.dealt = dealt;
         this.plugin = plugin;
         this.player = player;
         this.figure = figure;
@@ -196,6 +201,8 @@ final class Conversation {
     /** The dialogue an admin has written, or the one from the config. */
     void greet() {
         begin();
+        met = workshop.memory().met(player, figure.npc().id());
+        workshop.memory().meet(player, figure.npc().id());
         if (card.speaks()) {
             topic(NpcCard.START);
             return;
@@ -214,6 +221,7 @@ final class Conversation {
         installed = from.installed();
         curtain = from.curtain();
         rehearsal = from.rest().rehearsal();
+        met = from.rest().met();
         trail.addAll(from.rest().trail());
         play(from.rest().lines(), from.rest().topic(), from.rest().answer());
     }
@@ -639,12 +647,18 @@ final class Conversation {
         if (topic.empty()) {
             leave(CloseReason.FINISHED);
         } else {
-            play(topic.lines(), id, null);
+            play(said(topic.lines()), id, null);
         }
     }
 
+    /** Without the lines that are not for this player now. */
+    private List<NpcCard.Line> said(List<NpcCard.Line> written) {
+        return written.stream().filter(each -> workshop.memory().holds(each.when(), player, met)).toList();
+    }
+
     private void choose(String id) {
-        List<NpcCard.Answer> answers = card.topic(id).answers().stream().filter(answer -> !answer.text().isBlank()).toList();
+        List<NpcCard.Answer> answers = card.topic(id).answers().stream().filter(answer -> !answer.text().isBlank())
+                .filter(answer -> workshop.memory().open(answer.terms(), player, met)).toList();
         if (answers.isEmpty()) {
             leave(CloseReason.FINISHED);
             return;
@@ -653,8 +667,25 @@ final class Conversation {
         ask("", texts.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), null, index -> {
             NpcCard.Answer answer = answers.get(index);
             choice = 0;
-            aloud(texts.get(index), () -> play(answer.reply(), id, answer));
+            aloud(texts.get(index), () -> deal(id, answer));
         }, () -> leave(CloseReason.TIMEOUT));
+    }
+
+    /** They exchange before he says anything to it, so whoever leaves in the middle has lost nothing. */
+    private void deal(String id, NpcCard.Answer answer) {
+        Terms terms = answer.terms();
+        String problem = workshop.memory().trade(player, terms, name);
+        if (problem != null) {
+            director.away();
+            say(problem, () -> choose(id));
+            return;
+        }
+        workshop.memory().remember(player, terms);
+        if (terms.trades()) {
+            play(settings.plate());
+            dealt.accept(terms);
+        }
+        play(said(answer.reply()), id, answer);
     }
 
     /** All lines were said. @param answer that they belong to; {@code null}: to the topic itself */
@@ -706,7 +737,8 @@ final class Conversation {
     void rehearse(List<NpcCard.Line> written) {
         begin();
         rehearsal = true;
-        play(written, NpcCard.START, null);
+        met = workshop.memory().met(player, figure.npc().id());
+        play(written.size() == 1 ? written : said(written), NpcCard.START, null);
     }
 
     /** What happens when all of it is over, also after the errands. */
@@ -738,7 +770,7 @@ final class Conversation {
             there++;
         }
         List<NpcCard.Step> way = written.subList(walk, there).stream().map(NpcCard.Line::step).toList();
-        Errand.Rest rest = new Errand.Rest(card, written.subList(there, written.size()), topic, answer, trail, rehearsal);
+        Errand.Rest rest = new Errand.Rest(card, written.subList(there, written.size()), topic, answer, trail, rehearsal, met);
         play(written.subList(0, walk), () -> {
             errand = new Errand(player.getUniqueId(), way, rest, installed, curtain);
             leave(CloseReason.FINISHED);

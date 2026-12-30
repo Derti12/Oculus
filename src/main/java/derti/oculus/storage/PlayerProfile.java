@@ -29,6 +29,7 @@ public final class PlayerProfile {
     private final Set<String> hiddenRows = new TreeSet<>();
     private long npcSeenAt;
     private final Map<String, Integer> npcCounts = new TreeMap<>();
+    private final Map<String, Long> npcMemory = new TreeMap<>();
 
     public int firmware() {
         return firmware;
@@ -151,6 +152,11 @@ public final class PlayerProfile {
         npcCounts.put(what, count);
     }
 
+    /** What NPCs with a dialogue of an admin know about the player, and since when. */
+    public Map<String, Long> npcMemory() {
+        return npcMemory;
+    }
+
     static PlayerProfile read(@Nullable ConfigurationSection section) {
         PlayerProfile profile = new PlayerProfile();
         if (section == null) {
@@ -174,6 +180,12 @@ public final class PlayerProfile {
         if (counts != null) {
             counts.getKeys(false).forEach(what -> profile.npcCounts.put(what, counts.getInt(what)));
         }
+        for (String known : section.getStringList("npc.memory")) { // a list: there may be dots in what they know
+            int space = known.indexOf(' ');
+            if (space > 0 && known.substring(0, space).chars().allMatch(Character::isDigit)) {
+                profile.npcMemory.put(known.substring(space + 1), Long.parseLong(known.substring(0, space)));
+            }
+        }
         return profile;
     }
 
@@ -193,6 +205,8 @@ public final class PlayerProfile {
         root.set(path + ".motto", motto);
         root.set(path + ".hidden-rows", hiddenRows.isEmpty() ? null : List.copyOf(hiddenRows));
         root.set(path + ".npc.seen-at", npcSeenAt == 0L ? null : npcSeenAt);
+        root.set(path + ".npc.memory", npcMemory.isEmpty() ? null
+                : npcMemory.entrySet().stream().map(known -> known.getValue() + " " + known.getKey()).toList());
         npcCounts.forEach((what, count) -> root.set(path + ".npc.counts." + what, count));
     }
 }

@@ -133,20 +133,23 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
      * @param player  the player says it
      * @param plate   {@code null}: none. With it there may be no text
      * @param step    {@code null}: he speaks. Otherwise only the emotion matters
+     * @param when    without all of this it is left out
      */
-    public record Line(String text, String emotion, int zoom, boolean player, @Nullable Plate plate, @Nullable Step step) {
+    public record Line(String text, String emotion, int zoom, boolean player, @Nullable Plate plate, @Nullable Step step,
+                       List<Terms.Condition> when) {
 
         public Line {
+            when = List.copyOf(when);
             zoom = Math.clamp(zoom, ZOOM_MIN, ZOOM_MAX);
             plate = plate == null || plate.blank() ? null : plate;
         }
 
         public Line(String text, String emotion, int zoom, boolean player) {
-            this(text, emotion, zoom, player, null, null);
+            this(text, emotion, zoom, player, null, null, List.of());
         }
 
         public static Line of(Step step) {
-            return new Line("", "", ZOOM_USUAL, false, null, step);
+            return new Line("", "", ZOOM_USUAL, false, null, step, List.of());
         }
 
         public boolean walks() {
@@ -163,27 +166,31 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
 
         public Line withText(String other) {
-            return new Line(other, emotion, zoom, player, plate, step);
+            return new Line(other, emotion, zoom, player, plate, step, when);
         }
 
         public Line withEmotion(String other) {
-            return new Line(text, other, zoom, player, plate, step);
+            return new Line(text, other, zoom, player, plate, step, when);
         }
 
         public Line withZoom(int other) {
-            return new Line(text, emotion, other, player, plate, step);
+            return new Line(text, emotion, other, player, plate, step, when);
         }
 
         public Line withPlayer(boolean other) {
-            return new Line(text, emotion, zoom, other, plate, step);
+            return new Line(text, emotion, zoom, other, plate, step, when);
         }
 
         public Line withPlate(@Nullable Plate other) {
-            return new Line(text, emotion, zoom, player, other, step);
+            return new Line(text, emotion, zoom, player, other, step, when);
         }
 
         public Line withStep(Step other) {
-            return new Line(text, emotion, zoom, player, plate, other);
+            return new Line(text, emotion, zoom, player, plate, other, when);
+        }
+
+        public Line withWhen(List<Terms.Condition> other) {
+            return new Line(text, emotion, zoom, player, plate, step, other);
         }
     }
 
@@ -192,8 +199,9 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
      * @param then   after that: {@link #AGAIN}, {@link #BACK}, {@link #END} or a topic
      * @param action id of what the NPC does between; empty: nothing
      * @param spots  where an admin has put the card after it on the map; by the topic the map begins with
+     * @param terms  when it is there, what is exchanged and remembered
      */
-    public record Answer(String text, List<Line> reply, String then, String action, Map<String, Spot> spots) {
+    public record Answer(String text, List<Line> reply, String then, String action, Map<String, Spot> spots, Terms terms) {
 
         public Answer {
             reply = List.copyOf(reply);
@@ -201,7 +209,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
 
         public Answer(String text, List<Line> reply, String then, String action) {
-            this(text, reply, then, action, Map.of());
+            this(text, reply, then, action, Map.of(), Terms.NONE);
         }
 
         public static Answer of(String text) {
@@ -209,19 +217,23 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
 
         public Answer withText(String other) {
-            return new Answer(other, reply, then, action, spots);
+            return new Answer(other, reply, then, action, spots, terms);
         }
 
         public Answer withThen(String other) {
-            return new Answer(text, reply, other, action, spots);
+            return new Answer(text, reply, other, action, spots, terms);
         }
 
         public Answer withAction(String other) {
-            return new Answer(text, reply, then, other, spots);
+            return new Answer(text, reply, then, other, spots, terms);
+        }
+
+        public Answer withTerms(Terms other) {
+            return new Answer(text, reply, then, action, spots, other);
         }
 
         Answer withReply(List<Line> other) {
-            return new Answer(text, other, then, action, spots);
+            return new Answer(text, other, then, action, spots, terms);
         }
 
         /** @param spot {@code null}: wherever there is room */
@@ -232,7 +244,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             } else {
                 changed.put(root, spot);
             }
-            return new Answer(text, reply, then, action, changed);
+            return new Answer(text, reply, then, action, changed, terms);
         }
     }
 
@@ -612,6 +624,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                     putLines(one, "reply", answer.reply());
                     put(one, "action", answer.action());
                     one.put("then", answer.then());
+                    answer.terms().write(one);
                     if (!answer.spots().isEmpty()) {
                         Map<String, Object> spots = new LinkedHashMap<>();
                         new java.util.TreeMap<>(answer.spots()).forEach((root, spot) -> spots.put(root, List.of(spot.column(), spot.row())));
@@ -684,6 +697,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             side.put("sign", plate.sign());
             one.put("plate", side);
         }
+        Terms.write(one, line.when());
         return one;
     }
 
@@ -721,7 +735,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                     topics.put(String.valueOf(id), new Topic(readLines(topic, "lines"), maps(topic, "answers").stream()
                             .limit(MAX_ANSWERS).map(answer -> {
                                 String then = text(answer, "then");
-                                return new Answer(text(answer, "text"), readLines(answer, "reply"), then.isEmpty() ? AGAIN : then, text(answer, "action"), readSpots(answer));
+                                return new Answer(text(answer, "text"), readLines(answer, "reply"), then.isEmpty() ? AGAIN : then, text(answer, "action"), readSpots(answer), Terms.read(answer));
                             }).toList(), readSpot(topic.get("map"))));
                 }
             });
@@ -756,7 +770,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             for (Object each : list) {
                 lines.add(each instanceof Map<?, ?> line
                         ? new Line(text(line, "text"), text(line, "emotion"), (int) number(line, "zoom", ZOOM_USUAL), flag(line, "player", false),
-                                line.get("plate") instanceof Map<?, ?> plate ? readPlate(plate) : null, readStep(line))
+                                line.get("plate") instanceof Map<?, ?> plate ? readPlate(plate) : null, readStep(line), Terms.readWhen(line))
                         : Line.of(String.valueOf(each)));
             }
         }

@@ -49,6 +49,10 @@ record Acting(Shot shot, Gesture gesture) {
         play("poor", of(NPC, SHRUG));
         play("fined", of(NPC, CROSSED));
         play("no-bank", of(NPC, SHRUG));
+        play("deal-item", of(NPC, PEER));
+        play("deal-money", of(NPC, REFUSE));
+        play("deal-full", of(NPC, SHRUG));
+        play("deal-empty", of(NPC, SHRUG));
         play("upgrade-offer", of(NPC, POINT), of(WIDE, TALK));
         play("upgrade-work", of(WIDE, WORK), of(NPC, WORK));
         play("upgraded", of(FACE, TALK));

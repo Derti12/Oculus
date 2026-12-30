@@ -10,6 +10,10 @@ import derti.oculus.applications.npc.NpcCard.Point;
 import derti.oculus.applications.npc.NpcCard.Route;
 import derti.oculus.applications.npc.NpcCard.Step;
 import derti.oculus.applications.npc.NpcCard.Topic;
+import derti.oculus.applications.npc.Terms.Condition;
+import derti.oculus.applications.npc.Terms.Goods;
+import derti.oculus.applications.npc.Terms.Kind;
+import derti.oculus.applications.bank.BankManager;
 import derti.oculus.config.Messages;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
@@ -38,6 +42,7 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
@@ -68,6 +73,11 @@ public final class NpcEditor {
     private static final String HELD = "held";
     private static final String FORWARD = "forward";
     private static final String UP = "up";
+    private static final String AMOUNT = "amount";
+    private static final String MONEY = "money";
+    private static final String MARK = "mark";
+    private static final String FORGET = "forget";
+    private static final String EVERY = "every";
     private static final String REPLY = "reply";
     private static final String THEN = "then";
     /** Instead of a place an answer leads to: questions of its own. */
@@ -302,6 +312,11 @@ public final class NpcEditor {
         window.accent("Маршрут", "Где он ходит", HALF, p -> route(p, id));
         window.button("Внешность", "Имя, скин, поза, плашки диалога, камера", HALF, p -> look(p, id));
         window.button("▶ Поговорить", "Как увидит игрок. Подойди к нему ближе 6 блоков", HALF, p -> rehearse(p, id, null, q -> open(q, id)));
+        window.button("Забыть меня", "Он снова видит тебя впервые: чтобы проверить диалог ещё раз. Других игроков это не касается", HALF, p -> {
+            npcs.forget(p, id);
+            note(p, "Он тебя забыл. Метки, которые оставлял его диалог, стёрты.");
+            open(p, id);
+        });
         window.button("Поставить сюда", "Новое место – там, где ты стоишь", HALF, p -> {
             if (!npcs.settle(id, p.getLocation())) {
                 note(p, "Сейчас не получится: он с кем-то говорит.");
@@ -455,21 +470,23 @@ public final class NpcEditor {
         if (line.step() != null) {
             Component step = Component.text(number + ". ", NamedTextColor.DARK_GRAY)
                     .append(Component.text((line.walks() ? "→ " : "… ") + step(line.step()), window.accent));
+            step = line.when().isEmpty() ? step : step.append(Component.text("  ◆", window.accent));
             return line.emotion().isEmpty() || line.walks() ? step : step.append(Component.text("  ☺", window.accent));
         }
         Component text = Component.text(number + ". ", NamedTextColor.DARK_GRAY)
                 .append(Component.text((line.player() ? "Игрок: " : "") + label(line.text(), LABEL), NamedTextColor.WHITE));
         text = line.emotion().isEmpty() ? text : text.append(Component.text("  ☺", window.accent));
+        text = line.when().isEmpty() ? text : text.append(Component.text("  ◆", window.accent));
         return line.plate() == null ? text : text.append(Component.text("  ▣ " + label(plate(line.plate()), 16), window.accent));
     }
 
     static String tip(Line line) {
         if (line.step() != null) {
-            return line.walks() ? "Разговор прервётся и продолжится, когда он дойдёт" : "Молчит" + (line.emotion().isEmpty() ? "" : ": " + Catalog.emotion(line.emotion()));
+            return line.walks() ? "Разговор прервётся и продолжится, когда он дойдёт" : "Молчит" + (line.emotion().isEmpty() ? "" : ": " + Catalog.emotion(line.emotion())) + when(line.when());
         }
         return line.text() + "\n\nЭмоция: " + (line.emotion().isEmpty() ? "нет, просто стоит" : Catalog.emotion(line.emotion()))
                 + (line.zoom() == NpcCard.ZOOM_USUAL ? "" : "\nЗум: " + line.zoom() + "%")
-                + (line.plate() == null ? "" : "\nПлашка: " + plate(line.plate()));
+                + (line.plate() == null ? "" : "\nПлашка: " + plate(line.plate())) + when(line.when());
     }
 
     static String plate(Plate plate) {
@@ -694,8 +711,8 @@ public final class NpcEditor {
 
     private static void question(Window window, NpcCard card, Answer answer, Consumer<Player> open) {
         int more = NpcCard.leads(answer) ? card.topic(answer.then()).answers().size() : 0;
-        window.button(Component.text("› " + label(answer.text(), LABEL - 6) + (more == 0 ? "" : "  ⇒ " + more), window.accent),
-                "Ответ игрока. Реплик после него: " + answer.reply().size() + "\nПотом: " + then(card, answer), WIDE, open);
+        window.button(Component.text("› " + label(answer.text(), LABEL - 6) + (more == 0 ? "" : "  ⇒ " + more) + (answer.terms().equals(Terms.NONE) ? "" : "  ◆"), window.accent),
+                "Ответ игрока. Реплик после него: " + answer.reply().size() + "\nПотом: " + then(card, answer) + terms(answer), WIDE, open);
     }
 
     /** Buttons of the lines and the ones for more. */
@@ -763,6 +780,7 @@ public final class NpcEditor {
                 "Без эмоции он просто стоит", WIDE, p -> emotions(p, id, place, index));
         window.accent("Плашка: " + (line.plate() == null ? "нет" : label(plate(line.plate()), LABEL - 10)),
                 "Сообщение слева на экране, пока идёт реплика. С ней текст можно не писать", WIDE, p -> plate(p, id, place, index));
+        conditions(window, id, new Owner(place, index), line.when());
         window.button("▶ Показать", "Эту реплику вместе с эмоцией и камерой. Подойди к нему ближе 6 блоков", WIDE, p -> {
             List<Line> now = npcs.card(id).lines(place);
             rehearse(p, id, index < now.size() ? List.of(now.get(index)) : List.of(), q -> line(q, id, place, index));
@@ -871,6 +889,7 @@ public final class NpcEditor {
             window.accent("Эмоция: " + (line.emotion().isEmpty() ? "нет" : Catalog.emotion(line.emotion())), "Что он делает, пока молчит", WIDE,
                     p -> emotions(p, id, place, index));
         }
+        conditions(window, id, new Owner(place, index), line.when());
         window.button("+ Ещё шаг после него", walk ? "Следующий поворот или пауза" : "", WIDE, p -> steps(p, id, place, index + 1));
         rest(window, id, place, index);
         order(window, id, place, index, npcs.card(id).lines(place).size());
@@ -950,6 +969,9 @@ public final class NpcEditor {
         questions(window, id, topic, index);
         window.accent("Потом: " + then(card, answer), "Куда ведёт этот ответ", WIDE, p -> after(p, id, topic, index, q -> answer(q, id, topic, index)));
         window.button("Действие: " + action(answer.action()), "Что NPC сделает после своих слов", WIDE, p -> actions(p, id, topic, index));
+        conditions(window, id, new Owner(new Place(topic, index), -1), answer.terms().when());
+        window.button(deal(answer.terms()), "Что игрок отдаёт и что получает, когда выбирает этот ответ", WIDE, p -> deal(p, id, topic, index));
+        window.button("Память: " + memory(answer.terms()), "Сколько раз можно выбрать этот ответ и что NPC запомнят об игроке", WIDE, p -> memory(p, id, topic, index));
         if (index > 0) {
             window.button("↑ Выше", "", WIDE, p -> {
                 npcs.update(id, each -> each.editAnswers(topic, all -> NpcCard.shift(all, index, -1)));
@@ -1088,6 +1110,284 @@ public final class NpcEditor {
             note(player, "Не получилось показать. Подойди к NPC ближе 6 блоков, встань на землю и проверь, что текст не пустой.");
         }
     }
+
+    // ── conditions, exchange, memory ─────────────────────────────
+
+    /** Whose conditions they are. @param line -1: of the answer itself */
+    private record Owner(Place place, int line) {
+    }
+
+    private List<Condition> when(String id, Owner owner) {
+        NpcCard card = npcs.card(id);
+        if (owner.line() < 0) {
+            List<Answer> answers = card.topic(owner.place().topic()).answers();
+            return owner.place().answer() < answers.size() ? answers.get(owner.place().answer()).terms().when() : List.of();
+        }
+        List<Line> lines = card.lines(owner.place());
+        return owner.line() < lines.size() ? lines.get(owner.line()).when() : List.of();
+    }
+
+    private void when(String id, Owner owner, Consumer<List<Condition>> edit) {
+        List<Condition> now = new ArrayList<>(when(id, owner));
+        edit.accept(now);
+        npcs.update(id, card -> owner.line() >= 0 ? card.editLine(owner.place(), owner.line(), line -> line.withWhen(now))
+                : card.editAnswer(owner.place().topic(), owner.place().answer(), answer -> answer.withTerms(answer.terms().withWhen(now))));
+    }
+
+    /** Back to the window of the answer or the line. */
+    private void owner(Player player, String id, Owner owner) {
+        if (owner.line() < 0) {
+            answer(player, id, owner.place().topic(), owner.place().answer());
+        } else {
+            line(player, id, owner.place(), owner.line());
+        }
+    }
+
+    private void conditions(Window window, String id, Owner owner, List<Condition> when) {
+        window.button("Условия: " + (when.isEmpty() ? "нет, для всех" : when.size()), owner.line() < 0 ? "Кому виден этот ответ" : "Кому он это скажет",
+                WIDE, p -> conditions(p, id, owner));
+    }
+
+    private void conditions(Player player, String id, Owner owner) {
+        if (gone(player, id)) {
+            return;
+        }
+        when(id, owner, all -> all.removeIf(each -> !each.whole())); // those that were only begun
+        List<Condition> when = when(id, owner);
+        Window window = new Window(player, "Условия");
+        String what = owner.line() < 0 ? "Ответ виден" : "Реплика звучит";
+        window.text(when.isEmpty() ? what + " всегда." : what + ", только если верно всё это сразу. Нажми, чтобы изменить или убрать.");
+        for (int i = 0; i < when.size(); i++) {
+            int index = i;
+            window.button(describe(when.get(i)).color(window.accent), "Изменить или убрать", 2 * HALF + 10, p -> condition(p, id, owner, index));
+        }
+        if (when.size() < Terms.MAX_CONDITIONS) {
+            window.accent("+ Условие", "", 2 * HALF + 10, p -> newCondition(p, id, owner));
+        }
+        window.open(1, "Готово", p -> owner(p, id, owner));
+    }
+
+    private void newCondition(Player player, String id, Owner owner) {
+        Window window = new Window(player, "Новое условие");
+        window.text("Для предмета возьми его в руку, сколько нужно штук.\nМетка – то, что NPC запомнил после другого ответа: см. «Память» у ответа. Метки общие для всех NPC.");
+        for (Kind kind : Kind.values()) {
+            for (boolean not : new boolean[] {false, true}) {
+                window.button(kind(kind, not), "", HALF, p -> {
+                    String value = "";
+                    int amount = 1;
+                    if (kind == Kind.ITEM) {
+                        ItemStack item = p.getInventory().getItemInMainHand();
+                        String copy = copy(p, item);
+                        if (copy == null) {
+                            newCondition(p, id, owner);
+                            return;
+                        }
+                        value = copy;
+                        amount = item.getAmount();
+                    }
+                    Condition made = new Condition(kind, not, value, amount);
+                    when(id, owner, all -> all.add(made));
+                    if (kind == Kind.MET || kind == Kind.IMPLANT) {
+                        conditions(p, id, owner);
+                    } else {
+                        condition(p, id, owner, when(id, owner).size() - 1);
+                    }
+                });
+            }
+        }
+        window.open(2, "Назад", p -> conditions(p, id, owner));
+    }
+
+    private void condition(Player player, String id, Owner owner, int index) {
+        List<Condition> when = when(id, owner);
+        if (gone(player, id) || index < 0 || index >= when.size()) {
+            return;
+        }
+        Condition now = when.get(index);
+        Window window = new Window(player, "Условие");
+        window.text(now.whole() ? describe(now).color(NamedTextColor.WHITE) : Component.text(kind(now.kind(), now.not()), NamedTextColor.WHITE));
+        switch (now.kind()) {
+            case ITEM, MONEY -> window.field(AMOUNT, now.kind() == Kind.ITEM ? "Сколько штук" : "Сколько АР на счёте", Integer.toString(now.amount()), 7);
+            case MARK -> {
+                window.field(MARK, "Метка", now.value(), Terms.MARK_LENGTH);
+                known(window);
+            }
+            case TALKED -> {
+                List<NpcOption> others = npcs.npcs().stream().filter(npc -> !npc.id().equals(id)).map(npc -> new NpcOption(npc.id(), label(name(npc.id()), 24) + " (" + npc.id() + ")")).toList();
+                if (others.isEmpty()) {
+                    window.text("Других NPC ещё нет.");
+                } else {
+                    String chosen = others.stream().anyMatch(option -> option.id().equals(now.value())) ? now.value() : others.getFirst().id();
+                    window.input(choice(WHO, "С кем", others, chosen));
+                }
+            }
+            default -> { }
+        }
+        window.save = view -> when(id, owner, all -> {
+            if (index < all.size()) {
+                Condition old = all.get(index);
+                all.set(index, new Condition(old.kind(), old.not(), switch (old.kind()) {
+                    case MARK -> text(view, MARK, old.value());
+                    case TALKED -> text(view, WHO, old.value());
+                    default -> old.value();
+                }, typed(view, AMOUNT, old.amount())));
+            }
+        });
+        window.button("Наоборот: " + kind(now.kind(), !now.not()).toLowerCase(Locale.ROOT), "", WIDE, p -> {
+            when(id, owner, all -> {
+                Condition old = all.get(index);
+                all.set(index, new Condition(old.kind(), !old.not(), old.value(), old.amount()));
+            });
+            condition(p, id, owner, index);
+        });
+        window.danger("Убрать условие", "", WIDE, p -> {
+            when(id, owner, all -> all.remove(index));
+            conditions(p, id, owner);
+        });
+        window.open(1, "Готово", p -> conditions(p, id, owner));
+    }
+
+    private void known(Window window) {
+        java.util.SortedSet<String> marks = npcs.marks();
+        window.text(marks.isEmpty() ? "Меток ещё нет." : "Уже есть: " + label(String.join(", ", marks), 240));
+    }
+
+    /** What the player has in the hand, as it is kept; tells them why it cannot be. */
+    private @Nullable String copy(Player player, ItemStack item) {
+        String copy = item.isEmpty() ? null : Memory.copy(item);
+        if (copy == null) {
+            note(player, item.isEmpty() ? "Возьми в руку нужный предмет и нажми ещё раз." : "В этом предмете слишком много данных. Возьми такой же, но пустой.");
+        }
+        return copy;
+    }
+
+    static String kind(Kind kind, boolean not) {
+        return switch (kind) {
+            case MET -> not ? "Видятся впервые" : "Уже знакомы";
+            case TALKED -> not ? "Не говорил с другим NPC" : "Говорил с другим NPC";
+            case MARK -> not ? "Нет метки" : "Есть метка";
+            case ITEM -> not ? "Нет предмета" : "Есть предмет";
+            case MONEY -> not ? "Мало денег" : "Есть деньги";
+            case IMPLANT -> not ? "Импланта нет" : "Имплант стоит";
+        };
+    }
+
+    private Component describe(Condition condition) {
+        Component kind = Component.text(kind(condition.kind(), condition.not()));
+        return switch (condition.kind()) {
+            case MET, IMPLANT -> kind;
+            case TALKED -> Component.text((condition.not() ? "Не говорил с: " : "Говорил с: ")
+                    + (npcs.find(condition.value()) == null ? "NPC, которого уже нет" : label(name(condition.value()), 30)));
+            case MARK -> kind.append(Component.text(" «" + condition.value() + "»"));
+            case ITEM -> kind.append(Component.text(": ")).append(Memory.name(condition.value(), condition.amount()));
+            case MONEY -> Component.text((condition.not() ? "На счёте меньше " : "На счёте есть ") + BankManager.format(condition.amount()));
+        };
+    }
+
+    static String when(List<Condition> when) {
+        return when.isEmpty() ? "" : "\nУсловия: " + String.join(", ", when.stream().map(each -> kind(each.kind(), each.not()).toLowerCase(Locale.ROOT)
+                + (each.kind() == Kind.MARK ? " «" + each.value() + "»" : "")).toList());
+    }
+
+    /** For the tips of an answer. */
+    static String terms(Answer answer) {
+        Terms terms = answer.terms();
+        return when(terms.when()) + (terms.trades() ? "\nОбмен: " + String.join(" и ", java.util.stream.Stream.of(
+                terms.takes().nothing() ? "" : "забирает", terms.gives().nothing() ? "" : "даёт").filter(word -> !word.isEmpty()).toList()) : "")
+                + (terms.every() == 0 && terms.mark().isEmpty() && terms.forget().isEmpty() ? "" : "\nПамять: " + memory(terms));
+    }
+
+    private static Component deal(Terms terms) {
+        Component text = Component.text("Обмен: ", NamedTextColor.WHITE);
+        if (!terms.trades()) {
+            return text.append(Component.text("нет"));
+        }
+        text = terms.takes().nothing() ? text : text.append(Component.text("− ")).append(Memory.name(terms.takes()));
+        return terms.gives().nothing() ? text : text.append(Component.text(terms.takes().nothing() ? "+ " : "  + ")).append(Memory.name(terms.gives()));
+    }
+
+    private void deal(Player player, String id, String topic, int index) {
+        List<Answer> answers = npcs.card(id).topic(topic).answers();
+        if (gone(player, id) || index >= answers.size()) {
+            return;
+        }
+        Terms now = answers.get(index).terms();
+        Window window = new Window(player, "Обмен");
+        window.text("Всё происходит разом, когда игрок выбрал ответ, до слов NPC. Если у игрока чего-то нет или ему некуда положить, NPC откажет и ничего не заберёт.");
+        window.text(goods("Игрок отдаёт: ", now.takes()));
+        window.text(goods("Игрок получает: ", now.gives()));
+        window.field(MONEY, "Сколько АР забрать (уходят в казну)", Integer.toString(now.takes().money()), 7);
+        window.field(AMOUNT, "Сколько АР дать (из казны: если там пусто, NPC откажет)", Integer.toString(now.gives().money()), 7);
+        BiConsumer<Boolean, Function<Goods, Goods>> change = (takes, edit) -> npcs.update(id, card -> card.editAnswer(topic, index, answer ->
+                answer.withTerms(takes ? answer.terms().withTakes(edit.apply(answer.terms().takes())) : answer.terms().withGives(edit.apply(answer.terms().gives())))));
+        window.save = view -> {
+            change.accept(true, old -> new Goods(old.item(), old.amount(), typed(view, MONEY, old.money())));
+            change.accept(false, old -> new Goods(old.item(), old.amount(), typed(view, AMOUNT, old.money())));
+        };
+        for (boolean takes : new boolean[] {true, false}) {
+            window.accent(takes ? "Забрать то, что в руке" : "Дать то, что в руке", "Возьми в руку предмет, сколько нужно штук. Твой останется у тебя", HALF, p -> {
+                ItemStack item = p.getInventory().getItemInMainHand();
+                String copy = copy(p, item);
+                if (copy != null) {
+                    change.accept(takes, old -> new Goods(copy, item.getAmount(), old.money()));
+                }
+                deal(p, id, topic, index);
+            });
+            window.button(takes ? "Не забирать предмет" : "Не давать предмет", "", HALF, p -> {
+                change.accept(takes, old -> new Goods("", 0, old.money()));
+                deal(p, id, topic, index);
+            });
+        }
+        window.open(2, "Готово", p -> answer(p, id, topic, index));
+    }
+
+    private static Component goods(String what, Goods goods) {
+        return Component.text(what, NamedTextColor.GRAY).append((goods.nothing() ? Component.text("ничего") : Memory.name(goods)).colorIfAbsent(NamedTextColor.WHITE));
+    }
+
+    static String memory(Terms terms) {
+        List<String> parts = new ArrayList<>();
+        if (terms.every() != 0) {
+            parts.add(terms.every() == Terms.ONCE ? "один раз" : terms.every() == Terms.DAY ? "раз в сутки" : "раз в " + terms.every() + " ч");
+        }
+        if (!terms.mark().isEmpty()) {
+            parts.add("запомнит «" + terms.mark() + "»");
+        }
+        if (!terms.forget().isEmpty()) {
+            parts.add("забудет «" + terms.forget() + "»");
+        }
+        return parts.isEmpty() ? "нет" : String.join(", ", parts);
+    }
+
+    private void memory(Player player, String id, String topic, int index) {
+        List<Answer> answers = npcs.card(id).topic(topic).answers();
+        if (gone(player, id) || index >= answers.size()) {
+            return;
+        }
+        Terms now = answers.get(index).terms();
+        Window window = new Window(player, "Память");
+        window.text("Метка – короткая пометка об игроке, например «принёс деталь». Её видят все NPC: условие «Есть метка» открывает другой ответ или реплику.");
+        List<NpcOption> times = new ArrayList<>(List.of(new NpcOption("0", "сколько угодно"), new NpcOption(Integer.toString(Terms.ONCE), "один раз"),
+                new NpcOption(Integer.toString(Terms.DAY), "раз в сутки")));
+        String every = Integer.toString(now.every());
+        if (times.stream().noneMatch(option -> option.id().equals(every))) { // written into the file by hand
+            times.add(new NpcOption(every, "раз в " + every + " ч"));
+        }
+        window.input(choice(EVERY, "Выбрать можно", times, every));
+        window.field(MARK, "Запомнить метку", now.mark(), Terms.MARK_LENGTH);
+        window.field(FORGET, "Стереть метку", now.forget(), Terms.MARK_LENGTH);
+        known(window);
+        window.save = view -> npcs.update(id, card -> card.editAnswer(topic, index, answer -> answer.withTerms(answer.terms().withMemory(
+                Integer.parseInt(text(view, EVERY, every)), text(view, MARK, now.mark()), text(view, FORGET, now.forget())))));
+        window.open(1, "Готово", p -> answer(p, id, topic, index));
+    }
+
+    /** A whole number in a text field; what is no number changes nothing. */
+    private static int typed(DialogResponseView view, String key, int otherwise) {
+        String digits = text(view, key, "").replaceAll("\\s", "");
+        return digits.matches("\\d{1,7}") ? Integer.parseInt(digits) : otherwise;
+    }
+
 
     // ── route ────────────────────────────────────────────────────
 

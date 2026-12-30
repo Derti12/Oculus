@@ -13,6 +13,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import derti.oculus.Permissions;
 import derti.oculus.api.NpcOption;
+import derti.oculus.applications.npc.Held;
 import derti.oculus.applications.npc.Npc;
 import derti.oculus.applications.npc.NpcApi;
 import derti.oculus.applications.npc.NpcCard;
@@ -170,6 +171,23 @@ public final class OwnNpcCommand {
                             }
                             npcs.update(job.npc(), card -> card.withManner(card.manner().withTemper(Stance.Temper.of(wanted))));
                             return "Характер движений: " + Stance.Temper.of(wanted).label() + ".";
+                        }))))
+                .then(Commands.literal("hold").then(Commands.argument("thing", StringArgumentType.word())
+                        .suggests(suggest(context -> java.util.stream.Stream.concat(Held.Kind.OPTIONS.stream().map(NpcOption::id), java.util.stream.Stream.of("mine"))))
+                        .executes(run((context, job) -> {
+                            String wanted = string(context, "thing");
+                            if (wanted.equals("mine")) {
+                                String problem = npcs.give(job.npc(), job.player());
+                                return problem != null ? problem : "Теперь у него в руках такой же предмет, как у тебя.";
+                            }
+                            if (Held.Kind.OPTIONS.stream().noneMatch(option -> option.id().equals(wanted))) {
+                                return "Такого предмета нет. Есть: " + String.join(", ", Held.Kind.OPTIONS.stream().map(NpcOption::id).toList()) + " и mine – из твоей руки.";
+                            }
+                            if (wanted.equals(Held.Kind.OWN.id()) && npcs.card(job.npc()).manner().held().item().isEmpty()) {
+                                return "Своего предмета у него ещё нет: возьми предмет в руку и введи /onpc hold mine.";
+                            }
+                            npcs.update(job.npc(), card -> card.withManner(card.manner().withHeld(card.manner().held().with(Held.Kind.of(wanted)))));
+                            return "В руках: " + Held.Kind.of(wanted).label() + ".";
                         }))))
                 .then(Commands.literal("shift").then(Commands.argument("forward", IntegerArgumentType.integer(-Stance.Manner.SHIFT_MAX, Stance.Manner.SHIFT_MAX))
                         .then(Commands.argument("up", IntegerArgumentType.integer(-Stance.Manner.SHIFT_MAX, Stance.Manner.SHIFT_MAX)).executes(run((context, job) -> {

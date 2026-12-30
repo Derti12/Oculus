@@ -19,6 +19,7 @@ import derti.oculus.storage.NpcStorage;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -64,6 +65,7 @@ import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 import org.jspecify.annotations.Nullable;
 
@@ -619,6 +621,20 @@ public final class NpcManager implements Listener {
     }
 
     /** The stance he cannot take well where he is: there is no wall or no edge. */
+    /** A copy of what the player has in the hand; it stays there. @return what is wrong, or null */
+    public @Nullable String give(String id, Player from) {
+        ItemStack item = from.getInventory().getItemInMainHand();
+        if (item.isEmpty()) {
+            return "Возьми в руку предмет, который дать NPC.";
+        }
+        String copy = Base64.getEncoder().encodeToString(item.asOne().serializeAsBytes());
+        if (copy.length() > Held.ITEM_LENGTH) {
+            return "В этом предмете слишком много данных. Возьми такой же, но пустой.";
+        }
+        update(id, card -> card.withManner(card.manner().withHeld(Held.own(copy))));
+        return null;
+    }
+
     @Nullable Stance misplaced(String id) {
         NpcFigure figure = figure(id);
         return figure == null || figure.busy() ? null : figure.misplaced();

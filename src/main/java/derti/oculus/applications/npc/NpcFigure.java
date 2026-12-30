@@ -8,6 +8,7 @@ import derti.oculus.config.NpcSettings;
 import derti.oculus.hud.ResourcePackTracker;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -18,8 +19,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import derti.oculus.config.SoundSpec;
 import org.bukkit.World;
+import org.bukkit.block.data.type.Lantern;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
@@ -62,6 +67,8 @@ final class NpcFigure {
     private static final int LINGERS = 75;
     /** Between two things he does in his stance. */
     private static final int BORED = 7 * SECOND;
+    /** Between two times he drinks, turns a page or whatever is done with what he holds. */
+    private static final int THIRST = 9 * SECOND;
     /** Ticks for one of them. */
     private static final double ACT = 90;
     /** Height of the box that catches clicks when he sits. */
@@ -101,7 +108,7 @@ final class NpcFigure {
     /** Instead of {@link #pose} for the one who moves in his own way. */
     private @Nullable MerchantPose owl;
     /** What the clients have; tiny changes are not worth a packet. */
-    private final Map<ItemDisplay, Sent> sent = new HashMap<>();
+    private final Map<Display, Sent> sent = new HashMap<>();
     private @Nullable ItemDisplay tool;
     private @Nullable Mannequin plain;
     private @Nullable Interaction box;
@@ -149,6 +156,16 @@ final class NpcFigure {
     /** How far he is from his place: forward and up, in pixels. */
     private double shiftZ;
     private double shiftY;
+    /** What he has in his hand or pocket now; another thing is taken only when this one is away. */
+    private Held held = Held.NOTHING;
+    private @Nullable Display thing;
+    /** 0 in the pocket, 1 in the hand; ticks it stays in the pocket though nobody talks to him. */
+    private double grip;
+    private int pocketed;
+    /** Ticks he has been using it, below zero: he does not; ticks until then; how much he looks at it by himself. */
+    private double used = -1;
+    private int thirst;
+    private double eyes;
     /** Players he talks to; he looks at the first one. */
     private final List<Player> partners = new ArrayList<>();
 
@@ -322,14 +339,18 @@ final class NpcFigure {
         return !plainly() && stance != Stance.STAND && risen < 1;
     }
 
-    /** Whether he is on his feet and may begin to talk or to walk. */
+    /** Whether he is on his feet, has put away what he held and may begin to talk. */
     boolean risen() {
+        return stands() && (grip <= 0 || held.kind().stays() || !present());
+    }
+
+    private boolean stands() {
         return !down() || stance.upright || !present();
     }
 
     /** Ticks until then, about. */
     int rises() {
-        return risen() ? 0 : (int) Math.ceil(stance.rise * (1 - risen));
+        return risen() ? 0 : (int) Math.ceil(Math.max(stands() ? 0 : stance.rise * (1 - risen), held.kind().stays() ? 0 : grip * HeldPose.REACH));
     }
 
     /** For somebody who wants to lead him somewhere: gets him up. @return whether he can go */
@@ -432,7 +453,115 @@ final class NpcFigure {
         shiftZ += (shift[0] - shiftZ) * part;
         shiftY += (shift[1] - shiftY) * part;
         follow();
-        return risen();
+        return stands();
+    }
+
+    // ── what he holds ────────────────────────────────────────────
+
+    /** His hands stay empty for at least so many ticks. */
+    void pocket(int ticks) {
+        pocketed = Math.max(pocketed, ticks);
+    }
+
+    /** Whether he wants to have it in his hand. */
+    private boolean holds() {
+        return held.equals(wantedThing()) && (held.kind().stays() || partners.isEmpty() && pocketed <= 0 && (preview == 0 || StancePose.seated(gesture)));
+    }
+
+    private Held wantedThing() {
+        return plainly() ? Held.NOTHING : manner.held();
+    }
+
+    /** A tick of taking it out, using it and putting it away. */
+    private void handle(NpcSettings settings) {
+        if (partners.isEmpty() && pocketed > 0) {
+            pocketed--;
+        }
+        if (grip <= 0 && !held.equals(wantedThing())) {
+            take();
+        }
+        if (held.kind() == Held.Kind.NONE) {
+            return;
+        }
+        boolean holds = holds();
+        grip = Math.clamp(grip + (holds ? 1.0 : -1.0) / HeldPose.REACH, 0, 1);
+        eyes += ((sees || walks() || gesture != Gesture.STAND ? 0 : 1) - eyes) * 0.12;
+        boolean free = holds && grip >= 1 && partners.isEmpty() && gesture == Gesture.STAND && !walks() && (risen <= 0 || !down());
+        if (!free) {
+            used = -1;
+        } else if (used >= 0) {
+            used += manner.temper().speed;
+            used = used >= held.kind().use ? -1 : used;
+        } else if (settings.idle() && act < 0 && --thirst <= 0) {
+            used = 0;
+            thirst = held.kind().use + (int) (THIRST * manner.temper().pause * ThreadLocalRandom.current().nextDouble(0.6, 1.5));
+        }
+        if (plain != null) {
+            ItemStack shown = grip > 0.5 ? thing(held) : ItemStack.empty();
+            if (!plain.getEquipment().getItemInMainHand().equals(shown)) {
+                plain.getEquipment().setItemInMainHand(shown, true);
+            }
+        }
+    }
+
+    /** Puts the thing he shall have into his pocket. */
+    private void take() {
+        if (thing != null) {
+            entities.remove(thing);
+            sent.remove(thing);
+            thing.remove();
+            thing = null;
+        }
+        if (plain != null) {
+            plain.getEquipment().setItemInMainHand(null, true);
+        }
+        held = wantedThing();
+        used = -1;
+        thirst = ThreadLocalRandom.current().nextInt(SECOND * 2, THIRST);
+        if (held.kind() == Held.Kind.NONE || shown == null) {
+            return;
+        }
+        boolean lamp = held.kind() == Held.Kind.LANTERN;
+        Class<? extends Display> body = lamp ? BlockDisplay.class : ItemDisplay.class;
+        thing = shown.getWorld().spawn(shown, body, created -> {
+            created.setVisibleByDefault(false);
+            created.setPersistent(false);
+            created.setTeleportDuration(STEP_GLIDE);
+            created.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(), new Quaternionf()));
+            if (created instanceof BlockDisplay block) {
+                Lantern lantern = (Lantern) Material.LANTERN.createBlockData();
+                lantern.setHanging(true);
+                block.setBlock(lantern);
+                block.setBrightness(new Display.Brightness(15, 15));
+            } else if (created instanceof ItemDisplay item) {
+                item.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.THIRDPERSON_RIGHTHAND);
+                item.setItemStack(thing(held));
+            }
+        });
+        entities.add(thing);
+    }
+
+    private static ItemStack thing(Held held) {
+        return switch (held.kind()) {
+            case NONE -> ItemStack.empty();
+            case BOTTLE -> new ItemStack(Material.HONEY_BOTTLE);
+            case BOOK -> new ItemStack(Material.BOOK);
+            case ROD -> new ItemStack(Material.FISHING_ROD);
+            case TOOL -> new ItemStack(Material.IRON_PICKAXE);
+            case LANTERN -> new ItemStack(Material.LANTERN);
+            case BREAD -> new ItemStack(Material.BREAD);
+            case OWN -> {
+                try {
+                    yield ItemStack.deserializeBytes(Base64.getDecoder().decode(held.item()));
+                } catch (RuntimeException broken) { // from a newer version of the game or written by hand
+                    yield new ItemStack(Material.BARRIER);
+                }
+            }
+        };
+    }
+
+    private double using() {
+        return used < 0 ? -1 : used / held.kind().use;
     }
 
     /** Begins with it, once he looks the right way. */
@@ -467,7 +596,7 @@ final class NpcFigure {
             }
             return;
         }
-        if (!settings.idle() || gesture != Gesture.STAND || --patience > 0) {
+        if (!settings.idle() || gesture != Gesture.STAND || used >= 0 || --patience > 0) {
             return;
         }
         ThreadLocalRandom random = ThreadLocalRandom.current();
@@ -555,6 +684,8 @@ final class NpcFigure {
             parts.put(part, model(feet, skins.item(models, part), part == Part.BODY));
         }
         tool = model(feet, null, false); // in the pocket
+        take();
+        grip = thing != null && holds() ? 1 : 0;
         if (host == null) {
             plain = feet.getWorld().spawn(feet, Mannequin.class, created -> {
                 created.setVisibleByDefault(false);
@@ -612,6 +743,9 @@ final class NpcFigure {
         guests.clear();
         focus = null;
         tool = null;
+        thing = null;
+        held = Held.NOTHING;
+        grip = 0;
         plain = null;
         box = null;
     }
@@ -630,6 +764,7 @@ final class NpcFigure {
                 see(player, display, pack);
             }
             see(player, tool, pack);
+            see(player, thing, pack);
             see(player, plain, !pack);
             if (host != null) {
                 see(player, host, !pack);
@@ -675,6 +810,7 @@ final class NpcFigure {
         patience = settings.idleAfter() * 20;
         awake = patience;
         stay(LINGERS);
+        pocket(LINGERS);
         guests.add(player.getUniqueId());
         around.add(player.getUniqueId());
         nodded.put(player.getUniqueId(), time);
@@ -769,6 +905,7 @@ final class NpcFigure {
             age = 0;
         }
         boolean ready = live(settings);
+        handle(settings);
         Player partner = partners.isEmpty() ? null : partners.getFirst();
         if (partner == null && walks()) {
             patience = settings.idleAfter() * SECOND;
@@ -792,7 +929,7 @@ final class NpcFigure {
             }
         } else if (partner == null && gesture == Gesture.STAND && awake <= 0 && night(settings)) {
             perform(Gesture.SLEEP);
-        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down()) {
+        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down() && used < 0) {
             patience--;
             if (patience <= 0) {
                 Gesture[] bored = owl != null
@@ -800,6 +937,9 @@ final class NpcFigure {
                                 Gesture.VIAL, Gesture.TILT, Gesture.WRAP, Gesture.KNOCK, Gesture.HANDS, Gesture.STRETCH}
                         : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
                 ThreadLocalRandom random = ThreadLocalRandom.current();
+                if (grip > 0) {
+                    bored = new Gesture[] {Gesture.LOOK_AROUND}; // his hands are full
+                }
                 perform(bored[random.nextInt(bored.length)]);
                 patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4) * (owl != null ? RESTLESS : manner.temper().pause));
             }
@@ -932,11 +1072,21 @@ final class NpcFigure {
             turnPlain();
             return;
         }
-        pose.approach(wanted());
+        NpcPose wanted = wanted();
+        HeldPose.apply(wanted, held.kind(), grip, using(), clock, eyes);
+        pose.approach(wanted);
         boolean free = gesture == Gesture.STAND || gesture == Gesture.NOD;
         NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : pose;
+        if (walks() && held.kind().steady()) {
+            HeldPose.arms(now, held.kind(), grip, -1, clock);
+        }
         int glide = walks() && ticks > 0 ? STEP_GLIDE : ticks;
         parts.forEach((part, display) -> put(display, moved(now.place(part, yaw)), build.scale(part), glide));
+        if (thing != null) {
+            boolean lamp = held.kind() == Held.Kind.LANTERN;
+            float size = lamp ? HeldPose.lampSize(grip) : HeldPose.size(grip) * build.scale;
+            put(thing, moved(lamp ? HeldPose.lamp(now, yaw, clock, HeldPose.size(grip)) : HeldPose.item(now, yaw)), size, glide);
+        }
         float out = (float) NpcPose.toolOut(gesture, age) * TOOL;
         if (tool != null && out > 0) {
             boolean hidden = tool.getItemStack().isEmpty();
@@ -965,7 +1115,7 @@ final class NpcFigure {
         }
     }
 
-    private void put(ItemDisplay display, NpcPose.Placed placed, float scale, int ticks) {
+    private void put(Display display, NpcPose.Placed placed, float scale, int ticks) {
         Sent last = sent.get(display);
         if (last != null && last.near(placed, scale)) {
             return;

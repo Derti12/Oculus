@@ -59,13 +59,13 @@ record Seat(double sitZ, double sitY, double standZ, double standY, boolean clim
         Vector way = way(home.getYaw());
         return switch (manner.stance()) {
             case STAND, GUARD, CROSSED -> new Seat(z, y, z, y, false, true);
-            case GROUND, SQUAT, MEDITATE -> new Seat(z, y, 0, 0, false, true);
+            case GROUND, SQUAT, MEDITATE -> new Seat(z, y, 0, floor(world, home, way, 0, y), false, true);
             case WALL -> {
                 double chest = wall(world, home, way, 1.1);
                 double hips = wall(world, home, way, 0.6);
                 boolean found = chest <= BEHIND;
                 double place = found ? StancePose.WALL - Math.min(chest, hips) / PIXEL : 0;
-                yield new Seat(place + z, y, place + z, 0, false, found);
+                yield new Seat(place + z, y, place + z, floor(world, home, way, place + z, y), false, found);
             }
             case EDGE -> edge(world, home, way, z, y);
         };
@@ -103,9 +103,23 @@ record Seat(double sitZ, double sitY, double standZ, double standY, boolean clim
                     return new Seat(sit + z, y, ahead / PIXEL + BEFORE, -deep / PIXEL, false, true);
                 }
             }
-            return new Seat(sit + z, y, sit + StancePose.CLIMBED, 0, true, true);
+            return new Seat(sit + z, y, sit + StancePose.CLIMBED, floor(world, home, way, sit + StancePose.CLIMBED, y), true, true);
         }
-        return new Seat(z, y, z + StancePose.CLIMBED, 0, true, false);
+        return new Seat(z, y, z + StancePose.CLIMBED, floor(world, home, way, z + StancePose.CLIMBED, y), true, false);
+    }
+
+    /**
+     * Where his feet are when he gets up there. Who was put above the ground and moved down to it must not rise into
+     * the air again. All in pixels, @param y how far up he was moved
+     */
+    private static double floor(World world, Location home, Vector way, double z, double y) {
+        if (y >= 0) {
+            return 0;
+        }
+        double above = 0.1;
+        Location from = home.clone().add(way.clone().multiply(z * PIXEL)).add(0, above, 0);
+        RayTraceResult hit = world.rayTraceBlocks(from, new Vector(0, -1, 0), above - y * PIXEL + 0.05, FluidCollisionMode.NEVER, true);
+        return hit == null ? y : Math.min(0, (hit.getHitPosition().getY() - home.getY()) / PIXEL);
     }
 
     /** The same for somebody who sits down from another place than where he gets up. */

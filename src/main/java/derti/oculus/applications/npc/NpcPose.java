@@ -171,6 +171,11 @@ final class NpcPose {
         ahead = forward;
     }
 
+    /** How much lower than on his feet his hips are, below zero, in pixels. */
+    double lift() {
+        return lift;
+    }
+
     float[] of(Part part) {
         return angles[part.ordinal()];
     }
@@ -519,7 +524,7 @@ final class NpcPose {
         mix(Part.RIGHT_FOREARM, part, -24, 0, 0);
     }
 
-    private void mix(Part part, double share, double x, double y, double z) {
+    void mix(Part part, double share, double x, double y, double z) {
         float[] joint = of(part);
         set(part, mix(joint[0], x, share), mix(joint[1], y, share), mix(joint[2], z, share));
     }

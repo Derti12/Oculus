@@ -65,6 +65,7 @@ public final class NpcEditor {
     private static final String STYLE = "style";
     private static final String STANCE = "stance";
     private static final String TEMPER = "temper";
+    private static final String HELD = "held";
     private static final String FORWARD = "forward";
     private static final String UP = "up";
     private static final String REPLY = "reply";
@@ -292,7 +293,7 @@ public final class NpcEditor {
         int answers = card.topics().values().stream().mapToInt(topic -> topic.answers().size()).sum();
         window.text("Реплик: " + lines + " · ответов: " + answers + " · тем: " + card.topicNames().size() + "\nМаршрут: "
                 + (card.route().points().isEmpty() ? "нет" : card.route().points().size() + " точек, " + (card.route().on() ? "ходит" : "стоит"))
-                + "\nПоза: " + card.manner().stance().label() + "\nСкин: " + label(Skins.label(card.look()), LABEL) + " · зум камеры: " + card.zoom() + "%\nПлашки диалога: " + card.style().label());
+                + "\nПоза: " + card.manner().stance().label() + holds(card) + "\nСкин: " + label(Skins.label(card.look()), LABEL) + " · зум камеры: " + card.zoom() + "%\nПлашки диалога: " + card.style().label());
         window.accent("Карта диалога", "Все ветки сразу: реплики, ответы и куда они ведут. Всё меняется прямо там", HALF, p -> map(p, id, NpcCard.START));
         window.accent("Диалог списком", "То же самое по одной теме, без картинок", HALF, p -> {
             views.remove(p);
@@ -393,12 +394,14 @@ public final class NpcEditor {
         }
         window.input(choice(STANCE, "Поза", Stance.OPTIONS, now.stance().id()));
         window.input(choice(TEMPER, "Характер движений", Stance.Temper.OPTIONS, now.temper().id()));
+        window.input(choice(HELD, "В руках", now.held().options(), now.held().kind().id()));
         int most = Stance.Manner.SHIFT_MAX;
         window.range(FORWARD, "Сдвиг вперёд, см", -most, most, 5, now.forward());
         window.range(UP, "Сдвиг вверх, см", -most, most, 5, now.up());
-        window.text("Стену за спиной и край блока он находит сам, сдвиг нужен только для поправки. В блоке 100 см.\nПеред разговором он встаёт, потом возвращается в позу.");
+        window.text("Стену за спиной и край блока он находит сам, сдвиг нужен только для поправки. В блоке 100 см.\nПеред разговором он встаёт и убирает предмет (кроме фонаря), потом возвращается в позу.");
         window.save = view -> npcs.update(id, old -> old.withManner(new Stance.Manner(Stance.of(text(view, STANCE, now.stance().id())),
-                Stance.Temper.of(text(view, TEMPER, now.temper().id())), number(view, FORWARD, now.forward()), number(view, UP, now.up()))));
+                Stance.Temper.of(text(view, TEMPER, now.temper().id())), number(view, FORWARD, now.forward()), number(view, UP, now.up()),
+                old.manner().held().with(Held.Kind.of(text(view, HELD, now.held().kind().id()))))));
         window.accent("Применить", "Окно останется открытым", HALF, p -> pose(p, id));
         window.accent("Применить и посмотреть", "Окно закроется", HALF, p -> {
             p.closeDialog();
@@ -407,7 +410,19 @@ public final class NpcEditor {
                 note(p, missing == Stance.WALL ? "Сзади него нет стены: поставь его к ней спиной." : "Перед ним нет края: поставь его на блок лицом к краю.");
             }
         });
+        window.button("Взять из моей руки", "NPC получит копию предмета, который ты держишь. Твой останется у тебя", HALF, p -> {
+            String problem = npcs.give(id, p);
+            if (problem != null) {
+                note(p, problem);
+            }
+            pose(p, id);
+        });
         window.open(2, "Назад", p -> look(p, id));
+    }
+
+    private static String holds(NpcCard card) {
+        Held.Kind kind = card.manner().held().kind();
+        return kind == Held.Kind.NONE ? "" : " · в руках: " + kind.label().toLowerCase(Locale.ROOT);
     }
 
     private static DialogInput choice(String key, String label, List<NpcOption> options, String now) {

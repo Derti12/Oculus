@@ -93,7 +93,7 @@ public enum Stance {
      *
      * @param forward hundredths of a block, on top of the place that was found by itself; the same for {@code up}
      */
-    public record Manner(Stance stance, Temper temper, int forward, int up) {
+    public record Manner(Stance stance, Temper temper, int forward, int up, Held held) {
 
         public static final int SHIFT_MAX = 100;
         public static final Manner USUAL = new Manner(STAND, Temper.USUAL, 0, 0);
@@ -103,16 +103,24 @@ public enum Stance {
             up = Math.clamp(up, -SHIFT_MAX, SHIFT_MAX);
         }
 
+        public Manner(Stance stance, Temper temper, int forward, int up) {
+            this(stance, temper, forward, up, Held.NOTHING);
+        }
+
+        public Manner withHeld(Held other) {
+            return new Manner(stance, temper, forward, up, other);
+        }
+
         public Manner withStance(Stance other) {
-            return new Manner(other, temper, forward, up);
+            return new Manner(other, temper, forward, up, held);
         }
 
         public Manner withTemper(Temper other) {
-            return new Manner(stance, other, forward, up);
+            return new Manner(stance, other, forward, up, held);
         }
 
         public Manner withShift(int ahead, int above) {
-            return new Manner(stance, temper, ahead, above);
+            return new Manner(stance, temper, ahead, above, held);
         }
     }
 }

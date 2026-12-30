@@ -587,6 +587,10 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
             pose.put("temper", manner.temper().id());
             pose.put("forward", manner.forward());
             pose.put("up", manner.up());
+            if (manner.held().kind() != Held.Kind.NONE) {
+                pose.put("held", manner.held().kind().id());
+            }
+            put(pose, "item", manner.held().item().isEmpty() ? null : manner.held().item());
             entry.put("pose", pose);
         }
         if (!route.equals(Route.NONE)) {
@@ -724,7 +728,8 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         }
         return new NpcCard(flag(entry, "mechanic", true), text(entry, "name"), look, (int) number(entry, "zoom", ZOOM_USUAL), route, topics,
                 TalkStyle.of(text(entry, "style")), entry.get("pose") instanceof Map<?, ?> pose ? new Stance.Manner(Stance.of(text(pose, "stance")),
-                Stance.Temper.of(text(pose, "temper")), (int) number(pose, "forward", 0), (int) number(pose, "up", 0)) : Stance.Manner.USUAL);
+                Stance.Temper.of(text(pose, "temper")), (int) number(pose, "forward", 0), (int) number(pose, "up", 0),
+                new Held(Held.Kind.of(text(pose, "held")), text(pose, "item"))) : Stance.Manner.USUAL);
     }
 
     private static @Nullable Spot readSpot(@Nullable Object value) {

@@ -17,7 +17,9 @@ import org.bukkit.util.Vector;
 final class TalkCamera {
 
     /** WIDE: both from the side; FACE: the player; the others show the mechanic, SHOULDER from behind the player. */
-    enum Shot { EYES, WIDE, FACE, NPC, CLOSE, SHOULDER }
+    enum Shot { EYES, WIDE, FACE, NPC, CLOSE, SHOULDER,
+        /** One of the places of {@link TossScene}. */
+        SCENE }
 
     /**
      * How somebody is shown who may be much bigger than the player. Distances in blocks, heights above his feet.
@@ -61,6 +63,11 @@ final class TalkCamera {
     private final Location npc;
     private final Location close;
     private final Location shoulder;
+    /** From the player to the mechanic, and the side of the cameras. */
+    private final Vector way;
+    private final Vector open;
+    private Location scene;
+    private boolean still;
     /** The nearest the camera may come to a head, and to the middle between two people compared with the usual. */
     private static final double NEAREST = 0.95;
     private static final double NEAREST_CLOSE = 0.72;
@@ -106,6 +113,9 @@ final class TalkCamera {
         this.npc = mechanic(npc, way, open, 30, frame.distance, frame.look, frame.rise, wide);
         close = mechanic(npc, way, open, 20, frame.close, frame.face, frame.rise, wide);
         shoulder = shoulder(feet, npc.clone().add(0, frame.look, 0), way, open, this.npc);
+        this.way = way;
+        this.open = open;
+        scene = eyes;
         from = start;
         to = start;
         display = start.getWorld().spawn(start, ItemDisplay.class, created -> {
@@ -226,8 +236,9 @@ final class TalkCamera {
             case NPC -> npc;
             case CLOSE -> close;
             case SHOULDER -> shoulder;
+            case SCENE -> scene;
         };
-        if (percent == NpcCard.ZOOM_USUAL || from == Shot.EYES || from == Shot.FACE) { // the menu fits only one place
+        if (percent == NpcCard.ZOOM_USUAL || from == Shot.EYES || from == Shot.FACE || from == Shot.SCENE) { // the menu fits only one place
             return place;
         }
         boolean both = place == wide;
@@ -256,6 +267,7 @@ final class TalkCamera {
         fromEyes = shot == Shot.EYES;
         shot = next;
         to = zoomed(next, percent);
+        still = false;
         cut = next != Shot.EYES && !fromEyes && Math.abs(Location.normalizeYaw(to.getYaw() - from.getYaw())) > CUT;
         glideAge = 0;
         glideTicks = cut ? 2 : ticks;
@@ -263,6 +275,68 @@ final class TalkCamera {
         if (cut) {
             display.setTeleportDuration(0); // the client must know it before the jump
         }
+    }
+
+    // ── a scene ──────────────────────────────────────────────────
+
+    /** Is there at once. @param drifts whether it goes on slowly then */
+    void cut(Location place, boolean drifts) {
+        scene(place, 2, !drifts);
+        cut = true;
+        display.setTeleportDuration(0);
+    }
+
+    void glide(Location place, int ticks) {
+        scene(place, ticks, true);
+        cut = false;
+        display.setTeleportDuration(LAG);
+    }
+
+    private void scene(Location place, int ticks, boolean stays) {
+        from = now();
+        fromEyes = false;
+        shot = Shot.SCENE;
+        zoom = NpcCard.ZOOM_USUAL;
+        scene = place;
+        to = place;
+        still = stays;
+        glideAge = 0;
+        glideTicks = ticks;
+        driftAge = 0;
+    }
+
+    Vector way() {
+        return way.clone();
+    }
+
+    Location both() {
+        return wide.clone();
+    }
+
+    /** Both, from farther away. */
+    Location approach() {
+        return zoomed(Shot.WIDE, NpcCard.ZOOM_MIN);
+    }
+
+    /** The other one alone; the player is not in the picture. */
+    Location merchant() {
+        return mechanic(npcFeet, way, open, 44, frame.distance, frame.look, frame.rise, npc);
+    }
+
+    /** The whole player, a little from the front. */
+    Location catching() {
+        return mechanic(feet, way.clone().multiply(-1), open, 50, 2.3, 1.2, 0.1, wide);
+    }
+
+    /** As the player sees it. */
+    Location own(Vector aim) {
+        Location place = feet.clone().add(way.clone().multiply(0.12)).add(0, EYES, 0);
+        place.setDirection(aim.clone().subtract(place.toVector()));
+        return exact(place);
+    }
+
+    Vector eyesOfOther() {
+        return npcFeet.toVector().setY(npcFeet.getY() + frame.head);
     }
 
     void tick() {
@@ -290,7 +364,7 @@ final class TalkCamera {
 
     /** What hangs in front of the camera is only right while it stands still, and that is only in the shot of the player. */
     private boolean drifts() {
-        return shot != Shot.EYES && shot != Shot.FACE && driftAge < DRIFT_TICKS;
+        return shot != Shot.EYES && shot != Shot.FACE && !still && driftAge < DRIFT_TICKS;
     }
 
     private Location now() {

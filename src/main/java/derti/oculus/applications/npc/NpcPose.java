@@ -93,7 +93,9 @@ final class NpcPose {
          * When he is hit: the head slowly turns upside down; spreads his wings and hisses; a blow with the crook; is calm again. */
         LOOM(PEER), BOW(66, true, CHEST), TILT(84, true, THINK), VIAL(120, THINK), KNOCK(58, NOD), WRAP(110, CROSSED), UNVEIL(OPEN),
         RUFFLE(34, true, SCRATCH), SWIVEL(84, LOOK_AROUND), BOB(56, true, PEER), GROAN(76, STRETCH),
-        SCORN(64, true, PEER), THREAT(70, true, REFUSE), STRIKE(28, true, POINT), SOOTHE(86, CROSSED);
+        SCORN(64, true, PEER), THREAT(70, true, REFUSE), STRIKE(28, true, POINT), SOOTHE(86, CROSSED),
+        /** Takes something from under his wing and throws it to the player. */
+        TOSS(92, true, POINT);
 
         final int ticks;
         /** What a human does instead; {@code null}: the same. */

@@ -100,6 +100,23 @@ public final class OwnNpcCommand {
         return copy == null ? card : Goods.mushroom(card, copy, mycelium.settings().mushroomPrice());
     }
 
+    /** Never to anybody else, whoever is selected: it would take the place of what a mechanic can do. */
+    private String goods(Player player) {
+        String selected = work(player).npc;
+        Npc merchant = selected != null && npcs.find(selected) != null && npcs.card(selected).isMerchant()
+                ? npcs.find(selected) : npcs.nearest(player.getLocation(), REACH, NpcCard::isMerchant);
+        if (merchant == null) {
+            return "Рядом (до " + REACH + " блоков) нет торговца. Поставить нового, сразу с товаром: /onpc merchant.";
+        }
+        select(player, merchant);
+        NpcCard before = npcs.card(merchant.id());
+        if (withMushroom(before) == before) {
+            return "Не добавил: у торговца «" + npcs.name(merchant) + "» тема «товар» уже есть или для вопроса нет места.";
+        }
+        npcs.update(merchant.id(), this::withMushroom);
+        return "Торговец «" + npcs.name(merchant) + "» теперь продаёт синий гриб. Цена и слова – в его диалоге, тема «товар».";
+    }
+
     private static boolean allowed(CommandSourceStack source) {
         return source.getSender().hasPermission(Permissions.NPC_ADMIN);
     }
@@ -121,14 +138,7 @@ public final class OwnNpcCommand {
                     select(player, npcs.create(player.getLocation(), mycelium.settings().enabled() ? withMushroom(NpcCard.merchant()) : NpcCard.merchant()));
                     return "Торговец на месте и выбран. Поговорить – ПКМ, настроить – присядь и ПКМ.";
                 }))
-                        .then(Commands.literal("goods").executes(run((context, job) -> {
-                            NpcCard before = npcs.card(job.npc());
-                            if (withMushroom(before) == before) {
-                                return "Не добавил: тема «товар» у него уже есть или для вопроса нет места.";
-                            }
-                            npcs.update(job.npc(), this::withMushroom);
-                            return "Теперь он продаёт синий гриб. Цена и слова – в его диалоге, тема «товар».";
-                        }))))
+                        .then(Commands.literal("goods").executes(context -> withPlayer(context, this::goods))))
                 .then(Commands.literal("list").executes(context -> withPlayer(context, this::list)))
                 .then(Commands.literal("select")
                         .executes(context -> withPlayer(context, player -> select(player, npcs.nearest(player.getLocation(), REACH))))

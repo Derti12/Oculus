@@ -3,6 +3,7 @@ package derti.oculus.applications.npc;
 import com.destroystokyo.paper.ClientOption;
 import derti.oculus.api.ActionResult;
 import derti.oculus.api.CloseReason;
+import derti.oculus.api.NpcSkin;
 import derti.oculus.api.OculusNpcApi;
 import derti.oculus.applications.bank.BankManager;
 import derti.oculus.applications.npc.NpcPose.Gesture;
@@ -156,14 +157,23 @@ final class Conversation {
     private boolean installed;
     private int age;
     private int clickedAt;
+    private final SkinLibrary skins;
+    /** The player's skin for {@link TossScene}, asked for in time; empty: nobody here throws anything. */
+    private final String models;
+    private @Nullable TossScene scene;
+    /** What comes after it, and what the player is told then. */
+    private Runnable afterScene = () -> { };
+    private @Nullable Terms untold;
     private boolean forward;
     private boolean backward;
     private boolean jump;
     private boolean sneak;
 
     Conversation(JavaPlugin plugin, Player player, NpcFigure figure, NpcCard card, Location npcFeet, NpcSettings settings,
-                 Workshop workshop, ActionBar actionBar, CameraPackets packets, boolean pack, Consumer<Terms> dealt) {
+                 Workshop workshop, ActionBar actionBar, CameraPackets packets, boolean pack, SkinLibrary skins, Consumer<Terms> dealt) {
         this.dealt = dealt;
+        this.skins = skins;
+        models = pack && figure.build() == NpcPose.Build.MERCHANT ? skins.wear(skin(player)) : "";
         this.plugin = plugin;
         this.player = player;
         this.figure = figure;
@@ -683,11 +693,46 @@ final class Conversation {
             return;
         }
         workshop.memory().remember(player, terms);
+        Runnable then = () -> play(said(answer.reply()), id, answer);
+        if (tosses(terms)) {
+            untold = terms;
+            afterScene = then;
+            clearScreen();
+            actionBar.held(player, Component.empty());
+            scene = new TossScene(plugin, player, figure, camera, skins, skins.ready(models) ? models : SkinLibrary.USUAL,
+                    Memory.item(terms.gives().item()), stood, settings);
+            return;
+        }
         if (terms.trades()) {
             play(settings.plate());
             dealt.accept(terms);
         }
-        play(said(answer.reply()), id, answer);
+        then.run();
+    }
+
+    // ── the merchant throws what was bought ──────────────────────
+
+    private boolean tosses(Terms terms) {
+        return !models.isEmpty() && settings.cameraMoves() && !terms.gives().item().isEmpty() && figure.minds(player) && figure.fist() != null;
+    }
+
+    private static NpcSkin skin(Player player) {
+        return player.getPlayerProfile().getProperties().stream().filter(property -> property.getName().equals("textures")).findFirst()
+                .map(property -> new NpcSkin(property.getValue(), null, Skins.slim(property.getValue()))).orElse(NpcSkin.DEFAULT);
+    }
+
+    /** Also when the player leaves in the middle: they have paid already. */
+    private void endScene() {
+        if (scene == null) {
+            return;
+        }
+        scene.remove();
+        scene = null;
+        if (untold != null) {
+            twin.getEquipment().setItemInMainHand(Memory.item(untold.gives().item()), true);
+            dealt.accept(untold);
+            untold = null;
+        }
     }
 
     /** All lines were said. @param answer that they belong to; {@code null}: to the topic itself */
@@ -900,6 +945,7 @@ final class Conversation {
     }
 
     void leave(CloseReason why) {
+        endScene();
         reason = why;
         lines.clear();
         line = null;
@@ -930,7 +976,7 @@ final class Conversation {
         if (stood != came && age >= STEP_AT && age <= STEP_AT + STEP_TICKS) {
             stepBack();
         }
-        boolean inside = camera.insideHead(twin.getLocation());
+        boolean inside = scene != null || camera.insideHead(twin.getLocation());
         if (inside == twinShown) { // a head right in front of the camera is no good sight
             twinShown = !inside;
             if (twinShown) {
@@ -950,6 +996,13 @@ final class Conversation {
         }
         if (guide != null && !leaving) {
             lead();
+        }
+        if (scene != null) {
+            if (!scene.tick()) {
+                endScene();
+                afterScene.run();
+            }
+            return true;
         }
         if ((leaving || choosing ? !camera.arrived() : !camera.ready()) || !leaving && !figure.risen()) { // he gets up first
             if (!leaving && age % REFRESH == 0) {
@@ -1002,6 +1055,7 @@ final class Conversation {
 
     /** Gives the player everything back. @param connected false when they have just left the server */
     void close(boolean connected) {
+        endScene();
         clearScreen();
         figure.dismiss(player, settings);
         player.getInventory().setHeldItemSlot(slot);
@@ -1036,7 +1090,7 @@ final class Conversation {
     }
 
     private void confirm() {
-        if (leaving || !figure.risen() || (choosing ? !camera.arrived() : !camera.ready())) {
+        if (leaving || scene != null || !figure.risen() || (choosing ? !camera.arrived() : !camera.ready())) {
             return;
         }
         if (choosing) {
@@ -1085,7 +1139,10 @@ final class Conversation {
         backward = input.isBackward();
         jump = input.isJump();
         sneak = input.isSneak();
-        if (jumped) {
+        if (jumped && scene != null) {
+            endScene();
+            afterScene.run();
+        } else if (jumped) {
             confirm();
         } else if (ducked && !leaving) {
             leave(CloseReason.LEFT);

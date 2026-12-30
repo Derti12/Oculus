@@ -2049,6 +2049,10 @@ npc:
       hiss:    { key: "minecraft:entity.cat.hiss",            volume: 0.9,  pitch: 0.6 }
       swing:   { key: "minecraft:entity.player.attack.sweep", volume: 0.9,  pitch: 0.6 }
       blow:    { key: "minecraft:entity.player.attack.knockback", volume: 1.0, pitch: 0.6 }
+      # Сцена покупки: бросок, вещь отскочила от рук игрока, поймана.
+      toss:    { key: "minecraft:entity.snowball.throw",      volume: 0.7,  pitch: 0.6 }
+      fumble:  { key: "minecraft:block.fungus.hit",           volume: 0.9,  pitch: 1.0 }
+      catch:   { key: "minecraft:entity.item.pickup",         volume: 0.7,  pitch: 0.8 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы

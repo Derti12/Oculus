@@ -71,7 +71,7 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Шейдер имплантации | `post_effect/implant_blur.json` |
 | Помехи при сбое | `post_effect/glitch.json` |
 | Начало новой стадии мицелия | `post_effect/mycelium.json` |
-| Синий гриб и настойка | `textures/item/mycel/`; их показывают `warped_fungus.json` и `dragon_breath.json` в `assets/minecraft/items/` |
+| Синий гриб и настойка | `textures/item/mycel/` (`…_detail.png`; рисунки 16×16 буквами в `tools/Mycel.java`, в стиле самой игры); их показывают `warped_fungus.json` и `dragon_breath.json` в `assets/minecraft/items/` |
 
 Основной слой иконки (`vault.png`) окрашивается в цвет темы: плагин передаёт его в
 `custom_model_data` (цвет 0). Слой `_detail` сохраняет свои цвета; цвет 1 затемняет его, когда

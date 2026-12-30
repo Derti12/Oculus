@@ -542,7 +542,11 @@ public final class NpcManager implements Listener {
 
     /** The nearest one where he is now, not where he lives. */
     public @Nullable Npc nearest(Location place, double reach) {
-        return npcs.values().stream()
+        return nearest(place, reach, card -> true);
+    }
+
+    public @Nullable Npc nearest(Location place, double reach, java.util.function.Predicate<NpcCard> who) {
+        return npcs.values().stream().filter(figure -> who.test(card(figure.npc().id())))
                 .filter(figure -> place.getWorld().equals(figure.world()) && figure.feet(place.getWorld()).distance(place) <= reach)
                 .min(Comparator.comparingDouble(figure -> figure.feet(place.getWorld()).distance(place)))
                 .map(NpcFigure::npc).orElse(null);
@@ -713,7 +717,7 @@ public final class NpcManager implements Listener {
             return null;
         }
         Conversation talk = new Conversation(plugin, player, figure, card, figure.stand(player.getWorld()),
-                settings(), workshop, actionBar, packets, packs.hasOculusPack(player), terms -> dealt(player, terms));
+                settings(), workshop, actionBar, packets, packs.hasOculusPack(player), skins, terms -> dealt(player, terms));
         conversations.put(player.getUniqueId(), talk);
         return talk;
     }

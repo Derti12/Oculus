@@ -1,5 +1,9 @@
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -14,9 +18,186 @@ final class Mycel {
 
     /** From the darkest to the light of a thread. */
     private static final int[] RAMP = {0x050818, 0x0A1030, 0x101A45, 0x17275C, 0x1F3A7C, 0x2A57A6, 0x3C82CF, 0x63B5EC, 0xA6E6FF, 0xE9FBFF};
-    private static final int CAP = 0x3F7BFF;
-    private static final int SPOT = 0xBFF2FF;
-    private static final int STEM = 0xC9DBFA;
+
+    /** Drawings of 16x16 the vanilla way: few flat shades, a dark outline of the same color, light from the upper left. */
+    private static final Map<Character, Integer> COLORS = new HashMap<>();
+
+    static {
+        colors("ohlmdst", 0x141E52, 0x8CC4FF, 0x4F8DFF, 0x2F5FDC, 0x2238A0, 0xE2FAFF, 0x9FE0F5); // a cap and its spots
+        colors("gGwefk", 0x7F93CC, 0x55669F, 0xF1F3FF, 0xCBD4EF, 0x98A5CF, 0x4A5583); // under it, and the stem
+        colors("ABIW", 0x5C87C4, 0x8FB4DE, 0xD5E6F7, 0xFFFFFF); // glass
+        colors("KCc", 0x6E3216, 0xA0502B, 0xD98A5B); // a cork
+        colors("zVvXuyxb", 0xA65A12, 0xA65A12, 0xDB8A1E, 0xF7B93A, 0xF7B93A, 0xFFE08A, 0xFFE08A, 0x4F8DFF); // gold, with something blue in it
+        colors("1234", 0x0E4A55, 0x17808C, 0x2FC4C4, 0x9CF5E8);
+        colors("5678", 0x3A1A66, 0x6A36B8, 0xA066F0, 0xDCC2FF);
+        colors("jirqp", 0x2C3142, 0x525A70, 0x747C92, 0x9AA2B5, 0xC9CED9); // a cap that is far away
+        colors("PQn9", 0xF2E6C4, 0xD6C294, 0x0A1030, 0x3C82CF);
+    }
+
+    private static final String[] MUSHROOM = {
+            "................",
+            ".....ooooo......",
+            "....ohhlllooo...",
+            "....ohsslllmmo..",
+            "....Gohsslllmmo.",
+            ".....Gohlllltmo.",
+            ".....eGohllssmdo",
+            "....eewGohllsmdo",
+            "...kewfgGohlmmdo",
+            "...kwwfkgGohmmdo",
+            "..kewfk..gGohdo.",
+            "..kwwfk...gGooo.",
+            ".kewfk.....oo...",
+            ".kwefk..........",
+            "..kkk...........",
+            "................"};
+
+    private static final String[] TINCTURE = {
+            "................",
+            "............KKK.",
+            "...........KcCCK",
+            "..........AIcCK.",
+            ".........AIIBA..",
+            "......AAAIuBA...",
+            "....AAIIuuvA....",
+            "...AIWuuyuvBA...",
+            "..AIWuyyuuuvBA..",
+            "..AIuyybuuuvBA..",
+            ".AIuyyuuuuvvBA..",
+            ".AIuyuuuubvVBA..",
+            ".ABuuuuuuvvVA...",
+            "..ABvubuvvVBA...",
+            "...ABBVVVBBA....",
+            "....AAAAAAA....."};
+
+    /** Under these names among the icons. */
+    static final Map<String, String[]> ICONS = new LinkedHashMap<>();
+
+    static {
+        ICONS.put("mycel/mushroom", MUSHROOM);
+        ICONS.put("mycel/tincture", TINCTURE);
+        ICONS.put("mycel/away", Arrays.stream(MUSHROOM).map(row -> other(row, "ohlmdst", "jpqriqr")).toArray(String[]::new));
+        ICONS.put("mycel/status", new String[] {
+                "................",
+                "...ooooo........",
+                "..ohhlllooo.....",
+                "..ohsslllmmo....",
+                "..Gohsslllmmo...",
+                "...Gohlllltmo...",
+                "...eGohllssmdo..",
+                "..eewGohllsmdo..",
+                ".kewfgGohlmmdo..",
+                ".kwwfkgGohmmdo..",
+                "kewfk.1111Gdo...",
+                "kwwfk1443321o...",
+                "kwfk.12433321...",
+                ".kk..kw143321...",
+                "....kwfk1221....",
+                "....kkk..11....."});
+        ICONS.put("mycel/network", new String[] {
+                "................",
+                "..ooo...........",
+                ".ohllo...666....",
+                ".oslldo.67875...",
+                "..Golmdo687765..",
+                ".kwGosdo.567765.",
+                "kwfkGoo.k5G5765.",
+                "kfk..9.kwfk555..",
+                ".k9..9kwfk.9....",
+                "..9..99kk..9....",
+                "..99..9111.9....",
+                "...9991443199...",
+                "....9.124332....",
+                ".....kw14321....",
+                "....kwfk121.....",
+                "....kkk..1......"});
+        ICONS.put("mycel/joined", new String[] {
+                "................",
+                "..x........x....",
+                ".......333......",
+                "......34431.....",
+                ".x....344331....",
+                "......1433321.x.",
+                "......k1433321..",
+                ".....kwf14321...",
+                ".....kwfk1221...",
+                "....kwfk..11....",
+                "....kwfk........",
+                "..kkkwfkkk......",
+                ".kGGkkkkGGkk....",
+                "kGgGGGGGGGGGk...",
+                "kkkkkkkkkkkkk...",
+                "................"});
+        ICONS.put("mycel/mark", new String[] {
+                ".....ooooo......",
+                "...oohhlllooo...",
+                "..ohlllllllmmo..",
+                "..ohlnnnnnnmmo..",
+                ".ohlnn3333nnmdo.",
+                ".ohlnn344331mdo.",
+                ".ohlnnn14321mdo.",
+                ".ohlnnwf1431mdo.",
+                ".oolnwfnn11nddo.",
+                "..ohlnnnnnnmdo..",
+                "..oolmnnnnmddo..",
+                "...oolmmmmddo...",
+                "....oolmmddo....",
+                ".....oomddo.....",
+                "......oodo......",
+                ".......oo......."});
+        ICONS.put("mycel/mark_own", new String[] {
+                ".....zzzzz......",
+                "...zzxxxxxzzz...",
+                "..zxxxxxxxxXXz..",
+                "..zxxnnnnnnXXz..",
+                ".zxxnn3333nnXvz.",
+                ".zxxnn344331Xvz.",
+                ".zxxnnn14321Xvz.",
+                ".zxxnnwf1431Xvz.",
+                ".zzxnwfnn11nvvz.",
+                "..zxxnnnnnnXvz..",
+                "..zzxXnnnnXvvz..",
+                "...zzxXXXXvvz...",
+                "....zzxXXvvz....",
+                ".....zzXvvz.....",
+                "......zzvz......",
+                ".......zz......."});
+        ICONS.put("mycel/memory", new String[] {
+                "................",
+                "...ooooooooo....",
+                "..odPPPPPPPPo...",
+                "..odPPPPPPPPQo..",
+                "..odPPoooPPPQo..",
+                "..odPohlloPPQo..",
+                "..odPoslldoPQo..",
+                "..odPPGolmdoQo..",
+                "..odPkwGosdoQo..",
+                "..odkwfkGooPQo..",
+                "..odkfkPPPPPQo..",
+                "..odPkPPPPPPQo..",
+                "..odQQQQQQQQQo..",
+                "..omdddddddddo..",
+                "...oooooooooo...",
+                "................"});
+    }
+
+    /** What grows on the edges of the window. */
+    private static final String[] SMALL = {
+            "..ooo...",
+            ".ohllo..",
+            ".oslldo.",
+            "..Golmdo",
+            ".kwGosdo",
+            "kwfkGoo.",
+            "kefk....",
+            ".kk....."};
+
+    private static final String[] SHELF = {
+            "ooo..",
+            "hlmo.",
+            "lsmdo",
+            "Gggoo",
+            "GG..."};
 
     /** Edges of the body; the picture ends 15 dots beside and 12 above the window. */
     private static final int LEFT = -11;
@@ -35,24 +216,24 @@ final class Mycel {
         Mycel m = new Mycel(list ? 41 : 17);
         m.body();
         m.chamber();
-        m.mushroom(173, 5, 7, 3, 7);
-        m.mushroom(139, 6, 7, 4, 6);
-        m.mushroom(162, 7, 9, 5, 9);
-        m.mushroom(150, 9, 15, 7, 13);
-        m.mushroom(-6, 8, 7, 4, 11);
-        m.mushroom(0, 9, 5, 3, 8);
+        m.grow(SMALL, 135, 2, true);
+        m.grow(SMALL, 165, 1, false);
+        m.grow(MUSHROOM, 145, -9, false);
+        m.grow(SMALL, 174, 4, false);
+        m.grow(SMALL, -7, -2, true);
+        m.grow(SMALL, -13, 4, true);
         if (list) {
             m.list();
         } else {
             m.main();
         }
         m.inventory();
-        m.shelf(LEFT + 1, 58, -1, 5);
-        m.shelf(LEFT + 1, 66, -1, 3);
-        m.shelf(RIGHT - 1, 84, 1, 5);
-        m.shelf(RIGHT - 1, 92, 1, 4);
-        m.shelf(LEFT + 1, 168, -1, 4);
-        m.shelf(RIGHT - 1, 40, 1, 3);
+        m.grow(SHELF, LEFT - 3, 58, true);
+        m.grow(SHELF, LEFT - 3, 66, true);
+        m.grow(SHELF, RIGHT - 1, 84, false);
+        m.grow(SHELF, RIGHT - 1, 92, false);
+        m.grow(SHELF, LEFT - 3, 168, true);
+        m.grow(SHELF, RIGHT - 1, 40, false);
         m.spores();
         Hud.keepWidth(m.image, Terminal.WIDTH - 1); // its uneven edge must not move the title
         return m.image;
@@ -282,47 +463,14 @@ final class Mycel {
 
     // ── what grows on it ─────────────────────────────────────────
 
-    /** @param x,y where the stem ends @param wide,high of the cap */
-    private void mushroom(int x, int y, int wide, int high, int stem) {
-        int thick = Math.max(1, wide / 5);
-        for (int j = -stem - 1; j <= 2; j++) {
-            for (int i = -thick - 1; i <= thick; i++) {
-                dot(x + i, y + j, i == -thick - 1 || i == thick ? RAMP[0] : Sketch.shade(STEM, i == thick - 1 ? 1.2 : 0.3));
-            }
-        }
-        int base = y - stem;
-        double half = wide / 2.0;
-        for (int j = -high - 1; j <= 1; j++) {
-            for (int i = -wide; i <= wide; i++) {
-                double u = (i + (wide % 2 == 0 ? 0.5 : 0)) / half;
-                double v = -j / (double) high;
-                double d = j <= 0 ? u * u + v * v : Math.abs(u) + 0.3;
-                if (d <= 1) {
-                    double tone = j == 0 ? 1.8 : j == 1 ? 2.4 : -1.2 + d * 0.4 + (u + 0.4 - v) * 1.1;
-                    dot(x + i, base + j, Sketch.shade(CAP, tone));
-                } else if (j <= 0 && Math.pow((Math.abs(u) * half - 1) / half, 2) + Math.pow(Math.max(0, (v * high - 1) / high), 2) <= 1) {
-                    dot(x + i, base + j, RAMP[0]);
+    /** @param x,y of the upper left corner @param mirrored leans to the left; the light still comes from there */
+    private void grow(String[] drawing, int x, int y, boolean mirrored) {
+        for (int j = 0; j < drawing.length; j++) {
+            String row = mirrored ? new StringBuilder(other(drawing[j], "hldmwf", "dmhlfw")).reverse().toString() : drawing[j];
+            for (int i = 0; i < row.length(); i++) {
+                if (row.charAt(i) != '.') {
+                    dot(x + i, y + j, COLORS.get(row.charAt(i)));
                 }
-            }
-        }
-        if (wide >= 7) {
-            int[][] spots = {{-wide / 4, -high / 2}, {wide / 5, -high * 2 / 3}, {wide / 3, -1}, {0, -1}};
-            for (int n = 0; n < (wide > 10 ? 4 : 2); n++) {
-                dot(x + spots[n][0], base + spots[n][1], SPOT);
-                if (wide > 12 && n < 2) {
-                    dot(x + spots[n][0] + 1, base + spots[n][1], SPOT);
-                }
-            }
-        }
-    }
-
-    /** A half cap that grows sideways. @param side -1 to the left, 1 to the right */
-    private void shelf(int x, int y, int side, int out) {
-        for (int j = -2; j <= 2; j++) {
-            int length = Math.abs(j) == 2 ? out - 2 : j == -1 ? out - 1 : out;
-            for (int i = -length; i <= Math.min(length, 4); i++) { // half of it is on the body
-                boolean edge = Math.abs(i) == length || i == 4 || Math.abs(j) == 2;
-                dot(x + side * i, y + j, edge ? RAMP[0] : Sketch.shade(j == 1 ? STEM : CAP, j == -1 ? -1.4 : j == 0 ? 0.2 : 1));
             }
         }
     }
@@ -371,6 +519,37 @@ final class Mycel {
     }
 
     // ── items ────────────────────────────────────────────────────
+
+    private static void colors(String letters, int... colors) {
+        for (int i = 0; i < colors.length; i++) {
+            COLORS.put(letters.charAt(i), colors[i]);
+        }
+    }
+
+    /** The same drawing with other letters for some of its colors. */
+    private static String other(String row, String from, String to) {
+        StringBuilder result = new StringBuilder(row);
+        for (int i = 0; i < row.length(); i++) {
+            int letter = from.indexOf(row.charAt(i));
+            if (letter >= 0) {
+                result.setCharAt(i, to.charAt(letter));
+            }
+        }
+        return result.toString();
+    }
+
+    /** As {@link Sketch#layers}: nothing here takes the color of the theme. */
+    static BufferedImage[] layers(String[] drawing) {
+        BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                if (drawing[y].charAt(x) != '.') {
+                    image.setRGB(x, y, 0xFF000000 | COLORS.get(drawing[y].charAt(x)));
+                }
+            }
+        }
+        return new BufferedImage[] {new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), image};
+    }
 
     /** The pictures are among the icons; here vanilla items learn to look like them. Without the mark they stay as they are. */
     static void write() throws IOException {

@@ -173,6 +173,8 @@ final class NpcFigure {
     private final Grudge grudge = new Grudge();
     private final Set<UUID> owed = new HashSet<>();
     private final List<Player> struck = new ArrayList<>();
+    /** Of the merchant, as they were drawn last. */
+    private Map<Part, NpcPose.Placed> drawn = Map.of();
     /** Players he talks to; he looks at the first one. */
     private final List<Player> partners = new ArrayList<>();
 
@@ -966,6 +968,17 @@ final class NpcFigure {
         }
     }
 
+    /** Whether this player directs him. */
+    boolean minds(Player player) {
+        return !partners.isEmpty() && partners.getFirst() == player;
+    }
+
+    /** The left fist of the merchant, in the world. {@code null}: he is another one or not there. */
+    org.bukkit.util.@Nullable Vector fist() {
+        NpcPose.Placed fist = owl == null || shown == null || !present() ? null : drawn.get(Part.LEFT_FIST);
+        return fist == null ? null : shown.toVector().add(org.bukkit.util.Vector.fromJOML(fist.at()));
+    }
+
     /** From the beginning, also when it is the same one. */
     void again(Gesture wanted) {
         if (gesture == wanted.by(build) && gesture.ticks > 0) {
@@ -1184,8 +1197,8 @@ final class NpcFigure {
             owl.angry(grudge.angry());
             owl.walk(stride, walking, pace());
             owl.tick(gesture, age, sees, headYaw, headPitch, walks() ? 0 : kneeling);
-            Map<Part, NpcPose.Placed> places = owl.place(yaw);
-            parts.forEach((part, display) -> put(display, places.get(part), build.scale(part), ticks));
+            drawn = owl.place(yaw);
+            parts.forEach((part, display) -> put(display, drawn.get(part), build.scale(part), ticks));
             turnPlain();
             return;
         }

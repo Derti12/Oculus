@@ -165,29 +165,16 @@ final class Icons {
         ALL.put("bank/out", s -> arrowUp(s.plate(3, 3, 28, 27, 2, 0x8E1F3C), 0xFF7A6B));
 
         // ── mycelium ─────────────────────────────────────────────
-        ALL.put("mycel/mushroom", s -> shroom(s, 15.5, 16, 1.0, Sketch.BLUE).disc(7, 27, 1.3, Sketch.CYAN).disc(25, 25, 1.3, Sketch.CYAN));
-        ALL.put("mycel/tincture", s -> s.box(12, 2, 19, 7, Sketch.WOOD).box(13, 7, 18, 13, 0xBFE3F2).disc(15.5, 20, 9.6, 0xBFE3F2)
-                .part((x, y) -> Math.hypot(x - 15.5, y - 20) <= 7.6 && y >= 16, Sketch.GOLD).disc(12, 21, 1.3, Sketch.WHITE).disc(19, 23, 1.3, Sketch.ORANGE));
-        ALL.put("mycel/status", s -> shroom(shroom(shroom(s, 7, 21, 0.5, Sketch.VIOLET), 25, 22, 0.45, Sketch.CYAN), 15.5, 15, 0.95, Sketch.BLUE));
         ALL.put("mycel/sense", s -> threads(s).disc(15.5, 15.5, 5, Sketch.BLUE).disc(15.5, 15.5, 2.4, Sketch.WHITE)
                 .disc(5, 6, 3, Sketch.CYAN).disc(27, 8, 3, Sketch.CYAN).disc(25, 26, 3, Sketch.CYAN).disc(5, 24, 3, Sketch.CYAN));
         ALL.put("mycel/whisper", s -> speech(s, 0x5B6CF0).disc(9, 13, 2.2, Sketch.CYAN).disc(15.5, 13, 2.2, Sketch.CYAN).disc(22, 13, 2.2, Sketch.CYAN));
-        ALL.put("mycel/mark", s -> mark(s, Sketch.BLUE));
-        ALL.put("mycel/mark_own", s -> mark(s, Sketch.GOLD));
         ALL.put("mycel/cough", s -> s.line(6, 26, 13, 19, 4, Sketch.PAPER).disc(5, 24, 2.6, Sketch.PAPER).disc(8, 27, 2.6, Sketch.PAPER)
                 .part((x, y) -> Math.hypot((x - 17) / 9.5, (y - 14) / 8.5) <= 1, 0xD9703A)
                 .disc(15, 11, 1.3, Sketch.CYAN).disc(21, 15, 1.3, Sketch.CYAN).disc(15, 17, 1.3, Sketch.CYAN)
                 .disc(27, 5, 2.4, Sketch.BLUE).disc(27, 25, 2.4, Sketch.BLUE).disc(5, 7, 2.4, Sketch.BLUE));
-        ALL.put("mycel/memory", s -> s.plate(4, 4, 25, 27, 1, 0x3553B8).box(7, 4, 26, 25, Sketch.PAPER).box(4, 4, 8, 27, 0x3553B8)
-                .plate(4, 24, 26, 27, 1, 0x3553B8).disc(17, 13, 5.4, Sketch.BLUE).box(16, 14, 18, 20, Sketch.BLUE).disc(15, 11, 1.3, Sketch.WHITE));
-        ALL.put("mycel/network", s -> shroom(shroom(shroom(s.line(6, 27, 26, 27, 2.4, Sketch.CYAN), 7, 17, 0.52, Sketch.VIOLET), 25, 17, 0.52, Sketch.TEAL),
-                15.5, 12, 0.72, Sketch.BLUE));
         ALL.put("mycel/close", s -> s.line(7, 7, 24, 24, 5, 0x7C8FD6).line(24, 7, 7, 24, 5, 0x7C8FD6));
         ALL.put("mycel/death", s -> s.part((x, y) -> Math.hypot(x - 15.5, y - 13) <= 10.6 || Math.abs(x - 15.5) <= 6 && y > 13 && y <= 26, 0xBFD0F2)
                 .box(9, 11, 13, 16, 0).box(18, 11, 22, 16, 0).box(15, 19, 16, 20, 0).box(12, 24, 13, 27, 0).box(18, 24, 19, 27, 0));
-        ALL.put("mycel/joined", s -> s.poly(0x3B4C86, 3, 28, 7, 22, 24, 22, 28.6, 28).line(15.5, 23, 15.5, 12, 3, 0xDDEBFF)
-                .part((x, y) -> y <= 12 && Math.hypot((x - 15.5) / 7, (y - 12) / 8) <= 1, Sketch.CYAN).disc(25, 7, 1.3, Sketch.GOLD).disc(5, 11, 1.3, Sketch.GOLD));
-        ALL.put("mycel/away", s -> shroom(s, 15.5, 17, 0.9, Sketch.IRON));
         ALL.put("mycel/empty", s -> s.arc(15.5, 15.5, 10.5, 3, a -> a % 60 < 34, 0x50629A).disc(15.5, 15.5, 2.4, 0x7F9FD0));
     }
 
@@ -197,6 +184,7 @@ final class Icons {
     static Map<String, BufferedImage[]> draw() {
         Map<String, BufferedImage[]> icons = new LinkedHashMap<>();
         ALL.forEach((name, icon) -> icons.put(name, icon.apply(new Sketch()).layers()));
+        Mycel.ICONS.forEach((name, drawing) -> icons.put(name, Mycel.layers(drawing))); // vanilla instead of glossy
         return icons;
     }
 
@@ -326,24 +314,8 @@ final class Icons {
                 .disc(18, 10.6, 1.5, 0x2B9E3A).disc(12.4, 19, 1.5, 0x2B9E3A);
     }
 
-    /** @param y where the cap ends; it is 24 wide and 13 high when {@code k} is 1 */
-    private static Sketch shroom(Sketch s, double x, double y, double k, int cap) {
-        s.part((px, py) -> Math.abs(px - x) <= 3.4 * k + (py - y) * 0.12 && py >= y - 1 && py <= y + 12.5 * k, 0xDDEBFF)
-                .part((px, py) -> py <= y && Math.hypot((px - x) / (12.4 * k), (py - y) / (13 * k)) <= 1, cap);
-        if (k > 0.6) {
-            s.disc(x - 5 * k, y - 5 * k, 2.3 * k, 0xBFF2FF).disc(x + 3 * k, y - 8 * k, 2.3 * k, 0xBFF2FF).disc(x + 7 * k, y - 3 * k, 1.8, 0xBFF2FF);
-        }
-        return s;
-    }
-
     private static Sketch threads(Sketch s) {
         return s.line(15.5, 15.5, 5, 6, 2.2, 0x4C7FE0).line(15.5, 15.5, 27, 8, 2.2, 0x4C7FE0).line(15.5, 15.5, 25, 26, 2.2, 0x4C7FE0)
                 .line(15.5, 15.5, 5, 24, 2.2, 0x4C7FE0);
-    }
-
-    /** The pin of a map with a mushroom in it. */
-    private static Sketch mark(Sketch s, int paint) {
-        return s.poly(paint, 7, 15, 24, 15, 15.5, 29).disc(15.5, 12, 9.6, paint).disc(15.5, 12, 6.4, 0x14204F)
-                .part((x, y) -> y <= 12 && Math.hypot((x - 15.5) / 5, (y - 12) / 5) <= 1, Sketch.CYAN).box(14, 13, 17, 16, 0xDDEBFF);
     }
 }

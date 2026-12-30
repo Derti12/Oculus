@@ -340,6 +340,11 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                 new Answer("Уйти", List.of(), END, "")))), TalkStyle.GRIM);
     }
 
+    /** Whether it is that creature. */
+    public boolean isMerchant() {
+        return look != null && look.merchant();
+    }
+
     private static Line said(String text, String emotion) {
         return new Line(text, emotion, ZOOM_USUAL, false);
     }

@@ -274,7 +274,7 @@ public final class DreamManager implements Listener {
             dreams.put(player.getUniqueId(), new Nightmare(plugin, player, nightmare(), turn(player, nightmaresKey, nightmare().talks()), letters, hint, skins, actionBar, packets));
         } else {
             dreams.put(player.getUniqueId(), new Dream(plugin, player, settings(), Objects.requireNonNull(turn(player, seenKey, settings().dream().talks())),
-                    letters, hint, actionBar, packets));
+                    letters, hint, skins, actionBar, packets));
         }
         return true;
     }

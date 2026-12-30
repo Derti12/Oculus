@@ -10,7 +10,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * What happens in the dark: the player opens their eyes, looks around, sees a light that becomes a mushroom, follows it
+ * What happens in the dark: the player opens their eyes, looks at their own body and hands, sees a light that becomes a mushroom, follows it
  * around themselves, and it stops before their face to talk. In the end it trembles, becomes the shadow of the mycelium, and that pushes them out
  * of the dream. No game classes.
  * <p>
@@ -19,8 +19,8 @@ import org.joml.Vector3f;
 final class DreamPath {
 
     /** Ticks since the beginning. */
-    static final int GLINT = 112;
-    static final int NEAR = 176;
+    static final int GLINT = 140;
+    static final int NEAR = GLINT + 64;
     static final int ROUND = NEAR + 44;
     static final int TALKS = ROUND + 26;
     /** Ticks since it was told to go: it is a shadow, stares, pushes; the player falls back, and everything is black. */
@@ -28,13 +28,18 @@ final class DreamPath {
     static final int STARES = BECOMES + 14;
     static final int PUSHES = STARES + 22;
     static final int HITS = PUSHES + 5;
-    static final int BLACK = HITS + 20;
+    /** They are back in their bed, and only then their eyes fall shut. */
+    static final int LANDS = HITS + 17;
+    static final int BLACK = LANDS + 7;
     static final int OVER = BLACK + 7;
 
     /** How far away the shadow stands, and where the eyes of the player are above its feet. */
     private static final float STANDS = 1.5f;
     private static final float EYES = 1.5f;
     private static final int SHADE_TICKS = 3;
+    /** The eyes of the player are above their neck and before it, in pixels. */
+    private static final float NECK = 4.6f;
+    private static final float AHEAD = 2.6f;
     private static final int SHADES = 4;
 
     /** Left of the middle, for the answers are on the right. */
@@ -84,7 +89,7 @@ final class DreamPath {
     /** From 0, shut, to 1: the lids. They open twice before the player is awake enough. */
     double open() {
         if (gone > 0) {
-            return 1 - ramp(gone, BLACK - 5, BLACK - 1);
+            return 1 - ramp(gone, LANDS + 1, BLACK - 1);
         }
         return 0.3 * ramp(age, 14, 22) * (1 - ramp(age, 26, 31)) + 0.55 * ramp(age, 36, 44) * (1 - ramp(age, 48, 52)) + ramp(age, 55, 70);
     }
@@ -93,8 +98,8 @@ final class DreamPath {
     Vector3f eye() {
         if (gone > 0) {
             double shakes = 0.012 * ramp(gone, 10, BECOMES) * (1 - ramp(gone, BECOMES, STARES));
-            double falls = Math.max(0, gone - HITS) / (double) (BLACK - HITS);
-            double back = 1 - Math.pow(1 - Math.min(1, falls), 2);
+            double falls = Math.clamp((gone - HITS) / (double) (LANDS - HITS), 0, 1);
+            double back = 1 - Math.pow(1 - falls, 2);
             return new Vector3f((float) (shakes * Math.sin(gone * 2.3)), (float) (shakes * Math.sin(gone * 1.7) - 1.1 * falls * falls), (float) (-2.4 * back));
         }
         double much = ramp(age, 56, 80) * (1 - ramp(age, ROUND, TALKS - 6));
@@ -103,7 +108,8 @@ final class DreamPath {
 
     /** As the game counts it: more is to the right. */
     float yaw() {
-        double around = -44 * ramp(age, 68, 86) + 88 * ramp(age, 90, 110) - 44 * ramp(age, GLINT + 2, GLINT + 13);
+        // From one hand to the other.
+        double around = 15 * ramp(age, 84, 93) * (1 - ramp(age, 100, 110)) - 15 * ramp(age, 102, 112) * (1 - ramp(age, 120, 131));
         double light = age < GLINT ? 0 : ramp(age, GLINT + 2, GLINT + 13) * (1 - ramp(age, NEAR - 6, NEAR + 4)) * yaw(way(age));
         // After it over the shoulder as far as a neck can go, and back again: there it comes from the other side.
         double follows = 142 * swift(age, NEAR + 1, NEAR + 20) * (1 - swift(age, NEAR + 25, NEAR + 39)) - 17 * ramp(age, NEAR + 30, NEAR + 40) * (1 - ramp(age, ROUND + 2, TALKS - 5));
@@ -112,9 +118,10 @@ final class DreamPath {
 
     float pitch() {
         if (gone > 0) { // thrown back, up to where the shadow was
-            return (float) (-5 * snap(gone, HITS, 3) - 40 * ramp(gone, HITS + 1, BLACK));
+            return (float) (-5 * snap(gone, HITS, 3) - 40 * ramp(gone, HITS + 1, LANDS));
         }
-        double around = -13 * ramp(age, 66, 80) * (1 - ramp(age, 84, 96)) + 17 * ramp(age, 88, 100) * (1 - ramp(age, 104, GLINT + 8));
+        // At first there is nothing but their own body.
+        double around = 74 - 6 * ramp(age, 56, 72) - 32 * ramp(age, 74, 90) - 36 * ramp(age, GLINT - 12, GLINT + 10);
         double light = age < GLINT ? 0 : ramp(age, GLINT + 2, GLINT + 13) * (1 - ramp(age, NEAR - 6, NEAR + 6)) * pitch(way(age));
         double behind = 9 * ramp(age, NEAR + 8, NEAR + 20) * (1 - ramp(age, NEAR + 24, NEAR + 34));
         return (float) (around + light + behind);
@@ -131,6 +138,39 @@ final class DreamPath {
 
     private static double pitch(Vector3f way) {
         return Math.toDegrees(-Math.atan2(way.y, Math.hypot(way.x, way.z)));
+    }
+
+    /** The body of the player, whose eyes are where the camera is: it floats, lifts its hands to see them, and falls. */
+    Map<Part, Placed> body() {
+        double hit = snap(gone, HITS, 4);
+        double fears = ramp(gone, STARES, PUSHES) * (1 - hit);
+        double flies = ramp(age, NEAR, NEAR + 12) * (1 - ramp(age, ROUND, ROUND + 14));
+        double drifts = Math.sin(age * 0.05);
+        Puppet puppet = new Puppet();
+        puppet.body = MerchantPose.turn(-10 + 2 * drifts - 6 * fears + 16 * hit, 0, 1.5 * Math.sin(age * 0.037));
+        Vector3f neck = new Vector3f(0, 24, 0);
+        puppet.hip.set(neck.sub(puppet.body.transform(new Vector3f(0, 12, 0)), new Vector3f()));
+        for (int i = 0; i < 2; i++) {
+            int side = i == 0 ? -1 : 1;
+            double own = Math.sin(age * 0.06 + i * 1.9);
+            int lifts = i == 0 ? 72 : 84;
+            double seen = ramp(age, lifts, lifts + 16) * (1 - ramp(age, GLINT + 8 + 6 * i, GLINT + 34 + 6 * i));
+            Vector3f hand = new Vector3f((float) (side * (7.4 + 0.4 * own)), (float) (13 + 0.5 * own), 3.5f);
+            hand.lerp(new Vector3f((float) (side * (3.6 + 0.4 * own)), (float) (22.3 + 0.7 * own), (float) (10.4 + 0.4 * drifts)), (float) seen);
+            hand.lerp(new Vector3f(side * 3.2f, 17, 6), (float) flies); // held to the chest
+            hand.lerp(new Vector3f(side * 3.4f, 23.5f, 8), (float) fears);
+            hand.lerp(new Vector3f((float) (side * (6.5 + own)), (float) (27.5 + Math.sin(gone * 0.7 + i * 2)), 8.5f), (float) hit);
+            puppet.hands[i].set(hand);
+            Vector3f hangs = new Vector3f((float) (side * 2.3), (float) (-11.4 + 0.5 * own), (float) (2.2 + 1.2 * own));
+            puppet.soles[i].set(hangs.lerp(new Vector3f(side * 2.8f, -7, 8 + 1.5f * side), (float) hit).add(puppet.hip));
+        }
+        Map<Part, Placed> parts = puppet.place();
+        // It follows the head only a little.
+        Quaternionf turned = new Quaternionf().rotationY((float) Math.toRadians(-0.3 * (age < NEAR ? 0 : yaw()))).rotateX((float) Math.toRadians(gone > 0 ? 0.6 * pitch() : 0));
+        Vector3f eye = eye();
+        parts.replaceAll((part, placed) -> new Placed(turned.transform(new Vector3f(placed.at()).sub(0, (24 + NECK) * Puppet.PIXEL, AHEAD * Puppet.PIXEL)).add(eye),
+                new Quaternionf(turned).mul(placed.turn())));
+        return parts;
     }
 
     // ── the mushroom ─────────────────────────────────────────────

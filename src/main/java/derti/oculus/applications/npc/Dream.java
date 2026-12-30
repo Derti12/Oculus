@@ -19,7 +19,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A dream of somebody who carries the mycelium: darkness, and the mushroom that comes, answers questions with riddles,
+ * A dream of somebody who carries the mycelium: darkness, in which they see nothing but their own body, and the mushroom that comes, answers questions with riddles,
  * becomes the shadow and pushes them back into their bed.
  */
 final class Dream extends Vision implements Riddles.Listener {
@@ -29,6 +29,8 @@ final class Dream extends Vision implements Riddles.Listener {
     private static final int SPARKS = 44;
     private static final int SPARK_STEP = 30;
     private static final float LID_AT = 0.16f;
+    /** Enough time to have the skin, and their eyes are still shut. */
+    private static final int DRESSES = 10;
 
     private static final Particle.DustOptions BRIGHT = new Particle.DustOptions(Color.fromRGB(0x86CCFF), 0.5f);
     private static final Particle.DustOptions DEEP = new Particle.DustOptions(Color.fromRGB(0x3F7BE6), 0.7f);
@@ -47,16 +49,25 @@ final class Dream extends Vision implements Riddles.Listener {
     private final List<ItemDisplay> grown = new ArrayList<>();
 
     private Phase phase = Phase.FLOATING;
+    private final SkinLibrary skins;
+    private final String models;
+    /** The player, without a head: they look out of it. */
+    private final Stage self;
     private int shade;
+    /** Whether the lids were out of the way in the tick before: then they come from nowhere at once. */
+    private boolean away;
     private @Nullable Riddles riddles;
 
     Dream(JavaPlugin plugin, Player player, MyceliumSettings settings, MyceliumSettings.Talk talk,
-          double lettersPerSecond, String hint, ActionBar actionBar, CameraPackets packets) {
+          double lettersPerSecond, String hint, SkinLibrary skins, ActionBar actionBar, CameraPackets packets) {
         super(plugin, player, new Vector3f(), actionBar, packets);
         this.settings = settings;
         this.talk = talk;
         this.lettersPerSecond = lettersPerSecond;
         this.hint = hint;
+        this.skins = skins;
+        models = skins.wear(Conversation.skin(player));
+        self = new Stage(plugin, player, place);
         for (int i = 0; i < 2; i++) {
             lids.add(dark.thing(SkinLibrary.item("dream/lid")));
         }
@@ -72,7 +83,7 @@ final class Dream extends Vision implements Riddles.Listener {
             grown.add(dark.thing(SkinLibrary.item("mycel/mushroom")));
         }
         dark.brightness(new Display.Brightness(15, 15));
-        drawLids(0);
+        drawLids(true);
     }
 
     // ── time ─────────────────────────────────────────────────────
@@ -87,7 +98,8 @@ final class Dream extends Vision implements Riddles.Listener {
         }
         looking = true;
         listen(place);
-        drawLids(2);
+        drawLids(false);
+        drawSelf();
         drawSparks();
         drawThing();
         drawShadow();
@@ -138,11 +150,37 @@ final class Dream extends Vision implements Riddles.Listener {
 
     // ── what is seen in the dark ─────────────────────────────────
 
-    private void drawLids(int ticks) {
+    /** Right before the eyes, wherever they are; when they are open, there is nothing that could be seen from the side. */
+    private void drawLids(boolean first) {
+        boolean open = path.open() > 0.999;
+        Quaternionf turn = new Quaternionf().rotationY((float) Math.toRadians(-path.yaw())).rotateX((float) Math.toRadians(path.pitch()));
         for (int i = 0; i < 2; i++) {
             float up = (i == 0 ? 1 : -1) * (0.3f + 0.3f * (float) path.open());
-            dark.move(lids.get(i), new Vector3f(0, up, LID_AT), new Quaternionf(), new Vector3f(1.4f, 0.6f, 1), ticks);
+            Vector3f at = turn.transform(new Vector3f(0, up, LID_AT)).add(path.eye());
+            dark.move(lids.get(i), at, turn, open ? new Vector3f() : new Vector3f(1.4f, 0.6f, 1), first || open || away ? 0 : 2);
         }
+        away = open;
+    }
+
+    private void drawSelf() {
+        int now = path.age();
+        if (now < DRESSES) {
+            return;
+        }
+        if (now == DRESSES) { // behind the lids
+            self.body(skins, skins.ready(models) ? models : SkinLibrary.USUAL);
+            self.behead();
+            self.brightness(new Display.Brightness(12, 12));
+        }
+        Map<NpcPose.Part, NpcPose.Placed> parts = path.body();
+        Puppet.turn(parts, self.yaw);
+        self.pose(parts, now == DRESSES ? 0 : 2);
+    }
+
+    @Override
+    void close(boolean connected) {
+        super.close(connected);
+        self.clear();
     }
 
     private void drawSparks() {

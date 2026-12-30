@@ -931,11 +931,19 @@ final class Mycel {
         pictures.put("light", "dream/spotlight");
         model("spotlight", pictures, mask.toString());
 
-        implant();
+        // In pixels of the body.
+        StringBuilder implant = new StringBuilder();
+        box(implant, 7.4, 6, 6, 8.6, 10, 10, "metal", "metal");
+        box(implant, 8.6, 6.6, 6.6, 9, 9.4, 9.4, "rim", "rim");
+        element(implant, 9, 7.2, 7.2, 9.3, 8.8, 8.8, all("glow"), "\"light_emission\": 15, \"shade\": false, ");
         Map<String, String> colors = new LinkedHashMap<>();
+        colors.put("metal", "dream/implant_metal");
         colors.put("rim", "dream/implant_rim");
         colors.put("glow", "dream/implant_glow");
         colors.put("wire", "dream/implant_wire");
+        model("implant", colors, implant.toString());
+        colors.remove("metal");
+        paint("implant_metal", 0x4A5260);
         paint("implant_rim", 0x8E9AAC);
         paint("implant_glow", 0x5FE6FF);
         paint("implant_wire", 0xB4402E);
@@ -952,79 +960,6 @@ final class Mycel {
         model("wires", colors, wires.toString());
         plain("hole", 0x2A0808, "{ \"from\": [7.9, 6.4, 6.4], \"to\": [8.1, 9.6, 9.6], \"faces\": { " + all("all") + " } }");
         plain("mote", 0x9A3A22, "{ \"from\": [7, 7, 7], \"to\": [9, 9, 9], \"light_emission\": 9, \"shade\": false, \"faces\": { " + all("all") + " } }");
-    }
-
-    /** Of the implant: steel from dark to light, light from the upper left like on every item of the game. */
-    private static final Map<Character, Integer> STEEL = Map.ofEntries(Map.entry('0', 0x14171E), Map.entry('1', 0x232832), Map.entry('2', 0x343B48),
-            Map.entry('3', 0x485161), Map.entry('4', 0x616C7F), Map.entry('5', 0x8793A6), Map.entry('6', 0xB9C4D2), Map.entry('7', 0xE8EEF5),
-            Map.entry('g', 0x7A4E16), Map.entry('G', 0xB8822C), Map.entry('Y', 0xF0C75E),
-            Map.entry('a', 0x0B3344), Map.entry('b', 0x12617A), Map.entry('c', 0x24A5C6), Map.entry('d', 0x5FE6FF), Map.entry('e', 0xD4FBFF), Map.entry('r', 0xC2402C));
-
-    /** Twelve dots wide: a plate with cut corners, screws and conductors, a housing with slits, a ring and a lens. */
-    private static void implant() throws IOException {
-        dots("implant_plate", "..55555554..", ".5444444432.", "564333334321", "54G3g3g3G321", "54g2222223g1", "543222222321", "543222222321", "53g222222g21",
-                "53G3g3g3G321", "542333333211", ".3222222211.", "..11111111..");
-        dots("implant_housing", "56666654", "65555543", "65111432", "65555432", "65555432", "65111432", "54444332", "43222221");
-        dots("implant_ring", ".6765.", "720012", "60aa03", "50aa03", "410024", ".2345.");
-        dots("implant_lens", "ebcc", "bdcc", "cdda", "ccbb");
-        dots("implant_side", "654321", "543210", "654321", "432100", "654321", "543210");
-        dots("implant_back", "111111111111", "122222222221", "12Y2Y2Y2Y221", "12G2G2G2G221", "122222222221", "123333333321", "123333333321", "122222222221",
-                "12Y2Y2Y2Y221", "12G2G2G2G221", "122222222221", "111111111111");
-        dots("implant_gold", "YG", "Gg");
-        dots("implant_screw", "76", "42");
-        Map<String, String> parts = new LinkedHashMap<>();
-        for (String part : new String[] {"plate", "housing", "ring", "lens", "side", "back", "gold", "screw"}) {
-            parts.put(part, "dream/implant_" + part);
-        }
-        StringBuilder all = new StringBuilder();
-        // From the head outwards; four of its dots are one of the body.
-        slab(all, 6, 8, 12, 12, "plate", "back", "");
-        slab(all, 8, 9.4, 8, 8, "housing", "back", "");
-        slab(all, 9.4, 10.2, 6, 6, "ring", "side", "");
-        slab(all, 10.2, 10.6, 4, 4, "lens", "lens", "\"light_emission\": 15, \"shade\": false, ");
-        for (double[] at : new double[][] {{3.2, 3.2}, {3.2, 11.8}, {11.8, 3.2}, {11.8, 11.8}}) { // screws
-            element(all, 8, at[0], at[1], 8.5, at[0] + 1, at[1] + 1, all("screw"), "");
-        }
-        for (double z : new double[] {4.5, 7.5, 10.5}) { // cooling ribs above and contacts below
-            element(all, 6.6, 14, z, 8.6, 14.8, z + 1, all("side"), "");
-            element(all, 6.4, 1, z, 7.4, 2, z + 1, all("gold"), "");
-        }
-        element(all, 8, 11, 3, 8.4, 13, 3.8, all("gold"), ""); // a small aerial
-        element(all, 8.4, 12.2, 3, 10.4, 13, 3.8, all("screw"), "");
-        element(all, 10.4, 12, 2.8, 11.2, 13.2, 4, face("east", "lens", 0, 0, 8, 8) + ", " + face("up", "lens", 0, 0, 8, 8) + ", " + face("down", "lens", 8, 8, 16, 16)
-                + ", " + face("north", "lens", 0, 8, 8, 16) + ", " + face("south", "lens", 8, 0, 16, 8), "\"light_emission\": 12, ");
-        for (double y : new double[] {5, 7.6, 10.2}) { // what was in the head
-            element(all, 4.6, y, 7.6, 6, y + 0.8, 8.4, all("gold"), "");
-        }
-        model("implant", parts, all.toString());
-    }
-
-    /** A plate that looks to +X, in the middle of the others. @param more of the element */
-    private static void slab(StringBuilder out, double x0, double x1, double high, double wide, String front, String back, String more) {
-        double y = 8 - high / 2;
-        double z = 8 - wide / 2;
-        element(out, x0, y, z, x1, y + high, z + wide, String.join(", ", face("east", front, 0, 0, 16, 16), face("west", back, 0, 0, 16, 16),
-                face("up", "side", 0, 0, 16, 3), face("down", "side", 0, 13, 16, 16), face("north", "side", 13, 0, 16, 16), face("south", "side", 0, 0, 3, 16)), more);
-    }
-
-    private static void dots(String name, String... rows) throws IOException {
-        int size = rows.length > 8 ? 12 : rows.length > 6 ? 8 : rows.length > 4 ? 6 : rows.length > 2 ? 4 : 2;
-        BufferedImage picture = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < size; y++) { // a dot is empty
-            for (int x = 0; x < size; x++) {
-                Integer color = STEEL.get(rows[y].charAt(x));
-                if (color != null) {
-                    picture.setRGB(x, y, 0xFF000000 | color);
-                }
-            }
-        }
-        BufferedImage large = new BufferedImage(size % 3 == 0 ? 48 : 16, size % 3 == 0 ? 48 : 16, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < large.getHeight(); y++) {
-            for (int x = 0; x < large.getWidth(); x++) {
-                large.setRGB(x, y, picture.getRGB(x * size / large.getWidth(), y * size / large.getHeight()));
-            }
-        }
-        PackGenerator.image("assets/oculus/textures/item/dream/" + name + ".png", large);
     }
 
     private static final int[] RED = {0x4A0E0B, 0x74170F, 0x942016, 0xAE2A1B, 0xC63A25, 0xDB5236};

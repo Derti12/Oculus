@@ -126,7 +126,7 @@ final class Nightmare extends Vision implements Riddles.Listener {
         } else {
             eye.setRotation(place.getYaw() + view.yaw(), view.pitch());
         }
-        if (now <= NightmarePath.TALKS + 1) {
+        if (now <= NightmarePath.TALKS + 1 || path.gone() > 0) {
             camera.move(eye, cut);
         }
         looking = true;
@@ -177,11 +177,11 @@ final class Nightmare extends Vision implements Riddles.Listener {
         if (path.copied()) {
             copy.pose(turned(path.placeCopy()), ticks);
             copy.move(implant, path.implant().at(), path.implant().turn(), new Vector3f(path.there() ? NightmarePath.IMPLANT : 0), ticks);
-            copy.move(hole, path.hole().at(), path.hole().turn(), new Vector3f(NightmarePath.HOLE * path.torn()), ticks);
+            copy.move(hole, path.hole().at(), path.hole().turn(), new Vector3f(NightmarePath.IMPLANT * path.torn()), ticks);
             Vector3f[] ends = path.wires();
             Vector3f way = ends[1].sub(ends[0], new Vector3f());
             copy.move(wires, new Vector3f(ends[0]).lerp(ends[1], 0.5f), new Quaternionf().rotationTo(new Vector3f(1, 0, 0), way),
-                    path.torn() == 0 || !path.there() ? new Vector3f() : new Vector3f(way.length(), NightmarePath.HOLE, NightmarePath.HOLE), ticks);
+                    path.torn() == 0 || !path.there() ? new Vector3f() : new Vector3f(way.length(), NightmarePath.IMPLANT, NightmarePath.IMPLANT), ticks);
         }
     }
 
@@ -224,13 +224,14 @@ final class Nightmare extends Vision implements Riddles.Listener {
             play("throw", here, 1);
         } else if (now == NightmarePath.LANDS) {
             play("land", path.implant().at(), 1);
-        } else if (now >= NightmarePath.LAUGHS && now <= NightmarePath.LAUGHS + 24 && (now - NightmarePath.LAUGHS) % 6 == 0) { // it claps
+        } else if (now >= NightmarePath.LAUGHS && now <= NightmarePath.LAUGHS + 24 && (now - NightmarePath.LAUGHS) % 6 == 0 || path.claps()) {
             play("clap", COPY, 0.9f + 0.2f * ThreadLocalRandom.current().nextFloat());
         }
-        if (now == NightmarePath.LAUGHS || path.gone() == 3) {
-            play("laugh", COPY, path.gone() == 3 ? 0.7f : 1);
+        if (now == NightmarePath.LAUGHS || path.gone() == NightmarePath.TURNS + 10) {
+            play("laugh", COPY, path.gone() > 0 ? 0.7f : 1);
         }
-        if (now > NightmarePath.OWN && now < NightmarePath.LANDS && (now - NightmarePath.OWN) % (now < NightmarePath.SEES ? 22 : 14) == 6) {
+        if (now > NightmarePath.OWN && now < NightmarePath.LANDS && (now - NightmarePath.OWN) % (now < NightmarePath.SEES ? 22 : 14) == 6
+                || path.gone() >= NightmarePath.TURNS && path.gone() < NightmarePath.BLACK && (path.gone() - NightmarePath.TURNS) % 10 == 4) {
             play("heart", here, 1);
         }
         if (path.gone() >= NightmarePath.SQUEALS && now % SQUEAL_STEP == 0) {

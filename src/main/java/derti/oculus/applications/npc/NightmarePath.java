@@ -17,7 +17,8 @@ import org.joml.Vector3f;
  * What happens in the nightmare of somebody with an implant. Darkness; a spotlight goes on, and the player sits alone
  * in an empty theater. They look around; then through their own eyes: on the seat beside them they sit themselves and
  * pull at something in their temple. It is the implant; the double gives it to the player, who throws it away over the
- * seats before them. The double is glad to be rid of it and talks. No game classes.
+ * seats before them. The double is glad to be rid of it and talks. In
+ * the end it stands up, applauds the stage, and turns to the player. No game classes.
  * <p>
  * Places are in blocks from the floor under the seat of the player, who looks to the south (+Z); their left is +X.
  */
@@ -44,10 +45,14 @@ final class NightmarePath {
     static final int LAUGHS = LANDS + 4;
     static final int BACK = LAUGHS + 8;
     static final int TALKS = BACK + 30;
-    /** Ticks since everything was said: it comes near, and a squeal begins. */
-    static final int SQUEALS = 8;
-    static final int BLACK = 30;
-    static final int OVER = 38;
+    /** Ticks since everything was said: the double stands up, claps to the stage, turns around, and a squeal begins. */
+    static final int RISES = 4;
+    static final int CLAPS = 28;
+    static final int CLAP = 7;
+    static final int TURNS = CLAPS + 8 * CLAP + 6;
+    static final int SQUEALS = TURNS + 22;
+    static final int BLACK = SQUEALS + 20;
+    static final int OVER = BLACK + 8;
 
     /** How the camera looks while they talk, in steps the client is told; the double is left of the answers. */
     static final float TALK_YAW = -57 * 360f / 256;
@@ -59,11 +64,12 @@ final class NightmarePath {
     static final float APART = 1.19f;
     private static final float ROW = 1.3f;
     private static final float STEP = 0.3f;
-    /** Of the implant, whose model is much bigger than it to have more details, and of its hole and wires. */
-    static final float IMPLANT = 0.42f * NpcPose.SCALE;
-    static final float HOLE = 0.75f * NpcPose.SCALE;
+    /** Of the implant, its hole and its wires. */
+    static final float IMPLANT = 0.75f * NpcPose.SCALE;
     private static final float PIXEL = Puppet.PIXEL;
     private static final float HIP = 6.2f;
+    /** How far before the seat somebody stands. */
+    private static final float BEFORE = 7;
     /** On the right temple, in pixels from the neck. */
     private static final Vector3f TEMPLE = new Vector3f(-4.55f, 4.6f, 0.9f);
     /** So long are the wires the implant hangs on. */
@@ -107,6 +113,12 @@ final class NightmarePath {
         private final double[] at = new double[AXES];
         private final double[] speed = new double[AXES];
         private final double[] goal = new double[AXES];
+        /** From 0, sitting, to 1, standing. */
+        private double stands;
+
+        private Vector3f hip() {
+            return new Vector3f(0, (float) (HIP + (11.8 - HIP) * stands), (float) (BEFORE * stands));
+        }
 
         private void hand(int which, double x, double y, double z, double part) {
             goal[which] += (x - goal[which]) * part;
@@ -131,7 +143,7 @@ final class NightmarePath {
         }
 
         private Vector3f neck() {
-            return turn(at[LEAN], at[TWIST], at[ROLL]).transform(new Vector3f(0, 12, 0)).add(0, HIP, 0);
+            return turn(at[LEAN], at[TWIST], at[ROLL]).transform(new Vector3f(0, 12, 0)).add(hip());
         }
 
         private Quaternionf head() {
@@ -144,7 +156,7 @@ final class NightmarePath {
 
         private Map<Part, Placed> place(double feet) {
             Puppet puppet = new Puppet();
-            puppet.hip.set(0, HIP, 0);
+            puppet.hip.set(hip());
             puppet.body = turn(at[LEAN], at[TWIST], at[ROLL]);
             puppet.head = head();
             puppet.knees = new Vector3f(0, 1, 0.8f).normalize();
@@ -152,7 +164,7 @@ final class NightmarePath {
                 int hand = i == 0 ? RIGHT : LEFT;
                 puppet.hands[i].set((float) at[hand], (float) at[hand + 1], (float) at[hand + 2]);
                 double kicks = feet * (i == 0 ? 1 : -0.7);
-                puppet.soles[i].set((i == 0 ? -1 : 1) * 2.2f, (float) Math.max(0, 1.6 * kicks), (float) (6.1 + 1.8 * kicks));
+                puppet.soles[i].set((i == 0 ? -1 : 1) * 2.2f, (float) Math.max(0, 1.6 * kicks), (float) (6.1 + 1.8 * kicks + 0.9 * stands));
             }
             return puppet.place();
         }
@@ -186,7 +198,7 @@ final class NightmarePath {
         for (int tug : TUGS) {
             quick = Math.max(quick, pulse(age, tug - 2, 14));
         }
-        copy.move(Math.max(quick, Math.max(pulse(age, LAUGHS - 2, 30), pulse(gone, 2, 20))));
+        copy.move(Math.max(quick, Math.max(pulse(age, LAUGHS - 2, 30), ramp(gone, CLAPS - 6, CLAPS) * (1 - ramp(gone, TURNS - 6, TURNS)))));
         if (age == FLIES) {
             thrown = held();
         }
@@ -211,7 +223,7 @@ final class NightmarePath {
 
     /** Whether the camera looks as it does while they talk. */
     boolean still() {
-        return age >= TALKS - 4;
+        return age >= TALKS - 4 && gone == 0;
     }
 
     int age() {
@@ -283,6 +295,12 @@ final class NightmarePath {
         yaw += (TALK_YAW + 6 * (1 - settled) - yaw) * back;
         pitch += (TALK_PITCH - pitch) * back;
         eye.lerp(TALK_EYE, (float) settled);
+        // Up along the one who stands there, and a little away when it turns around.
+        double up = ramp(gone, RISES + 2, RISES + 24);
+        double seen = ramp(gone, TURNS + 6, TURNS + 18);
+        yaw += (-83 - 3 * seen - yaw) * up;
+        pitch += (-7 - 3 * seen - pitch) * up;
+        eye.add((float) (-0.07 * up - 0.06 * seen), (float) (0.012 * up * breath), 0);
         double yawing = Math.toRadians(yaw);
         double pitching = Math.toRadians(pitch);
         Vector3f aim = new Vector3f((float) (-Math.sin(yawing) * Math.cos(pitching)), (float) -Math.sin(pitching), (float) (Math.cos(yawing) * Math.cos(pitching)));
@@ -385,9 +403,8 @@ final class NightmarePath {
         double claps = ramp(age, LAUGHS - 2, LAUGHS + 3) * (1 - ramp(age, BACK + 16, BACK + 24));
         double bounces = claps * Math.abs(Math.sin((age - LAUGHS) * 0.55));
         double sways = Math.sin(age * 0.06);
-        double near = snap(gone, 2, 7);
-        double[] wanted = {2 + 2 * breath - 7 * bounces + 3 * voiced + 56 * near, -38 + 5 * sways - 34 * near, 4 * sways * (1 - near),
-                3 + 1.5 * breath - 8 * bounces + 9 * voiced - 4 * near, -54 + 7 * sways - 14 * voiced * (1 - near) - 30 * near, (13 * Math.sin(age * 0.045) + 5) * (1 - near) - 22 * near};
+        double[] wanted = {2 + 2 * breath - 7 * bounces + 3 * voiced, -38 + 5 * sways, 4 * sways,
+                3 + 1.5 * breath - 8 * bounces + 9 * voiced, -54 + 7 * sways - 14 * voiced, 13 * Math.sin(age * 0.045) + 5};
         for (int i = LEAN; i <= HEAD_ROLL; i++) {
             copy.goal[i] += (wanted[i] - copy.goal[i]) * glad;
         }
@@ -400,8 +417,47 @@ final class NightmarePath {
         copy.hand(RIGHT, -8.5 + sways, HIP + 7.2 + 0.5 * breath + 2.6 * voiced, 6.5, talks);
         // Now and then it feels for what is not there any more.
         Vector3f temple = copy.onHead(new Vector3f(TEMPLE).add(-1.8f, -1.5f, 1.2f));
-        double feels = ramp(age % 170, 60, 74) * (1 - ramp(age % 170, 104, 120)) * talks * (1 - near);
+        double feels = ramp(age % 170, 60, 74) * (1 - ramp(age % 170, 104, 120)) * talks * (1 - ramp(gone, 1, 8));
         copy.hand(RIGHT, temple.x, temple.y, temple.z, feels);
+        if (gone > 0) {
+            applaud(breath);
+        }
+    }
+
+    /** It stands up and claps to the stage, where nobody is. */
+    private void applaud(double breath) {
+        copy.stands = ramp(gone, RISES + 5, RISES + 21);
+        double ahead = ramp(gone, 1, RISES + 8);
+        double bows = pulse(gone, RISES, 20);
+        double claps = ramp(gone, CLAPS - 7, CLAPS) * (1 - ramp(gone, TURNS - 7, TURNS));
+        double beat = Math.abs(Math.cos(Math.PI * (gone - CLAPS) / CLAP));
+        double leads = pulse(gone, TURNS - 5, 22);
+        double stares = ramp(gone, TURNS + 6, TURNS + 18);
+        double[] wanted = {38 * bows + 2 * breath - 3 * claps * beat, -10 * leads, 0,
+                12 * bows - 4 * claps + 3 * claps * beat + 11 * stares, -34 * leads, 16 * stares};
+        for (int i = LEAN; i <= HEAD_ROLL; i++) {
+            copy.goal[i] += (wanted[i] - copy.goal[i]) * ahead;
+        }
+        Vector3f hip = copy.hip();
+        for (int side = -1; side <= 1; side += 2) {
+            int hand = side < 0 ? RIGHT : LEFT;
+            copy.hand(hand, side * (3.5 + 3 * copy.stands), hip.y + 3.5 - 2.9 * copy.stands, hip.z + 6.5 - 5.5 * copy.stands, ahead);
+            copy.hand(hand, side * (1.4 + 4.6 * beat), hip.y + 10.5, hip.z + 8.5, claps);
+        }
+    }
+
+    /** Whether its hands meet just now, at the end; they are a little behind what they want. */
+    boolean claps() {
+        int since = gone - CLAPS;
+        return since > 0 && gone < TURNS - 6 && since % CLAP == 5;
+    }
+
+    /** From where the double sits or stands to the places of the scene; it turns around on its feet. */
+    private Placed moved(Placed placed) {
+        Quaternionf turned = new Quaternionf().rotationY((float) Math.toRadians(-84 * swift(gone, TURNS, TURNS + 15)));
+        Vector3f feet = new Vector3f(0, 0, (float) (BEFORE * copy.stands)).mul(PIXEL);
+        Vector3f at = turned.transform(new Vector3f(placed.at()).sub(feet)).add(feet).add(APART, 0, 0);
+        return new Placed(at, turned.mul(placed.turn()));
     }
 
     /** All parts of the player. */
@@ -416,7 +472,7 @@ final class NightmarePath {
             kicks += pulse(age, tug, 13);
         }
         Map<Part, Placed> parts = copy.place(kicks + 0.8 * pulse(age, TORN, 10));
-        parts.replaceAll((part, placed) -> new Placed(new Vector3f(placed.at()).add(APART, 0, 0), placed.turn()));
+        parts.replaceAll((part, placed) -> moved(placed));
         return parts;
     }
 
@@ -486,7 +542,7 @@ final class NightmarePath {
     }
 
     Placed hole() {
-        return new Placed(copy.onHead(TEMPLE).add(APART / PIXEL, 0, 0).mul(PIXEL), copy.head());
+        return moved(new Placed(copy.onHead(TEMPLE).mul(PIXEL), copy.head()));
     }
 
     // ── dust ─────────────────────────────────────────────────────

@@ -35,6 +35,7 @@ final class Mycel {
         colors("ohlmdst", 0x141E52, 0x8CC4FF, 0x4F8DFF, 0x2F5FDC, 0x2238A0, 0xE2FAFF, 0x9FE0F5); // a cap and its spots
         colors("gGwefk", 0x7F93CC, 0x55669F, 0xF1F3FF, 0xCBD4EF, 0x98A5CF, 0x4A5583); // under it, and the stem
         colors("ABIW", 0x5C87C4, 0x8FB4DE, 0xD5E6F7, 0xFFFFFF); // glass
+        colors("@%&", 0x3B465E, 0x93A5BF, 0xDDE8F3); // the glass of a potion
         colors("KCc", 0x6E3216, 0xA0502B, 0xD98A5B); // a cork
         colors("zVvXuyxb", 0xA65A12, 0xA65A12, 0xDB8A1E, 0xF7B93A, 0xF7B93A, 0xFFE08A, 0xFFE08A, 0x4F8DFF); // gold, with something blue in it
         colors("1234", 0x0E4A55, 0x17808C, 0x2FC4C4, 0x9CF5E8);
@@ -66,21 +67,21 @@ final class Mycel {
 
     private static final String[] TINCTURE = {
             "................",
-            "............KKK.",
-            "...........KcCCK",
-            "..........AIcCK.",
-            ".........AIIBA..",
-            "......AAAIuBA...",
-            "....AAIIuuvA....",
-            "...AIWuuyuvBA...",
-            "..AIWuyyuuuvBA..",
-            "..AIuyybuuuvBA..",
-            ".AIuyyuuuuvvBA..",
-            ".AIuyuuuubvVBA..",
-            ".ABuuuuuuvvVA...",
-            "..ABvubuvvVBA...",
-            "...ABBVVVBBA....",
-            "....AAAAAAA....."};
+            "......KKKK......",
+            "......KcCK......",
+            ".....@@CC@@.....",
+            ".....@&%%%@.....",
+            "......@&%@......",
+            "......@&%@......",
+            ".....@&%%%@.....",
+            "....@&uuuuv@....",
+            "...@&xyuuuuv@...",
+            "...@Wyuuuuvv@...",
+            "...@Wuuubuvv@...",
+            "...@&uuuuvvz@...",
+            "....@vuuvvz@....",
+            ".....@@@@@@.....",
+            "................"};
 
     /** Under these names among the icons. */
     static final Map<String, String[]> ICONS = new LinkedHashMap<>();

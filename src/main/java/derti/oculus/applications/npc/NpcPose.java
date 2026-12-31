@@ -40,7 +40,7 @@ final class NpcPose {
         MERCHANT(1.38f * SCALE, 10, 3.3, 2.5, 1.4f, 3.8f, Part.MERCHANT,
                 new TalkCamera.Frame(2.8, 2.5, 0.75, 1.6, 3.4, 2.1, 2.7, 2.5, 1.75, -0.16)),
         /** Half a block of bark and a leaf on top of it. */
-        STUMP(0.55f, 2, 0.21, 0.21, 0.6f, 0.9f, Part.STUMP, new TalkCamera.Frame(0.9, 0.4, 0, 0.9, 2.2, 0.35, 1.15, 0.3, 0.8, 0.35));
+        STUMP(0.6f, 2, 0.21, 0.21, 0.6f, 0.9f, Part.STUMP, new TalkCamera.Frame(0.9, 0.4, 0, 0.9, 2.2, 0.35, 1.15, 0.3, 0.8, 0.35));
 
         /** The cloak, the wings and the crook are longer than a model may be, so their models are smaller by this. */
         private static final float CLOAK = 1.5f;

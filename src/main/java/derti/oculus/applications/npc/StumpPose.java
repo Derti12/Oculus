@@ -22,12 +22,14 @@ final class StumpPose {
     static final float PIXEL = Build.STUMP.scale / 16;
     /** The lower edge of the bark above the ground, in pixels. */
     private static final float LEG = 2;
-    private static final float ARM_Y = 8;
-    private static final float ARM = 5.5f;
+    private static final float ARM_Y = 6.6f;
+    private static final float ARM = 5;
     /** From his feet to his hands when they are up, in blocks. */
-    static final float REACH = (LEG + ARM_Y + ARM - 0.6f) * PIXEL;
+    static final float REACH = (LEG + ARM_Y + ARM - 0.5f) * PIXEL;
     /** Of the eyes, from the lower edge of the bark. */
-    private static final float EYES = 4.1f;
+    private static final float EYES = 4.5f;
+
+    private static final float TIRED = 2.2f;
 
     private static final int PITCH = 0;
     private static final int YAW = 1;
@@ -49,6 +51,8 @@ final class StumpPose {
     private double much;
     private double hangs;
     private boolean shut;
+    /** How far his lids are up, in pixels: he is too tired to open his eyes wholly. */
+    private double lids = TIRED;
     private long time;
 
     /** @param seed so two of them do not blink together */
@@ -71,11 +75,23 @@ final class StumpPose {
     void tick(Gesture gesture, int age, boolean sees, double yaw, double pitch) {
         time++;
         double breath = Math.sin(time * 0.09);
-        double wave = Math.sin(age * 0.27);
+        double wave = jerk(Math.sin(age * 0.4));
         double hold = gesture.ticks == 0 ? ramp(age, 0, 5) : ramp(age, 0, 6) * (1 - ramp(age, gesture.ticks - 8, gesture.ticks));
-        set(1.5 * breath, 0, 1.2 * Math.sin(time * 0.05), 0, 4 + 3 * breath, 14, 4 - 3 * breath, 14);
+        set(3 + 1.5 * breath, 0, 1.2 * Math.sin(time * 0.05), 0, 4 + 3 * breath, 14, 4 - 3 * breath, 14);
         goal[LOOK_X] = sees ? Math.clamp(yaw / 40, -1, 1) : Math.tanh(3 * Math.sin(time * 0.031)) * 0.8;
         goal[LOOK_Y] = sees ? Math.clamp(-pitch / 35, -1, 1) : 0.4 * Math.sin(time * 0.017);
+        double open = switch (gesture) {
+            case START -> 3.6;
+            case PEER, LOOM, SCORN, BOB, REFUSE, THREAT, WITHDRAW, CROSSED -> 1.5;
+            case LAUGH, GLAD -> 1.1;
+            default -> TIRED;
+        };
+        if (gesture == Gesture.STAND && much < 0.1 && hangs < 0.1 && time % 67 < 8) { // he cannot sit still
+            int which = time / 67 % 2 == 0 ? 1 : -1;
+            goal[YAW] += 17 * which;
+            goal[ROLL] += 6 * which;
+            goal[LIFT] += time % 67 < 3 ? 0.9 : 0;
+        }
         shut = (time % 97 < 4 || time % 233 < 3) && gesture != Gesture.START;
         switch (gesture) {
             case STAND, STOW, WORK -> { }
@@ -116,8 +132,8 @@ final class StumpPose {
                 blend(deep, 9 + 3 * breath, 0, 5, -0.6, 6, 6, 6, 6);
                 shut |= age > 26;
             }
-            default -> blend(hold, 4 * Math.sin(age * 0.33), 5 * Math.sin(age * 0.14), 5 * Math.sin(age * 0.21), 0, // he talks
-                    34 + 26 * wave, 26, 30 + 26 * Math.sin(age * 0.22 + 2), 26);
+            default -> blend(hold, 2 + 6 * jerk(Math.sin(age * 0.46)), 9 * jerk(Math.sin(age * 0.17)), 6 * jerk(Math.sin(age * 0.27)), // he scolds
+                    0.7 * Math.max(0, jerk(Math.sin(age * 0.46))), 36 + 32 * wave, 26, 32 + 32 * jerk(Math.sin(age * 0.33 + 2)), 26);
         }
         if (hangs > 0) {
             blend(hangs, -2, 0, 0, 0, 0, 176, 0, 176);
@@ -126,15 +142,21 @@ final class StumpPose {
         double bobs = much * Math.abs(Math.sin(phase * Math.PI * 2));
         goal[PITCH] += 9 * much;
         goal[ROLL] += 9 * much * Math.sin(phase * Math.PI * 2);
+        lids += ((shut ? 0 : open) - lids) * 0.7;
         for (int i = 0; i < AXES; i++) {
-            at[i] += (goal[i] - at[i]) * (i == LIFT || hangs > 0.5 ? 0.6 : 0.38);
+            at[i] += (goal[i] - at[i]) * (i == LIFT || hangs > 0.5 ? 0.75 : 0.58);
         }
         // The leaf is on a spring: it goes where he goes, only later.
         double droops = gesture == Gesture.SLEEP ? 26 : 0;
-        leafPitching += (-at[PITCH] * 0.9 - (at[LIFT] - before) * 9 - 14 * bobs + 3 * breath + droops - 46 * hangs - leafPitch) * 0.16 - leafPitching * 0.24;
+        leafPitching += (-at[PITCH] * 0.9 - (at[LIFT] - before) * 9 - 14 * bobs + 3 * breath + droops - 46 * hangs - leafPitch) * 0.22 - leafPitching * 0.24;
         leafPitch += leafPitching;
-        leafRolling += (-at[ROLL] * 1.1 + 4 * Math.sin(time * 0.06) - leafRoll) * 0.16 - leafRolling * 0.24;
+        leafRolling += (-at[ROLL] * 1.1 + 4 * Math.sin(time * 0.06) - leafRoll) * 0.22 - leafRolling * 0.24;
         leafRoll += leafRolling;
+    }
+
+    /** From one side to the other at once, and then it stays there. */
+    private static double jerk(double wave) {
+        return Math.tanh(3 * wave);
     }
 
     private void set(double... goals) {
@@ -161,20 +183,20 @@ final class StumpPose {
         put(parts, Part.BODY, feet, root, base, body);
         for (int i = 0; i < 2; i++) {
             int side = i == 0 ? -1 : 1;
-            Vector3f shoulder = body.transform(new Vector3f(side * 5.6f, ARM_Y, 0)).add(base);
+            Vector3f shoulder = body.transform(new Vector3f(side * 4.9f, ARM_Y, 0)).add(base);
             put(parts, i == 0 ? Part.RIGHT_ARM : Part.LEFT_ARM, feet, root, shoulder,
                     new Quaternionf(body).mul(turn(-at[ARMS + 2 * i], 0, side * at[ARMS + 2 * i + 1])));
             double step = Math.sin((phase + i * 0.5) * Math.PI * 2);
             double dangles = hangs * 16 * Math.sin(time * 0.2 + i * 2);
-            Vector3f hip = body.transform(new Vector3f(side * 2.4f, 0.2f, 0)).add(base);
+            Vector3f hip = body.transform(new Vector3f(side * 2.3f, 0.2f, 0)).add(base);
             hip.y += (float) (0.7 * much * Math.max(0, Math.cos((phase + i * 0.5) * Math.PI * 2)));
             put(parts, i == 0 ? Part.RIGHT_LEG : Part.LEFT_LEG, feet, root, hip, turn(48 * much * step + dangles, 0, 0));
         }
-        Vector3f eyes = body.transform(new Vector3f((float) (-0.55 * at[LOOK_X]), (float) (EYES + 0.5 * at[LOOK_Y]), 5.3f)).add(base);
+        Vector3f eyes = body.transform(new Vector3f((float) (-0.55 * at[LOOK_X]), (float) (EYES + 0.5 * at[LOOK_Y]), 4.75f)).add(base);
         put(parts, Part.PUPILS, feet, root, eyes, body);
-        // Open lids wait inside of the bark.
-        put(parts, Part.LIDS, feet, root, body.transform(new Vector3f(0, EYES, shut ? 5.35f : 3)).add(base), body);
-        put(parts, Part.LEAF, feet, root, body.transform(new Vector3f(2.2f, 12, -2)).add(base), new Quaternionf(body).mul(turn(leafPitch, 0, leafRoll)));
+        // Open lids are his brows.
+        put(parts, Part.LIDS, feet, root, body.transform(new Vector3f(0, (float) (EYES + lids), 4.9f)).add(base), body);
+        put(parts, Part.LEAF, feet, root, body.transform(new Vector3f(1.6f, 11, -1.8f)).add(base), new Quaternionf(body).mul(turn(leafPitch, 0, leafRoll)));
         return parts;
     }
 

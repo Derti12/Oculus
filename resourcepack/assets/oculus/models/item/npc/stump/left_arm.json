@@ -1,6 +1,6 @@
 {
   "textures": { "m": "oculus:item/npc/stump", "particle": "oculus:item/npc/stump" },
   "elements": [
-    { "from": [6.900, 2.500, 6.700], "to": [9.100, 8.600, 9.300], "faces": { "north": { "uv": [0.0, 10.0, 0.75, 11.5], "texture": "#m" }, "south": { "uv": [0.0, 10.0, 0.75, 11.5], "texture": "#m" }, "east": { "uv": [0.0, 10.0, 0.75, 11.5], "texture": "#m" }, "west": { "uv": [0.0, 10.0, 0.75, 11.5], "texture": "#m" }, "up": { "uv": [0.0, 11.75, 0.5, 12.25], "texture": "#m" }, "down": { "uv": [0.0, 11.75, 0.5, 12.25], "texture": "#m" } } }
+    { "from": [7.000, 3.500, 7.000], "to": [9.000, 8.500, 9.000], "faces": { "north": { "uv": [0.0, 10.0, 0.5, 11.25], "texture": "#m" }, "south": { "uv": [0.0, 10.0, 0.5, 11.25], "texture": "#m" }, "east": { "uv": [0.0, 10.0, 0.5, 11.25], "texture": "#m" }, "west": { "uv": [0.0, 10.0, 0.5, 11.25], "texture": "#m" }, "up": { "uv": [0.0, 11.5, 0.5, 12.0], "texture": "#m" }, "down": { "uv": [0.0, 11.5, 0.5, 12.0], "texture": "#m" } } }
   ]
 }

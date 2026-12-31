@@ -104,6 +104,13 @@ public record Infection(long since, long paused, long calmUntil, long fightFrom,
         return new Infection(since, paused + more, until, fightFrom, fightUntil, told, spread);
     }
 
+    /** The same while an implant still fights: afterwards that one has to notice it anew. */
+    public Infection held(long now, long millis) {
+        long until = Math.max(calmUntil, now + millis);
+        long from = fightUntil > 0 ? until : fightFrom + until - Math.max(calmUntil, now);
+        return new Infection(0, 0, until, from, 0, told, spread);
+    }
+
     public Infection withTold(Stage stage) {
         return new Infection(since, paused, calmUntil, fightFrom, fightUntil, stage.ordinal(), spread);
     }

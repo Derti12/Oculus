@@ -61,7 +61,7 @@ class PerchTest {
                     }
                     perch.tick();
                     String when = home + " " + seed + " " + perch.age() + "/" + perch.since();
-                    whole(perch.stump(0), stump, 0.75, when);
+                    whole(perch.stump(0), stump, 0.8, when);
                     whole(perch.player(0), player, 0.3, when);
                     stump = perch.stump(0);
                     player = perch.player(0);

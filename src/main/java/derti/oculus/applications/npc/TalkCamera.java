@@ -2,6 +2,8 @@ package derti.oculus.applications.npc;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.EnumMap;
+import java.util.Map;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.entity.ItemDisplay;
@@ -70,6 +72,9 @@ final class TalkCamera {
     /** From the player to the mechanic, and the side of the cameras. */
     private final Vector way;
     private final Vector open;
+    /** The same shots from farther away, when more of somebody has to be seen. */
+    private final Map<Shot, Location> away = new EnumMap<>(Shot.class);
+    private boolean far;
     private Location scene;
     private @Nullable FilmCamera film;
     /** Ticks until the usual camera is where the scene has ended. */
@@ -129,6 +134,11 @@ final class TalkCamera {
             this.npc = perched(feet, way, open, -12, 1.75, 1.5, 0, 0);
             close = perched(feet, way, open, 9, 1.2, 1.7, -0.05, 0);
             shoulder = perched(feet, way, open, 50, 1.75, 1.58, 0.06, 0);
+            away.put(Shot.WIDE, perched(feet, way, open, 26, 3, 1.05, 0.1, 0));
+            away.put(Shot.FACE, perched(feet, way, open, 12, 2.35, 1.3, 0, 17));
+            away.put(Shot.NPC, perched(feet, way, open, -14, 2.4, 1.2, 0, 0));
+            away.put(Shot.CLOSE, perched(feet, way, open, -4, 2, 1.15, 0, 0));
+            away.put(Shot.SHOULDER, perched(feet, way, open, 40, 2.5, 1.25, 0.06, 0));
         } else {
             face = face(feet, way, open, apart);
             this.npc = mechanic(npc, way, open, 30, frame.distance, frame.look, frame.rise, wide);
@@ -268,6 +278,9 @@ final class TalkCamera {
 
     /** From the same side but nearer (more than 100 percent) or farther away, as far as there is room. */
     private Location zoomed(Shot from, int percent) {
+        if (far && away.containsKey(from)) {
+            return away.get(from);
+        }
         Location place = switch (from) {
             case EYES -> eyes;
             case WIDE -> wide;
@@ -314,6 +327,25 @@ final class TalkCamera {
         if (cut) {
             display.setTeleportDuration(0); // the client must know it before the jump
         }
+    }
+
+    /** Steps back, or comes nearer again. @return whether it moves, so nothing may hang in front of it any more */
+    boolean far(boolean on, int ticks) {
+        if (far == on || away.isEmpty()) {
+            return false;
+        }
+        far = on;
+        if (film != null || shot == Shot.EYES) {
+            return false;
+        }
+        from = now();
+        to = zoomed(shot, zoom);
+        still = false;
+        cut = false;
+        glideAge = 0;
+        glideTicks = ticks;
+        driftAge = 0;
+        return true;
     }
 
     // ── a scene ──────────────────────────────────────────────────

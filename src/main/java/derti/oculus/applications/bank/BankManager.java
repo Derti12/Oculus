@@ -308,12 +308,42 @@ public final class BankManager implements Listener {
             return false;
         }
         long amount = taken.values().stream().mapToLong(ItemStack::getAmount).sum();
-        taken.keySet().forEach(slot -> inventory.setItem(slot, null));
+        return deposit(player, amount, () -> taken.keySet().forEach(slot -> inventory.setItem(slot, null)), () -> taken.forEach(inventory::setItem));
+    }
+
+    /** One stack of the inventory. */
+    public boolean depositSlot(Player player, int slot) {
+        PlayerInventory inventory = player.getInventory();
+        ItemStack stack = inventory.getItem(slot);
+        if (!isMoney(stack)) {
+            messages.send(player, "bank-no-ore");
+            return false;
+        }
+        ItemStack copy = stack.clone();
+        return deposit(player, copy.getAmount(), () -> inventory.setItem(slot, null), () -> inventory.setItem(slot, copy));
+    }
+
+    /** Whether ore hangs on the mouse of the player. */
+    public boolean carries(Player player) {
+        return isMoney(player.getItemOnCursor());
+    }
+
+    /** What hangs on the mouse. @param one only one of it, the rest goes back into the inventory */
+    public boolean depositCarried(Player player, boolean one) {
+        ItemStack copy = player.getItemOnCursor().clone();
+        int amount = one ? 1 : copy.getAmount();
+        return deposit(player, amount, () -> player.setItemOnCursor(copy.getAmount() == amount ? null : copy.asQuantity(copy.getAmount() - amount)),
+                () -> player.setItemOnCursor(copy));
+    }
+
+    /** The ore is gone and saved before the money is there. */
+    private boolean deposit(Player player, long amount, Runnable take, Runnable giveBack) {
+        take.run();
         player.saveData();
         try {
             storage().apply(new Change(owner(player), player.getName(), amount, "deposit", ""));
         } catch (BankStorage.BankException e) {
-            taken.forEach(inventory::setItem);
+            giveBack.run();
             player.saveData();
             throw e;
         }
@@ -322,7 +352,7 @@ public final class BankManager implements Listener {
     }
 
     /** Renamed or otherwise changed ore is somebody's souvenir, not money. */
-    private static boolean isMoney(@Nullable ItemStack stack) {
+    public static boolean isMoney(@Nullable ItemStack stack) {
         return stack != null && ACCEPTED.contains(stack.getType()) && stack.isSimilar(ItemStack.of(stack.getType()));
     }
 

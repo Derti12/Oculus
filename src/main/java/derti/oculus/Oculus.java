@@ -190,7 +190,7 @@ public final class Oculus extends JavaPlugin {
         myceliumManager.mechanic(npcManager::wayToMechanic);
         myceliumManager.onWarning(player -> {
             if (!npcManager.talks(player)) { // otherwise the message has to do
-                noticeManager.show(player, "infection");
+                noticeManager.show(player, "malfunction");
                 glitchManager.burst(player, true);
             }
         });

@@ -12,12 +12,15 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The only inventory listener of the plugin. While an Oculus menu is the top inventory,
  * every click and drag is cancelled, including clicks in the player's own inventory: that
  * blocks shift-click, number-key swaps, offhand swaps, double-click collecting and dragging
- * items into the menu. Clicks on the menu itself are then forwarded to the menu instance.
+ * items into the menu. Only what a menu {@link OculusMenu#carries} may be moved about in the own inventory; it never gets
+ * into the menu, which only sees that it hangs on the mouse. Clicks on the menu itself are then forwarded to the menu instance.
  */
 public final class InventoryListener implements Listener {
 
@@ -38,15 +41,35 @@ public final class InventoryListener implements Listener {
             return;
         }
         if (event.getClickedInventory() != event.getView().getTopInventory()) {
+            if (event.getClickedInventory() != null) {
+                move(event, menu, player);
+            }
             return;
         }
         menus.click(menu, player, event.getSlot(), event.getClick());
     }
 
+    private static void move(InventoryClickEvent event, OculusMenu menu, Player player) {
+        if (!free(menu, event.getCurrentItem()) || !free(menu, event.getCursor())) {
+            return;
+        }
+        switch (event.getAction()) {
+            case PICKUP_ALL, PICKUP_HALF, PICKUP_SOME, PICKUP_ONE, PLACE_ALL, PLACE_SOME, PLACE_ONE, SWAP_WITH_CURSOR -> event.setCancelled(false);
+            case MOVE_TO_OTHER_INVENTORY -> menu.sent(player, event.getSlot());
+            default -> { }
+        }
+    }
+
+    private static boolean free(OculusMenu menu, @Nullable ItemStack item) {
+        return item == null || item.isEmpty() || menu.carries(item);
+    }
+
     @EventHandler(priority = EventPriority.LOW)
     public void onDrag(InventoryDragEvent event) {
-        if (GuiManager.menuOf(event.getView()) != null) {
-            event.setCancelled(true);
+        OculusMenu menu = GuiManager.menuOf(event.getView());
+        if (menu != null) {
+            int own = event.getView().getTopInventory().getSize();
+            event.setCancelled(!menu.carries(event.getOldCursor()) || event.getRawSlots().stream().anyMatch(slot -> slot < own));
         }
     }
 

@@ -233,7 +233,7 @@ class SkinCanvasTest {
         NpcCard card = NpcCard.merchant();
         assertTrue(card.speaks() && !card.mechanic() && card.look() != null && card.look().merchant());
         NpcCard.Topic start = card.topic(NpcCard.START);
-        assertEquals(List.of("Кто ты?", "Что ты продаёшь?", "Ты опасен?", "Уйти"), start.answers().stream().map(NpcCard.Answer::text).toList());
+        assertEquals(List.of("Кто ты?", "Что ты продаёшь?", "Ты опасен?", NpcCard.ABOUT_GERBI, NpcCard.ABOUT_MECHANIC, "Уйти"), start.answers().stream().map(NpcCard.Answer::text).toList());
         start.answers().forEach(answer -> answer.reply().forEach(line -> {
             assertTrue(Catalog.GESTURES.containsKey(line.emotion()), line.emotion());
             String said = Markup.parse(line.text()).text();

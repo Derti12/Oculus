@@ -6,7 +6,8 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * Gerbi, a small stump on two feet: bark in uneven stripes, a broken rim, wide eyes near the ground and one big leaf.
+ * Gerbi, a small stump on two feet: bark in uneven stripes, a broken rim, big eyes near the ground, heavy lids that are
+ * brows as well, and one big leaf. As in the game itself a pixel of the texture is as big as a pixel of the model.
  * His joints are those of StumpPose, which moves him.
  *
  * <p>Everything is in pixels from the joint of its part: x to his right, y up, z behind him.
@@ -23,10 +24,28 @@ final class Stump {
     private static final int[] INSIDE = {40, 0};
     private static final int[] EYE = {50, 0};
     private static final int[] DARK = {54, 0};
+    private static final int[] LID = {50, 4};
     private static final int[] LEAF = {40, 12};
     private static final int[] LIMB = {0, 40};
-    /** The four sides beside each other, ten wide and sixteen high. */
-    private static final int TALL = 16;
+    /** The four sides beside each other. */
+    private static final int WIDE = 9;
+    private static final int TALL = 13;
+    private static final int HIGH = 11;
+    /** His face, by hand: the numbers of the colors. The eyes are in the rows 7 to 9. */
+    private static final String[] FRONT = {
+            "302112031",
+            "302112031",
+            "102112031",
+            "102132031",
+            "103132021",
+            "003130221",
+            "013130221",
+            "013120201",
+            "013120203",
+            "013220213",
+            "213210213",
+            "211210123",
+            "211230120"};
 
     private record Face(double u, double v, double w, double h) {
     }
@@ -43,8 +62,8 @@ final class Stump {
         PackGenerator.image("assets/oculus/textures/item/npc/stump.png", texture());
         body().save("body");
         for (int side : new int[] {1, -1}) {
-            limb(-1.1, -5.5, -1.3, 1.1, 0.6, 1.3, side * 3 + 3).save((side > 0 ? "right" : "left") + "_arm");
-            limb(-1.5, -2.4, -1.6, 1.5, 0.4, 1.4, side * 3 + 15).save((side > 0 ? "right" : "left") + "_leg");
+            limb(2, 5, 0.5, side * 3 + 3).save((side > 0 ? "right" : "left") + "_arm");
+            limb(3, 2, 0, side * 3 + 15).save((side > 0 ? "right" : "left") + "_leg");
         }
         pupils().save("pupils");
         lids().save("lids");
@@ -54,24 +73,26 @@ final class Stump {
     /** From its lower edge up. */
     private static Stump body() {
         Stump s = new Stump();
-        Face inside = new Face(INSIDE[0], INSIDE[1], 10, 10);
-        int high = 12;
-        s.boxes.add(new Box(new double[] {-5, 0, -5}, new double[] {5, high, 5}, null, side(0, 0, 10, 0, high), side(2, 0, 10, 0, high),
-                side(1, 0, 10, 0, high), side(3, 0, 10, 0, high), inside, side(0, 0, 10, 0, 10)));
+        double w = WIDE / 2.0;
+        Face inside = new Face(INSIDE[0], INSIDE[1], WIDE, WIDE);
+        s.boxes.add(new Box(new double[] {-w, 0, -w}, new double[] {w, HIGH, w}, null, side(0, 0, WIDE, 0, HIGH), side(2, 0, WIDE, 0, HIGH),
+                side(1, 0, WIDE, 0, HIGH), side(3, 0, WIDE, 0, HIGH), inside, side(0, 0, WIDE, 0, WIDE)));
         // The rim, broken off at different heights.
-        int[][] widths = {{2, 1, 1, 3, 2, 1}, {1, 2, 3, 2, 2}, {3, 1, 2, 2, 2}, {2, 2, 1, 3, 2}};
-        double[][] tops = {{1.5, 0.4, 1.9, 1.2, 0.3, 1.6}, {1.6, 0.6, 1.4, 2.4, 1.1}, {2.2, 0.9, 2.8, 1.5, 1.9}, {1.9, 0.5, 2.3, 1, 1.5}};
+        int[][] widths = {{1, 1, 2, 1, 2, 1, 1}, {2, 1, 2, 1, 3}, {1, 3, 2, 2, 1}, {2, 2, 1, 3, 1}};
+        int[][] tops = {{2, 0, 1, 2, 1, 0, 2}, {2, 1, 2, 0, 1}, {2, 1, 2, 1, 2}, {2, 1, 2, 1, 2}};
         for (int i = 0; i < 4; i++) {
             int at = 0;
             for (int j = 0; j < widths[i].length; j++) {
-                s.rim(i, at, widths[i][j], high, tops[i][j]);
+                if (tops[i][j] > 0) {
+                    s.rim(i, at, widths[i][j], HIGH, tops[i][j]);
+                }
                 at += widths[i][j];
             }
         }
-        for (int side : new int[] {1, -1}) { // eyes at the outer edges, as if he was frightened
+        for (int side : new int[] {1, -1}) { // eyes at the outer edges
             Face white = new Face(EYE[0], EYE[1], 3, 3);
-            double x = side > 0 ? 1.9 : -4.9;
-            s.boxes.add(new Box(new double[] {x, 2.6, -5.25}, new double[] {x + 3, 5.6, -4.9}, null, white, white, white, white, white, white));
+            double x = side > 0 ? 1.5 : -4.5;
+            s.boxes.add(new Box(new double[] {x, 3, -4.65}, new double[] {x + 3, 6, -4.4}, null, white, white, white, white, white, white));
         }
         return s;
     }
@@ -85,20 +106,20 @@ final class Stump {
         // On each side "at" is counted as the texture is, from its left to its right for somebody who looks at it.
         switch (i) {
             case 0 -> {
-                a = new double[] {5 - at - wide, from, -5};
-                b = new double[] {5 - at, from + high, -4};
+                a = new double[] {4.5 - at - wide, from, -4.5};
+                b = new double[] {4.5 - at, from + high, -3.5};
             }
             case 1 -> {
-                a = new double[] {4, from, 5 - at - wide};
-                b = new double[] {5, from + high, 5 - at};
+                a = new double[] {3.5, from, 4.5 - at - wide};
+                b = new double[] {4.5, from + high, 4.5 - at};
             }
             case 2 -> {
-                a = new double[] {-5 + at, from, 4};
-                b = new double[] {-5 + at + wide, from + high, 5};
+                a = new double[] {-4.5 + at, from, 3.5};
+                b = new double[] {-4.5 + at + wide, from + high, 4.5};
             }
             default -> {
-                a = new double[] {-5, from, -5 + at};
-                b = new double[] {-4, from + high, -5 + at + wide};
+                a = new double[] {-4.5, from, -4.5 + at};
+                b = new double[] {-3.5, from + high, -4.5 + at + wide};
             }
         }
         Face edge = side(i, at, 1, from, high);
@@ -107,14 +128,16 @@ final class Stump {
     }
 
     private static Face side(int i, double at, double wide, double from, double high) {
-        return new Face(i * 10 + at, TALL - from - high, wide, high);
+        return new Face(i * WIDE + at, TALL - from - high, wide, high);
     }
 
-    private static Stump limb(double x0, double y0, double z0, double x1, double y1, double z1, int u) {
+    /** @param above the joint */
+    private static Stump limb(int wide, int high, double above, int u) {
         Stump s = new Stump();
-        Face face = new Face(LIMB[0] + u, LIMB[1], 3, Math.min(6, y1 - y0));
-        Face end = new Face(LIMB[0] + u, LIMB[1] + 7, 2, 2);
-        s.boxes.add(new Box(new double[] {x0, y0, z0}, new double[] {x1, y1, z1}, null, face, face, face, face, end, end));
+        Face face = new Face(LIMB[0] + u, LIMB[1], wide, high);
+        Face end = new Face(LIMB[0] + u, LIMB[1] + 6, wide, wide);
+        double w = wide / 2.0;
+        s.boxes.add(new Box(new double[] {-w, above - high, -w}, new double[] {w, above, w}, null, face, face, face, face, end, end));
         return s;
     }
 
@@ -123,7 +146,7 @@ final class Stump {
         Stump s = new Stump();
         Face dark = new Face(DARK[0], DARK[1], 2, 2);
         for (int side : new int[] {1, -1}) {
-            s.boxes.add(new Box(new double[] {side * 3.4 - 0.9, -0.9, -0.12}, new double[] {side * 3.4 + 0.9, 0.9, 0.1}, null, dark, dark, dark, dark, dark, dark));
+            s.boxes.add(new Box(new double[] {side * 3 - 0.9, -0.9, -0.12}, new double[] {side * 3 + 0.9, 0.9, 0.1}, null, dark, dark, dark, dark, dark, dark));
         }
         return s;
     }
@@ -131,8 +154,10 @@ final class Stump {
     private static Stump lids() {
         Stump s = new Stump();
         for (int side : new int[] {1, -1}) {
-            Face bark = side(0, side > 0 ? 1 : 6, 3, 8, 3);
-            s.boxes.add(new Box(new double[] {side * 3.4 - 1.6, -1.6, -0.2}, new double[] {side * 3.4 + 1.6, 1.6, 0.2}, null, bark, bark, bark, bark, bark, bark));
+            Face bark = new Face(LID[0], LID[1], 3, 4);
+            // Lower between the eyes: that is why he always looks angry.
+            double[] tilt = {side * 3, 0, 0, 0, 0, side * 9};
+            s.boxes.add(new Box(new double[] {side * 3 - 1.7, -1.9, -0.15}, new double[] {side * 3 + 1.7, 1.9, 0.15}, tilt, bark, bark, bark, bark, bark, bark));
         }
         return s;
     }
@@ -140,14 +165,13 @@ final class Stump {
     /** It grows out of the hollow and leans to his left, the picture of it to the front. */
     private static Stump leaf() {
         Stump s = new Stump();
-        Face stem = new Face(LEAF[0] + 5, LEAF[1] + 5, 1, 3);
-        double[] tilt = {0, 0, 0, 0, 0, 38};
-        s.boxes.add(new Box(new double[] {-0.5, -1.5, -0.5}, new double[] {0.5, 3, 0.5}, tilt, stem, stem, stem, stem, stem, stem));
-        Face flat = new Face(LEAF[0], LEAF[1], 12, 12);
-        Face mirrored = new Face(LEAF[0] + 12, LEAF[1], -12, 12);
-        // The picture is drawn along its diagonal, so the plate stands on a corner.
-        Face none = new Face(LEAF[0] + 5, LEAF[1] + 5, 0, 0);
-        s.boxes.add(new Box(new double[] {-5.5, 1.2, -0.15}, new double[] {5.5, 12.2, 0.15}, tilt, flat, mirrored, none, none, none, none));
+        double[] tilt = {0, 0, 0, 0, 0, 40};
+        Face stem = new Face(LEAF[0] + 4, LEAF[1] + 6, 1, 3);
+        s.boxes.add(new Box(new double[] {-0.5, -1, -0.5}, new double[] {0.5, 2, 0.5}, tilt, stem, stem, stem, stem, stem, stem));
+        Face flat = new Face(LEAF[0], LEAF[1], 9, 10);
+        Face mirrored = new Face(LEAF[0] + 9, LEAF[1], -9, 10);
+        Face none = new Face(LEAF[0], LEAF[1], 0, 0);
+        s.boxes.add(new Box(new double[] {-4.5, 1.5, -0.15}, new double[] {4.5, 11.5, 0.15}, tilt, flat, mirrored, none, none, none, none));
         return s;
     }
 
@@ -156,20 +180,36 @@ final class Stump {
     private static BufferedImage texture() {
         BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
         Random random = new Random(23);
-        for (int x = 0; x < 40; x++) { // stripes of bark that end at different heights
+        for (int y = 0; y < TALL; y++) {
+            for (int x = 0; x < WIDE; x++) {
+                set(image, x, y, BARK[FRONT[y].charAt(x) - '0']);
+            }
+        }
+        for (int x = 0; x < WIDE; x++) { // he sleeps too little
+            if (x < 3 || x > 5) {
+                set(image, x, 10, 0x55301F);
+            }
+        }
+        for (int x = WIDE; x < 4 * WIDE; x++) { // stripes that end at different heights, some of them two wide
+            boolean broad = x % WIDE > 0 && random.nextInt(3) == 0;
             int tone = random.nextInt(BARK.length);
             for (int y = 0; y < TALL; ) {
                 int next = random.nextInt(BARK.length);
                 tone = next == tone ? (next + 1) % BARK.length : next;
-                for (int end = Math.min(TALL, y + 2 + random.nextInt(5)); y < end; y++) {
-                    set(image, x, y, BARK[tone]);
+                for (int end = Math.min(TALL, y + 3 + random.nextInt(5)); y < end; y++) {
+                    image.setRGB(x, y, broad && y > 2 ? image.getRGB(x - 1, y) : 0xFF000000 | BARK[tone]);
                 }
             }
         }
-        for (int y = 0; y < 10; y++) { // rings
-            for (int x = 0; x < 10; x++) {
-                int ring = (int) Math.round(Math.max(Math.abs(x - 4.5), Math.abs(y - 4.5)));
-                set(image, INSIDE[0] + x, INSIDE[1] + y, ring >= 5 ? 0xC48748 : ring % 2 == 0 ? 0x8E5B34 : 0xA96F3E);
+        for (int y = 0; y < WIDE; y++) { // rings
+            for (int x = 0; x < WIDE; x++) {
+                int ring = Math.max(Math.abs(x - 4), Math.abs(y - 4));
+                set(image, INSIDE[0] + x, INSIDE[1] + y, ring % 2 == 0 ? 0xC48748 : 0x9C6237);
+            }
+        }
+        for (int y = 0; y < 4; y++) {
+            for (int x = 0; x < 3; x++) {
+                set(image, LID[0] + x, LID[1] + y, y == 3 ? 0x4A2A1D : x == 1 ? BARK[1] : BARK[0]);
             }
         }
         for (int y = 0; y < 3; y++) {
@@ -184,24 +224,22 @@ final class Stump {
         }
         for (int x = 0; x < 40; x++) {
             for (int y = 0; y < 9; y++) {
-                set(image, LIMB[0] + x, LIMB[1] + y, BARK[Math.floorMod(x * 7 + y / 2 * 5 + x * y / 3, BARK.length)]);
+                set(image, LIMB[0] + x, LIMB[1] + y, BARK[y >= 6 ? 0 : new int[] {1, 3, 2, 0, 2, 1}[(x + y / 3) % 6]]);
             }
         }
         String[] leaf = { // m light, g usual, d dark, v vein, w darkest vein
-                "....gmm.gm..",
-                "..mmgdmmgvm.",
-                ".mmgdmmgvgd.",
-                ".gdmmgdvgmgm",
-                "gdmvgdwdmmgm",
-                "mmgvdwvvvgmm",
-                "mgdgvwgdgmgm",
-                "gdmvwdgmmgd.",
-                "mgvwvvvgmdg.",
-                "gdvdgmgdgm..",
-                ".vgdmmgdm...",
-                "v..gmgm....."};
-        for (int y = 0; y < 12; y++) {
-            for (int x = 0; x < 12; x++) {
+                "...mv.m..",
+                ".mmgvgmm.",
+                "mmgdvdgmm",
+                "mdvgwgvdg",
+                "ggdvwvdgg",
+                "mmgdwdgmg",
+                "mgvgwgvgm",
+                ".gdvwvdg.",
+                ".mggwggm.",
+                "...gwg..."};
+        for (int y = 0; y < leaf.length; y++) {
+            for (int x = 0; x < WIDE; x++) {
                 int rgb = switch (leaf[y].charAt(x)) {
                     case 'm' -> 0x7F9124;
                     case 'g' -> 0x637D16;

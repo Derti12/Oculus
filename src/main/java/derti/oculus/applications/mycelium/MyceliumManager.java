@@ -213,6 +213,11 @@ public final class MyceliumManager implements Listener, Overgrowth {
         return settled(playerId) && infection(playerId).calm(now());
     }
 
+    /** The same, also for one that an implant still fights. */
+    public boolean quiet(UUID playerId) {
+        return carries(playerId) && now() < infection(playerId).calmUntil();
+    }
+
     /** How long that lasts. */
     public String silence(UUID playerId) {
         return duration(Math.max(0, infection(playerId).calmUntil() - now()));
@@ -363,13 +368,16 @@ public final class MyceliumManager implements Listener, Overgrowth {
         early.remove(playerId);
         Player player = plugin.getServer().getPlayer(playerId);
         if (player != null && noticed) {
-            messages.send(player, "mycelium-cleaned");
+            messages.send(player, "implant-glitch-gone");
         }
     }
 
     private void fight(Player player, Infection infection) {
         UUID id = player.getUniqueId();
         long now = now();
+        if (now < infection.calmUntil()) {
+            return; // a tincture holds it
+        }
         if (!implants.hasImplant(id) || infection.noticed() && now >= infection.fightUntil()) {
             overcome(player);
         } else if (!infection.noticed()) {
@@ -377,14 +385,14 @@ public final class MyceliumManager implements Listener, Overgrowth {
                 long until = now + settings().fightHours() * HOUR;
                 change(id, before -> before.noticed(until));
                 virus.infect(id); // whoever repairs it cleans it from both
-                messages.send(player, "mycelium-fight", left(until - now));
+                messages.send(player, "implant-glitch-fight", left(until - now));
                 nextReminder.put(id, now + HOUR);
                 nextWarning.remove(id);
             } else {
                 warn(player, infection.fightFrom() - now);
             }
         } else if (now >= nextReminder.getOrDefault(id, 0L)) {
-            messages.send(player, "mycelium-fight-left", left(infection.fightUntil() - now));
+            messages.send(player, "implant-glitch-left", left(infection.fightUntil() - now));
             nextReminder.put(id, now + HOUR);
         }
     }
@@ -400,7 +408,7 @@ public final class MyceliumManager implements Listener, Overgrowth {
         if (next == null) { // not at once: the last thing eaten would give it away
             nextWarning.put(id, now() + (long) (alarm.afterSeconds() * 1000L * ThreadLocalRandom.current().nextDouble(0.75, 1.5)));
         } else if (now() >= next) {
-            messages.send(player, "mycelium-warning", left(left), Placeholder.unparsed("where", mechanic.apply(player)));
+            messages.send(player, "implant-glitch", left(left), Placeholder.unparsed("where", mechanic.apply(player)));
             onWarning.accept(player);
             long again = now() + alarm.everySeconds() * 1000L;
             long last = now() + left - MINUTE; // and once more when there is only a minute
@@ -418,15 +426,14 @@ public final class MyceliumManager implements Listener, Overgrowth {
         double percent = percent(id);
         if (percent > purge.until()) {
             if (early.remove(id)) {
-                messages.send(player, "mycelium-too-late", Placeholder.unparsed("limit", Integer.toString(purge.until())));
+                messages.send(player, "implant-glitch-late", Placeholder.unparsed("where", mechanic.apply(player)));
             }
             return;
         }
         early.add(id);
         Long next = nextReminder.get(id);
         if (next != null && now() >= next) {
-            messages.send(player, "mycelium-growing", Placeholder.unparsed("percent", Long.toString(Math.max(1, Math.round(percent)))),
-                    Placeholder.unparsed("limit", Integer.toString(purge.until())), Placeholder.unparsed("where", mechanic.apply(player)));
+            messages.send(player, "implant-glitch-again", Placeholder.unparsed("where", mechanic.apply(player)));
         }
         if (next == null || now() >= next) {
             nextReminder.put(id, now() + (next == null ? HOUR / 6 : HOUR));
@@ -683,12 +690,21 @@ public final class MyceliumManager implements Listener, Overgrowth {
     /** A tincture was drunk. */
     private void calm(Player player) {
         UUID id = player.getUniqueId();
-        if (!infection(id).infected()) {
+        if (!carries(id)) {
             messages.send(player, "mycelium-calm-nothing");
             return;
         }
-        change(id, infection -> infection.calmed(now(), settings().calmHours() * HOUR));
-        calm.add(id);
+        boolean fights = infection(id).fighting();
+        if (fights) {
+            if (infection(id).noticed()) {
+                virus.clear(id); // the implant does not feel it any more, so it is well
+            }
+            change(id, infection -> infection.held(now(), settings().calmHours() * HOUR));
+            nextWarning.remove(id);
+        } else {
+            change(id, infection -> infection.calmed(now(), settings().calmHours() * HOUR));
+            calm.add(id);
+        }
         sensing.remove(id);
         player.updateCommands();
         play(player, "calm");
@@ -696,7 +712,7 @@ public final class MyceliumManager implements Listener, Overgrowth {
         player.removePotionEffect(org.bukkit.potion.PotionEffectType.NAUSEA);
         Location chest = player.getLocation().add(0, 1.2, 0);
         player.spawnParticle(Particle.DUST, chest, 26, 0.45, 0.5, 0.45, 0, RELIEF);
-        messages.send(player, implants.hasImplant(id) ? "mycelium-relief-implant" : "mycelium-relief");
+        messages.send(player, fights ? "implant-glitch-held" : implants.hasImplant(id) ? "mycelium-relief-implant" : "mycelium-relief");
         messages.send(player, "mycelium-calmed", left(settings().calmHours() * HOUR));
     }
 

@@ -56,6 +56,10 @@ final class PerchScene {
         return perch.films();
     }
 
+    boolean hangs() {
+        return perch.hangs();
+    }
+
     boolean over() {
         return perch.over();
     }

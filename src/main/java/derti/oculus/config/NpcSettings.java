@@ -38,17 +38,17 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           List<List<String>> thoughts, Tincture tincture) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
-            "purge", "purge-yes", "refuse", "bye", "take", "leave", "diagnose", "tincture-yes", "silent-ask");
+            "cut", "dose", "leave-it", "gerbi", "merchant", "refuse", "bye", "take", "leave", "diagnose", "silent-ask");
     /** Whoever is full of mycelium hears another line instead of the one with this id, if there is one. */
     public static final String SCORN = "-scorn";
     /** What must be there; an empty one is skipped. */
     public static final List<String> SPEECH = List.of("greeting", "greeting-undecided", "greeting-known", "greeting-back",
             "greeting-again", "greeting-long", "greeting-patient", "greeting-infected", "wake", "who", "harm", "install",
             "installed", "already", "overgrown", "cure-offer", "cure-work", "cured", "healthy", "poor", "fined", "no-bank", "upgrade-offer",
-            "upgrade-work", "upgraded", "designed", "upgrade-poor", "purge-offer", "purge-work", "purged", "purge-late", "declined", "bye",
-            "greeting-scorn", "who-scorn", "harm-scorn", "purge-late-scorn", "declined-scorn", "bye-scorn",
-            "diagnose", "diagnose-look", "diagnose-clean", "diagnose-implant", "diagnose-virus", "diagnose-fight", "diagnose-early",
-            "diagnose-late", "diagnose-calm", "tincture-offer", "tincture-sold", "silent", "silent-why", "silent-bye");
+            "upgrade-work", "upgraded", "designed", "upgrade-poor", "purge-work", "purged", "declined", "bye",
+            "greeting-scorn", "who-scorn", "harm-scorn", "declined-scorn", "bye-scorn",
+            "diagnose", "diagnose-look", "diagnose-clean", "diagnose-implant", "diagnose-virus", "found-fight", "found-early",
+            "diagnose-late", "diagnose-calm", "tincture-offer", "tincture-sold", "offer-both", "offer-cut", "left-alone", "greeting-glitch", "about-gerbi", "about-merchant", "silent", "silent-why", "silent-bye");
     /** He says only one line of these. */
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake", "diagnose-look", "silent-bye");
     /** Sounds of the merchant: names of MerchantPose.Cue. */

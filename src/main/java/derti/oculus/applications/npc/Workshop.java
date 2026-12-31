@@ -73,24 +73,21 @@ public final class Workshop {
 
     // ── what he offers ───────────────────────────────────────────
 
-    /** Answers that make sense for this player now; at most six, the last one ends the conversation. */
+    /** Answers that make sense for this player now; at most seven, the last one ends the conversation. */
     List<String> options(Player player) {
         UUID id = player.getUniqueId();
-        List<String> options = new ArrayList<>(List.of("who", "harm", "diagnose"));
+        List<String> options = new ArrayList<>(List.of("who", "harm", "gerbi", "merchant", "diagnose"));
         if (!implants.hasImplant(id)) {
             options.add("install");
         } else if (!implants.isActivationPending(id)) {
             if (sick(id)) {
-                if (settings().cure()) {
+                // Whether it is only a virus he knows when he has looked.
+                if (settings().cure() && !mycelium.fights(id)) {
                     options.add("cure");
                 }
             } else if (settings().upgrade() && firmware.sold()) {
                 options.add("upgrade");
             }
-        }
-        // While the implant fights, whoever cleans it cleans it from both: that is the cure.
-        if (settings().purge().enabled() && mycelium.carries(id) && !options.contains("cure")) {
-            options.add("purge");
         }
         options.add("bye");
         return options;
@@ -138,6 +135,9 @@ public final class Workshop {
         if (payment != BankManager.Payment.OK) {
             return refusal(payment);
         }
+        if (mycelium.fights(player.getUniqueId())) { // that is what the implant is sick of
+            virus.cure(player.getUniqueId());
+        }
         mycelium.clear(player.getUniqueId());
         return "purged";
     }
@@ -146,6 +146,9 @@ public final class Workshop {
     CheckupScene.Finding examine(Player player) {
         UUID id = player.getUniqueId();
         boolean works = implants.hasImplant(id) && !implants.isActivationPending(id);
+        if (mycelium.quiet(id)) {
+            return CheckupScene.Finding.CALM;
+        }
         if (works && mycelium.fights(id)) {
             return CheckupScene.Finding.FIGHT;
         }
@@ -155,10 +158,24 @@ public final class Workshop {
         if (!mycelium.carries(id)) {
             return implants.hasImplant(id) ? CheckupScene.Finding.IMPLANT : CheckupScene.Finding.CLEAN;
         }
-        if (settings().purge().enabled() && !late(player)) {
-            return CheckupScene.Finding.EARLY;
+        return settings().purge().enabled() && !late(player) ? CheckupScene.Finding.EARLY : CheckupScene.Finding.LATE;
+    }
+
+    /** What can be done about the mycelium of the player, the last one is nothing; empty when there is none. */
+    List<String> treatments(Player player) {
+        UUID id = player.getUniqueId();
+        List<String> ways = new ArrayList<>();
+        if (!mycelium.carries(id)) {
+            return ways;
         }
-        return mycelium.silenced(id) ? CheckupScene.Finding.CALM : CheckupScene.Finding.LATE;
+        if (settings().purge().enabled() && !late(player)) {
+            ways.add("cut");
+        }
+        if (settings().tincture().enabled() && !mycelium.quiet(id)) {
+            ways.add("dose");
+        }
+        ways.add("leave-it");
+        return ways;
     }
 
     /** Whether a tincture keeps the mycelium of the player quiet, so nobody feels it. */
@@ -346,6 +363,9 @@ public final class Workshop {
             }
         });
         UUID id = player.getUniqueId();
+        if (!implants.isActivationPending(id) && sick(id) && mycelium.fights(id)) {
+            return new Greeting("greeting-glitch", 0);
+        }
         long days = visits == 0 ? 0 : away / DAY;
         return new Greeting(greeting(implants.hasImplant(id), !implants.isActivationPending(id) && sick(id), same, visits, days,
                 profile.npcCount(CURES) > 0 && ThreadLocalRandom.current().nextInt(3) == 0), days);
@@ -402,6 +422,8 @@ public final class Workshop {
                 .replace("<integrity>", Integer.toString(virus.integrity(player.getUniqueId())))
                 .replace("<price>", BankManager.format(price))
                 .replace("<percent>", Long.toString(Math.max(1, Math.round(mycelium.percent(player.getUniqueId())))))
+                .replace("<cut>", BankManager.format(settings().purge().price()))
+                .replace("<dose>", BankManager.format(settings().tincture().price()))
                 .replace("<left>", mycelium.silence(player.getUniqueId()))
                 .replace("<firmware>", firmware);
     }

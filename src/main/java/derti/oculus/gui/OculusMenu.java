@@ -69,6 +69,15 @@ public abstract class OculusMenu implements InventoryHolder {
         return true;
     }
 
+    /** Whether the player may carry this about in their own inventory while the window is open. Nothing by default. */
+    public boolean carries(ItemStack item) {
+        return false;
+    }
+
+    /** They have clicked it there with Shift. */
+    public void sent(Player player, int slot) {
+    }
+
     /** Which background of the resource pack the window uses. */
     protected Themes.Screen screen() {
         return Themes.Screen.APP;

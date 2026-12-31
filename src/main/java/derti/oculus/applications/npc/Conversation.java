@@ -641,23 +641,23 @@ final class Conversation {
             case "cure-yes" -> pay(() -> work("cure-work", this::cure));
             case "upgrade" -> say("upgrade-offer", this::browse);
             case "diagnose" -> say("diagnose", this::examine);
-            case "tincture-yes" -> pay(() -> {
-                String result = workshop.sellTincture(player);
-                if (result.equals("tincture-sold")) {
-                    say(result, () -> done("tincture"), this::ask);
-                } else {
-                    refuse(result);
-                }
-            });
-            case "purge" -> {
-                if (workshop.late(player)) {
-                    say("purge-late", this::tincture);
-                } else {
-                    price = settings.purge().price();
-                    say("purge-offer", () -> ask(List.of("purge-yes", "refuse")));
-                }
+            case "dose" -> {
+                price = settings.tincture().price();
+                pay(() -> {
+                    String result = workshop.sellTincture(player);
+                    if (result.equals("tincture-sold")) {
+                        say(result, () -> done("tincture"), this::ask);
+                    } else {
+                        refuse(result);
+                    }
+                });
             }
-            case "purge-yes" -> pay(() -> work("purge-work", this::purge));
+            case "cut" -> {
+                price = settings.purge().price();
+                pay(() -> work("purge-work", this::purge));
+            }
+            case "leave-it" -> refuse("left-alone");
+            case "gerbi", "merchant" -> say("about-" + option, this::ask);
             case "refuse" -> refuse("declined");
             case "install" -> {
                 if (workshop.hasImplant(player)) {
@@ -702,25 +702,22 @@ final class Conversation {
         }
     }
 
+    /** What he has found, and then the player decides what becomes of it. */
     private void tell(CheckupScene.Finding finding) {
-        Runnable then = switch (finding) {
-            case CLEAN, IMPLANT, CALM -> this::ask;
-            case VIRUS, FIGHT -> settings.cure() ? () -> ask(List.of("cure-yes", "refuse")) : this::ask;
-            case EARLY -> () -> ask(List.of("purge-yes", "refuse"));
-            case LATE -> this::tincture;
-        };
-        price = finding == CheckupScene.Finding.EARLY ? settings.purge().price() : settings.curePrice();
-        say("diagnose-" + finding.name().toLowerCase(java.util.Locale.ROOT), then);
-    }
-
-    /** What he has for those whom he cannot help any more. */
-    private void tincture() {
-        if (!settings.tincture().enabled()) {
-            ask();
-            return;
+        List<String> ways = workshop.treatments(player);
+        boolean cuts = ways.contains("cut");
+        boolean doses = ways.contains("dose");
+        Runnable then;
+        if (finding == CheckupScene.Finding.VIRUS && settings.cure()) {
+            then = () -> ask(List.of("cure-yes", "refuse"));
+        } else if (cuts || doses) {
+            then = () -> say(cuts && doses ? "offer-both" : cuts ? "offer-cut" : "tincture-offer", () -> ask(ways));
+        } else {
+            then = this::ask;
         }
-        price = settings.tincture().price();
-        say("tincture-offer", () -> ask(List.of("tincture-yes", "refuse")));
+        price = finding == CheckupScene.Finding.VIRUS ? settings.curePrice() : settings.tincture().price();
+        String id = finding.name().toLowerCase(java.util.Locale.ROOT);
+        say((finding == CheckupScene.Finding.FIGHT || finding == CheckupScene.Finding.EARLY ? "found-" : "diagnose-") + id, then);
     }
 
     /** He looks whether they could pay his price, and begins. */
@@ -916,6 +913,9 @@ final class Conversation {
     private void onward() {
         if (perch != null) {
             perch.onward();
+            if (camera.far(perch.hangs(), BETWEEN)) { // all of him has to be seen when he hangs
+                clearScreen();
+            }
         }
     }
 

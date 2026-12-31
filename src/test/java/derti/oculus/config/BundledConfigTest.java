@@ -60,7 +60,26 @@ class BundledConfigTest {
         assertEquals(42, old.getInt("apps.core.slot", -1));
         assertFalse(old.getList("contracts.gui.entry-slots", List.of()).isEmpty());
         assertEquals(java.util.Set.of("mine"), old.getConfigurationSection("locator-bar.colors").getKeys(false));
-        assertEquals(10, old.getConfigurationSection("themes.list").getKeys(false).size());
+        assertEquals(13, old.getConfigurationSection("themes.list").getKeys(false).size());
+    }
+
+    /** Whoever has a list of themes of their own gets those of the mechanic too, but only once. */
+    @Test
+    void designsOfTheMechanicAreAddedToOldLists() throws Exception {
+        for (int version : new int[] {1, 5, 6}) {
+            YamlConfiguration old = new YamlConfiguration();
+            old.loadFromString("config-version: " + version + "\nthemes: { list: { mine: { name: Mine }, plush: { name: Bear } } }\n"
+                    + "npc: { options: { upgrade: \"Обнови прошивку\" }, speech: { upgrade-poor: [\"Моё\"] } }\n");
+            old.setDefaults(load());
+            ConfigManager.fillMissing(old);
+            ConfigManager.upgrade(old);
+            assertEquals(version < 6 ? java.util.Set.of("mine", "plush", "mimimi", "stationery") : java.util.Set.of("mine", "plush"),
+                    old.getConfigurationSection("themes.list").getKeys(false));
+            assertEquals("Bear", old.getString("themes.list.plush.name"));
+            assertEquals(version < 6, old.contains("themes.list.mimimi.price", true));
+            assertEquals(version < 6 ? load().getString("npc.options.upgrade") : "Обнови прошивку", old.getString("npc.options.upgrade"));
+            assertEquals(List.of("Моё"), old.getStringList("npc.speech.upgrade-poor"));
+        }
     }
 
     /** Tiles of the previous layout move to the wires; tiles arranged by the admin stay. */

@@ -74,7 +74,7 @@ class ResourcePackTest {
         for (String theme : themes.getKeys(false)) {
             int background = themes.getInt(theme + ".background");
             for (Themes.Screen screen : Themes.Screen.values()) {
-                if (screen == Themes.Screen.OFFICE || screen == Themes.Screen.MYCELIUM) {
+                if (screen == Themes.Screen.OFFICE || screen == Themes.Screen.MYCELIUM || screen == Themes.Screen.CATALOG) {
                     continue; // they have no themes
                 }
                 assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * screen.ordinal() + background)), theme + " " + screen);
@@ -86,12 +86,13 @@ class ResourcePackTest {
         for (int i = 0; i < 2; i++) {
             assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * Themes.Screen.MYCELIUM.ordinal() + i)), "mycelium " + i);
         }
-        Matcher files = Pattern.compile("oculus:(gui/\\w+\\.png)").matcher(font);
+        Matcher files = Pattern.compile("oculus:(gui/(?!arrow|small|chip|catalog)\\w+\\.png)").matcher(font);
         while (files.find()) {
             var image = ImageIO.read(ASSETS.resolve("textures/" + files.group(1)).toFile());
             boolean bank = files.group(1).matches("gui/(growth_)?(bank|office)_.*"); // the only windows with the bigger casing
-            assertEquals(bank ? 224 : 206, image.getWidth(), files.group(1));
-            assertEquals(bank ? 246 : 234, image.getHeight(), files.group(1));
+            boolean soft = files.group(1).matches("gui/(main|app|core)_1[0-2]\\.png"); // these have a shape of their own
+            assertEquals(bank ? 224 : soft ? 244 : 206, image.getWidth(), files.group(1));
+            assertEquals(bank ? 246 : soft ? 254 : 234, image.getHeight(), files.group(1));
         }
     }
 

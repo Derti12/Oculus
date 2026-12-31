@@ -28,7 +28,8 @@ public final class PackGenerator {
             new Terminal.Theme(0xE8ECF4, 0), new Terminal.Theme(0x35D6F0, 0), new Terminal.Theme(0xFF5468, 0),
             new Terminal.Theme(0x4BE38A, 0), new Terminal.Theme(0xB48CFF, 0), new Terminal.Theme(0xFFB347, 0),
             new Terminal.Theme(0xFF4FD8, 0x7A3F96), new Terminal.Theme(0xCFC38A, 0),
-            new Terminal.Theme(0x7C8BFF, 0x4A66B0), new Terminal.Theme(0xFF8A5C, 0xB0603C)};
+            new Terminal.Theme(0x7C8BFF, 0x4A66B0), new Terminal.Theme(0xFF8A5C, 0xB0603C),
+            new Terminal.Theme(0xE0A86C, 0, Soft.PLUSH), new Terminal.Theme(0xFFD0E0, 0, Soft.MIMIMI), new Terminal.Theme(0xD8C684, 0, Soft.PAPER)};
 
     private static final Map<Character, Integer> TINTED = Map.of('1', 0xFFFFFF, '2', 0xBEBEBE, '3', 0x868686, '4', 0x585858);
     private static final Map<Character, Integer> FIXED = Map.of('o', 0x1C202B, 'd', 0x0B0D13, 'w', 0xFFFFFF,
@@ -85,20 +86,24 @@ public final class PackGenerator {
         // F004 are the same for the bigger casing of the bank.
         int side = Terminal.SIDE + 8;
         int bankSide = Vault.SIDE + 8;
+        int softSide = Soft.SIDE + 8;
         StringBuilder font = new StringBuilder("{\n  \"providers\": [\n    { \"type\": \"space\", \"advances\": { \"")
                 .append(Hud.code(0xF001)).append("\": ").append(-side).append(", \"")
                 .append(Hud.code(0xF002)).append("\": ").append(side - Terminal.WIDTH - 1).append(", \"")
                 .append(Hud.code(0xF003)).append("\": ").append(-bankSide).append(", \"")
-                .append(Hud.code(0xF004)).append("\": ").append(bankSide - Vault.WIDTH - 1).append(" } }");
+                .append(Hud.code(0xF004)).append("\": ").append(bankSide - Vault.WIDTH - 1).append(", \"")
+                .append(Hud.code(0xF005)).append("\": ").append(-softSide).append(", \"")
+                .append(Hud.code(0xF006)).append("\": ").append(softSide - Soft.WIDTH - 1).append(" } }");
         for (Terminal.Screen screen : Terminal.Screen.values()) {
             boolean bank = screen == Terminal.Screen.BANK;
             for (int i = 0; i < THEMES.length; i++) {
                 String name = screen.name().toLowerCase(Locale.ROOT) + "_" + i;
+                boolean soft = THEMES[i].skin() != null;
                 image("assets/oculus/textures/gui/" + name + ".png",
                         bank ? Vault.window(THEMES[i]) : Terminal.window(THEMES[i], screen));
                 font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:gui/").append(name)
-                        .append(".png\", \"height\": ").append(bank ? Vault.HEIGHT : Terminal.HEIGHT)
-                        .append(", \"ascent\": ").append(13 + (bank ? Vault.TOP : Terminal.TOP))
+                        .append(".png\", \"height\": ").append(bank ? Vault.HEIGHT : soft ? Soft.HEIGHT : Terminal.HEIGHT)
+                        .append(", \"ascent\": ").append(13 + (bank ? Vault.TOP : soft ? Soft.TOP : Terminal.TOP))
                         .append(", \"chars\": [\"").append(Hud.code(0xE000 + 0x100 * screen.ordinal() + i)).append("\"] }");
             }
         }
@@ -125,6 +130,7 @@ public final class PackGenerator {
                     .append(", \"ascent\": ").append(13 + (bank ? Vault.TOP : Terminal.TOP))
                     .append(", \"chars\": [\"").append(Hud.code((bank ? 0xE610 : 0xE600) + i % 3)).append("\"] }");
         }
+        Brochure.write(font, THEMES);
         write("assets/oculus/font/gui.json", font.append("\n  ]\n}\n").toString());
         Hud.write();
         Heat.write();
@@ -134,6 +140,7 @@ public final class PackGenerator {
         Bank.write();
         Holo.write();
         Flow.write();
+        Film.write();
         // Plates are boss bar titles; this empties the bar under them (blue bars only).
         image("assets/minecraft/textures/gui/sprites/boss_bar/blue_background.png",
                 new BufferedImage(182, 5, BufferedImage.TYPE_INT_ARGB));

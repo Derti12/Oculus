@@ -51,6 +51,11 @@ final class MainMenu extends OculusMenu {
         }
     }
 
+    /** Whether the loading animation is not over. */
+    boolean loads() {
+        return step != DONE;
+    }
+
     /** Shows the next part of the menu. @return false when the animation is over */
     boolean bootStep(Player viewer) {
         if (step == DONE) {

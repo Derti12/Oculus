@@ -26,6 +26,8 @@ import org.junit.jupiter.api.Test;
 class HudPlatesTest {
 
     private static final Path ASSETS = Path.of("resourcepack/assets/oculus");
+    private static final ThemeSpec PLUSH = new ThemeSpec("p", "p", Material.WHITE_DYE, NamedTextColor.WHITE,
+            NamedTextColor.GRAY, NamedTextColor.DARK_GRAY, Material.STONE, Material.STONE, 10, 1);
     private static final ThemeSpec THEME = new ThemeSpec("t", "t", Material.WHITE_DYE, NamedTextColor.WHITE,
             NamedTextColor.GRAY, NamedTextColor.DARK_GRAY, Material.STONE, Material.STONE, 0, 1);
 
@@ -195,14 +197,20 @@ class HudPlatesTest {
     void windowBackgroundsReturnToTheTitle() throws Exception {
         Map<Integer, Integer> advances = advances("gui");
         for (Themes.Screen screen : Themes.Screen.values()) {
+            if (screen == Themes.Screen.CATALOG) {
+                continue; // it only hangs in the world
+            }
             boolean office = screen == Themes.Screen.OFFICE; // one background for every kind of panel, no themes
             boolean mycelium = screen == Themes.Screen.MYCELIUM; // a main window and a list
-            int moves = screen == Themes.Screen.BANK || office ? 0xF003 : 0xF001;
-            for (int theme = 0; theme < (office ? BankPanel.Kind.values().length : mycelium ? 2 : 10); theme++) {
+            for (int theme = 0; theme < (office ? BankPanel.Kind.values().length : mycelium ? 2 : 13); theme++) {
+                int moves = screen == Themes.Screen.BANK || office ? 0xF003 : theme > 9 && !mycelium ? 0xF005 : 0xF001;
                 assertEquals(0, advances.get(moves) + advances.get(0xE000 + 0x100 * screen.ordinal() + theme) + advances.get(moves + 1));
             }
             for (int growth = 0; growth <= 3; growth++) { // what grows on a window must not move its title
                 assertEquals(0, width(Themes.title(Component.empty(), THEME, screen, growth), advances));
+                if (!office && !mycelium) {
+                    assertEquals(0, width(Themes.title(Component.empty(), PLUSH, screen, growth), advances));
+                }
             }
         }
     }

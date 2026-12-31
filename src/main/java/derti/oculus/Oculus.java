@@ -28,6 +28,7 @@ import derti.oculus.applications.mycelium.MyceliumManager;
 import derti.oculus.applications.npc.NpcApi;
 import derti.oculus.applications.npc.NpcEditor;
 import derti.oculus.applications.npc.DreamManager;
+import derti.oculus.applications.npc.PlusManager;
 import derti.oculus.applications.npc.ShadowManager;
 import derti.oculus.applications.npc.NpcManager;
 import derti.oculus.applications.npc.Skins;
@@ -117,6 +118,7 @@ public final class Oculus extends JavaPlugin {
     private NpcManager npcManager;
     private DreamManager dreamManager;
     private ShadowManager shadowManager;
+    private PlusManager plusManager;
     private BackupManager backupManager;
 
     @Override
@@ -180,13 +182,23 @@ public final class Oculus extends JavaPlugin {
         packHost = new PackHost(this, configManager);
         SkinLibrary skins = new SkinLibrary(this, packHost);
         guardManager = new GuardManager(this, configManager, messages, new GuardItems(this, configManager));
-        npcManager = new NpcManager(this, configManager, messages, new NpcStorage(getDataPath(), fileWriter, getLogger()),
-                new Workshop(configManager, playerStorage, implantManager, virusManager, firmwareManager, bankManager,
-                        id -> configManager.settings().mycelium().enabled() && myceliumManager.infection(id).infected()),
+        Workshop workshop = new Workshop(configManager, playerStorage, implantManager, virusManager, firmwareManager, bankManager,
+                myceliumManager, guiManager);
+        workshop.onUpgrade(player -> npcManager.afterTalk(player, () -> lumyApp.react(player, "upgrade")));
+        npcManager = new NpcManager(this, configManager, messages, new NpcStorage(getDataPath(), fileWriter, getLogger()), workshop,
                 implantActivation, packTracker, skins, actionBar, guardManager);
+        myceliumManager.mechanic(npcManager::wayToMechanic);
+        myceliumManager.onWarning(player -> {
+            if (!npcManager.talks(player)) { // otherwise the message has to do
+                noticeManager.show(player, "infection");
+                glitchManager.burst(player, true);
+            }
+        });
         dreamManager = new DreamManager(this, configManager, myceliumManager, implantManager, npcManager, packTracker, skins, actionBar, guardManager);
         shadowManager = new ShadowManager(this, configManager, myceliumManager, implantManager, npcManager, dreamManager, packTracker,
                 guardManager, lumyApp::say);
+        plusManager = new PlusManager(this, configManager, guiManager, implantManager, npcManager, packTracker, skins, actionBar, guardManager);
+        guiManager.projector(plusManager);
         CoreApp coreApp = new CoreApp(guiManager, firmwareManager, virusManager, mechanicManager, playerStorage, lumyApp,
                 dossierManager);
         // CORE always starts: that is where an infected player reads the diagnosis and calls for help.
@@ -230,7 +242,7 @@ public final class Oculus extends JavaPlugin {
         getServer().getPluginManager().registerEvents(packTracker, this);
         for (Listener listener : List.of(glitchManager, virusManager, mechanicManager, lumyMoods, unreadNotifier,
                 contractManager, packHost, bankManager, chatPrompt, dossierManager, noticeManager, boardManager,
-                heatManager, guardManager, guardManager.items(), npcManager, myceliumManager, dreamManager, shadowManager)) {
+                heatManager, guardManager, guardManager.items(), npcManager, myceliumManager, dreamManager, shadowManager, plusManager)) {
             getServer().getPluginManager().registerEvents(listener, this);
         }
 
@@ -293,6 +305,7 @@ public final class Oculus extends JavaPlugin {
         npcManager.start();
         dreamManager.start();
         shadowManager.start();
+        plusManager.start();
         myceliumManager.start();
         getServer().getServicesManager().register(OculusNpcApi.class, new NpcApi(npcManager), this, ServicePriority.Normal);
         backupManager.start();

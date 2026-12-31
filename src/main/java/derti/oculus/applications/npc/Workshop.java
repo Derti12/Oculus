@@ -3,21 +3,26 @@ package derti.oculus.applications.npc;
 import derti.oculus.api.ActionResult;
 import derti.oculus.applications.bank.BankManager;
 import derti.oculus.applications.core.FirmwareManager;
+import derti.oculus.applications.mycelium.MyceliumManager;
 import derti.oculus.applications.virus.VirusManager;
 import derti.oculus.config.ConfigManager;
 import derti.oculus.config.CoreSettings;
 import derti.oculus.config.NpcSettings;
 import derti.oculus.config.Text;
 import derti.oculus.config.ThemeSpec;
+import derti.oculus.gui.GuiManager;
+import derti.oculus.gui.applications.CatalogMenu;
 import derti.oculus.implant.ImplantManager;
 import derti.oculus.storage.PlayerProfile;
 import derti.oculus.storage.PlayerStorage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Predicate;
+import java.util.function.Consumer;
 import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /** What a mechanic can do with an implant and what he remembers of a player. All mechanics share one memory. */
@@ -38,12 +43,13 @@ public final class Workshop {
     private final VirusManager virus;
     private final FirmwareManager firmware;
     private final BankManager bank;
-    /** Who carries it. */
-    private final Predicate<UUID> mycelium;
+    private final MyceliumManager mycelium;
+    private final GuiManager gui;
     private final Memory memory;
+    private Consumer<Player> onUpgrade = player -> { };
 
     public Workshop(ConfigManager config, PlayerStorage storage, ImplantManager implants, VirusManager virus,
-                    FirmwareManager firmware, BankManager bank, Predicate<UUID> mycelium) {
+                    FirmwareManager firmware, BankManager bank, MyceliumManager mycelium, GuiManager gui) {
         this.config = config;
         this.storage = storage;
         this.implants = implants;
@@ -51,7 +57,13 @@ public final class Workshop {
         this.firmware = firmware;
         this.bank = bank;
         this.mycelium = mycelium;
+        this.gui = gui;
         memory = new Memory(storage, implants, bank);
+    }
+
+    /** Lets somebody else comment on new firmware. */
+    public void onUpgrade(Consumer<Player> listener) {
+        onUpgrade = listener;
     }
 
     /** That of the NPCs with a dialogue of an admin. */
@@ -72,9 +84,13 @@ public final class Workshop {
                 if (settings().cure()) {
                     options.add("cure");
                 }
-            } else if (settings().upgrade() && config.settings().core().selfUpgrade() && firmware.level(id) < firmware.max()) {
+            } else if (settings().upgrade() && firmware.sold()) {
                 options.add("upgrade");
             }
+        }
+        // While the implant fights, whoever cleans it cleans it from both: that is the cure.
+        if (settings().purge().enabled() && mycelium.carries(id) && !options.contains("cure")) {
+            options.add("purge");
         }
         options.add("bye");
         return options;
@@ -95,7 +111,35 @@ public final class Workshop {
 
     /** Whether something in this body would kill an implant. */
     boolean overgrown(Player player) {
-        return mycelium.test(player.getUniqueId());
+        return mycelium.settled(player.getUniqueId());
+    }
+
+    // ── the mycelium ─────────────────────────────────────────────
+
+    /** Whether he despises the player: they are more mushroom than human to him. */
+    boolean scorns(Player player) {
+        return overgrown(player) && mycelium.percent(player.getUniqueId()) >= settings().purge().disdain();
+    }
+
+    /** Whether there is more of it than he can cut out. */
+    boolean late(Player player) {
+        return mycelium.percent(player.getUniqueId()) > settings().purge().until();
+    }
+
+    /** @return id of what he says about it; {@code purged} when it is gone and paid for */
+    String purge(Player player) {
+        if (late(player)) {
+            return "purge-late";
+        }
+        if (!mycelium.carries(player.getUniqueId())) {
+            return "healthy";
+        }
+        BankManager.Payment payment = bank.pay(player, settings().purge().price(), "mechanic", settings().name());
+        if (payment != BankManager.Payment.OK) {
+            return refusal(payment);
+        }
+        mycelium.clear(player.getUniqueId());
+        return "purged";
     }
 
     boolean install(Player player) {
@@ -111,7 +155,7 @@ public final class Workshop {
             case Catalog.CURE -> !settings().cure() ? ActionResult.FAILED
                     : !works || !sick(id) ? ActionResult.CANCELLED
                     : afford(player) == BankManager.Payment.OK ? ActionResult.SUCCESS : ActionResult.FAILED;
-            case Catalog.UPGRADE -> !settings().upgrade() || !config.settings().core().selfUpgrade() || !works ? ActionResult.FAILED
+            case Catalog.UPGRADE -> !settings().upgrade() || !firmware.sold() || !works ? ActionResult.FAILED
                     : firmware.level(id) >= firmware.max() ? ActionResult.CANCELLED
                     : canUpgrade(player) ? ActionResult.SUCCESS : ActionResult.FAILED;
             default -> ActionResult.FAILED;
@@ -120,7 +164,11 @@ public final class Workshop {
 
     /** Whether the player could pay for the cure now. */
     BankManager.Payment afford(Player player) {
-        return bank.afford(player, settings().curePrice());
+        return afford(player, settings().curePrice());
+    }
+
+    BankManager.Payment afford(Player player, int price) {
+        return bank.afford(player, price);
     }
 
     /** @return id of what he says about it; {@code cured} when the virus is gone and paid for */
@@ -145,33 +193,71 @@ public final class Workshop {
         };
     }
 
-    boolean canUpgrade(Player player) {
-        return firmware.check(player) == FirmwareManager.Result.OK;
-    }
+    // ── the catalogue ────────────────────────────────────────────
 
-    boolean upgrade(Player player) {
-        return firmware.upgrade(player) == FirmwareManager.Result.OK;
-    }
-
-    /** Lines of the plate: what the next firmware costs and how much of it the player has. */
-    List<String> price(Player player) {
-        CoreSettings.Firmware next = next(player);
-        List<String> lines = new ArrayList<>();
-        if (next.xpLevels() > 0) {
-            lines.add(settings().levelsName() + ": " + player.getLevel() + "/" + next.xpLevels());
+    /** Firmware above the first one, and themes that cost something. */
+    List<Offer> goods(Player player) {
+        CoreSettings core = config.settings().core();
+        PlayerProfile profile = storage.profile(player.getUniqueId());
+        int level = firmware.level(player.getUniqueId());
+        List<Offer> goods = new ArrayList<>();
+        for (int i = 2; i <= firmware.max(); i++) {
+            CoreSettings.Firmware each = core.level(i);
+            TextColor color = Text.parse(each.name()).color();
+            goods.add(new Offer(Offer.Kind.FIRMWARE, "", i, plain(each.name()), each.features().stream().map(Workshop::plain).toList(),
+                    each.price(), i <= level ? Offer.State.IN_USE : i == level + 1 ? Offer.State.FOR_SALE : Offer.State.LATER,
+                    Material.NETHERITE_SCRAP, "oculus:shop/firmware", 0, color == null ? 0xFFFFFF : color.value()));
         }
-        next.items().forEach((material, amount) -> lines.add(settings().itemNames().getOrDefault(material.name(),
-                material.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')) + ": "
-                + FirmwareManager.PlainItems.count(player, material) + "/" + amount));
-        return lines;
+        for (ThemeSpec theme : core.themes().values()) {
+            if (theme.price() > 0) {
+                Offer.State state = level < theme.firmware() ? Offer.State.LATER : !profile.owns(theme) ? Offer.State.FOR_SALE
+                        : theme.equals(theme(player)) ? Offer.State.IN_USE : Offer.State.OWNED;
+                goods.add(new Offer(Offer.Kind.DESIGN, theme.id(), theme.firmware(), theme.name(), theme.about(), theme.price(), state,
+                        theme.icon(), theme.model() != null ? theme.model().asString() : theme.icon().key().asString(), theme.background(),
+                        theme.primary().value()));
+            }
+        }
+        return goods;
+    }
+
+    CatalogMenu catalogue(Player player, Consumer<Offer> taken, Runnable closed) {
+        CatalogMenu menu = new CatalogMenu(gui, player, () -> goods(player), () -> bank.balance(player), taken, closed);
+        menu.render(player);
+        return menu;
+    }
+
+    /** It is paid for, and installed at once. */
+    BankManager.Payment buy(Player player, Offer goods) {
+        UUID id = player.getUniqueId();
+        BankManager.Payment payment = bank.pay(player, goods.price(), "mechanic", settings().name());
+        if (payment == BankManager.Payment.OK) {
+            if (goods.kind() == Offer.Kind.FIRMWARE) {
+                firmware.setLevel(id, goods.level());
+                onUpgrade.accept(player);
+            } else {
+                storage.updateProfile(id, profile -> profile.designs().add(goods.id()));
+                wear(player, goods);
+            }
+        }
+        return payment;
+    }
+
+    void wear(Player player, Offer design) {
+        storage.updateProfile(player.getUniqueId(), profile -> profile.theme(design.id()));
+    }
+
+    boolean canUpgrade(Player player) {
+        return afford(player, next(player).price()) == BankManager.Payment.OK;
+    }
+
+    /** The next firmware, without the catalogue. */
+    boolean upgrade(Player player) {
+        return goods(player).stream().filter(each -> each.kind() == Offer.Kind.FIRMWARE && each.state() == Offer.State.FOR_SALE)
+                .findFirst().map(each -> buy(player, each) == BankManager.Payment.OK).orElse(false);
     }
 
     private CoreSettings.Firmware next(Player player) {
         return config.settings().core().level(firmware.level(player.getUniqueId()) + 1);
-    }
-
-    String nextFirmware(Player player) {
-        return plain(next(player).name());
     }
 
     String firmware(Player player) {
@@ -250,15 +336,16 @@ public final class Workshop {
         return count;
     }
 
-    /** Puts what he knows into his words. @param firmware the one he talks about */
-    String fill(String text, Player player, long days, String firmware) {
+    /** Puts what he knows into his words. @param firmware the one he talks about @param price of that */
+    String fill(String text, Player player, long days, String firmware, int price) {
         PlayerProfile profile = storage.profile(player.getUniqueId());
         return text.replace("<player>", player.getName())
                 .replace("<visits>", Integer.toString(profile.npcCount(VISITS)))
                 .replace("<cures>", Integer.toString(profile.npcCount(CURES)))
                 .replace("<days>", Long.toString(Math.max(1, days)))
                 .replace("<integrity>", Integer.toString(virus.integrity(player.getUniqueId())))
-                .replace("<price>", BankManager.format(settings().curePrice()))
+                .replace("<price>", BankManager.format(price))
+                .replace("<percent>", Long.toString(Math.max(1, Math.round(mycelium.percent(player.getUniqueId())))))
                 .replace("<firmware>", firmware);
     }
 

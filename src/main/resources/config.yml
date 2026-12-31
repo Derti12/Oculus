@@ -4,7 +4,7 @@
 # Все тексты — MiniMessage: https://docs.advntr.dev/minimessage/format.html
 # Пустая строка в сообщении ("") отключает это сообщение.
 
-config-version: 5
+config-version: 6
 
 # ── Ресурспак ────────────────────────────────────────────────────
 # Готовый пак лежит внутри плагина (и отдельно: Oculus-ResourcePack.zip). Раздать его можно
@@ -132,6 +132,21 @@ gui:
       enabled: true
       interval-ticks: 1
       tile-sound: { key: "minecraft:block.note_block.hat", volume: 0.4, pitch: 1.2 }
+
+    # Окулус+: при /oculus игрок прижимает руку к виску, и окно раскрывается рядом с ним прямо в мире.
+    # Мышь двигает стрелку, ЛКМ и ПКМ нажимают, присесть и нажать — то же, что клик с Shift. Коротко присесть — закрыть.
+    # Нужны ресурспак, твёрдая земля под ногами и немного места вокруг; иначе откроется обычное окно.
+    # Игрок может отключить сцену сам: CORE, «Анимация загрузки».
+    plus:
+      enabled: true
+      # Размер окна в процентах. 100 рассчитано на обычное поле зрения (70).
+      size: 100
+      # Скорость стрелки в процентах.
+      cursor-speed: 100
+      # Чёрные полосы сверху и снизу, как в кино.
+      black-bars: true
+      touch-sound: { key: "minecraft:block.amethyst_block.resonate", volume: 0.7, pitch: 1.7 }
+      close-sound: { key: "minecraft:block.beacon.deactivate", volume: 0.25, pitch: 1.9 }
 
     # Декоративная сетка: по символу на слот (9 символов в строке).
     # "." — пустой слот. Остальные символы описываются в gui.decor.
@@ -1069,7 +1084,7 @@ core:
   # Прошивка меняет только внешний вид: темы, корпус терминала, рамку досье, частоту помех.
   # Администратор меняет уровень командой /oculus implant firmware <ник> <уровень>.
   firmware:
-    # Могут ли игроки сами улучшать прошивку за cost.
+    # Продаёт ли механик (/oculus npc) прошивки и оформления из каталога. false — прошивку ставит только администратор.
     self-upgrade: true
     levels:
       v1:
@@ -1085,9 +1100,8 @@ core:
           - "<gray>• помех меньше</gray>"
           - "<gray>• боковые рейки на рамке досье</gray>"
         glitch-multiplier: 0.7
-        cost:
-          xp-levels: 15
-          items: { DIAMOND: 8, AMETHYST_SHARD: 32 }
+        # Цена в АР. Прошивки покупают по порядку.
+        price: 16
       v3:
         name: "<#FF8A5C>ЗАКАТ</#FF8A5C>"
         features:
@@ -1095,9 +1109,7 @@ core:
           - "<gray>• помех ещё меньше</gray>"
           - "<gray>• угловые скобы на рамке досье</gray>"
         glitch-multiplier: 0.4
-        cost:
-          xp-levels: 30
-          items: { DIAMOND: 24, ECHO_SHARD: 4, BLAZE_ROD: 16 }
+        price: 32
       v4:
         name: "<#FF4FD8>СИНГУЛЯРНОСТЬ</#FF4FD8>"
         features:
@@ -1105,9 +1117,7 @@ core:
           - "<gray>• помех почти нет</gray>"
           - "<gray>• камни и лучи на рамке досье</gray>"
         glitch-multiplier: 0.15
-        cost:
-          xp-levels: 45
-          items: { NETHER_STAR: 1, NETHERITE_INGOT: 2, ECHO_SHARD: 12 }
+        price: 64
 
   # Сбои импланта: только картинка и звук. Игрок может отключить их для себя.
   glitches:
@@ -1133,9 +1143,6 @@ core:
     sounds:
       - { key: "minecraft:block.note_block.bit", volume: 0.5, pitch: 0.5 }
       - { key: "minecraft:block.beacon.deactivate", volume: 0.4, pitch: 2.0 }
-
-  sounds:
-    upgrade: { key: "minecraft:block.beacon.activate", volume: 0.8, pitch: 1.6 }
 
   # Экран диагностики: в каждой строке «i», иконка, шкала и «+».
   gui:
@@ -1197,10 +1204,8 @@ core:
           lore: []
     upgrade:
       max: "<white>✔ Последняя прошивка</white>"
-      # Плейсхолдеры: <mark> <item> <have> <need>
-      cost-xp: "<mark> <gray>Уровни опыта</gray> <white><have>/<need></white>"
-      cost-item: "<mark> <gray><item></gray> <white><have>/<need></white>"
-      action: "<gray>Shift + клик — установить</gray>"
+      price: "<gray>Цена</gray> <dark_gray>›</dark_gray> <white><price></white>"
+      action: "<gray>продаёт механик, спросите его о прошивке</gray>"
       disabled: "<dark_gray>прошивку ставит администратор</dark_gray>"
     # Клавиши под экраном.
     keys:
@@ -1248,6 +1253,7 @@ core:
       enabled: "<white>● включено</white>"
       disabled: "<gray>○ выключено</gray>"
       locked: "<dark_gray>× нужна прошивка <level></dark_gray>"
+      for-sale: "<dark_gray>× продаёт механик за <price></dark_gray>"
 
 # ── Вирус импланта ──────────────────────────────────────────────
 # Команды: /oculus virus infect|cure|check <ник>
@@ -1364,6 +1370,12 @@ mycelium:
   implant:
     # Примерно через сколько минут имплант заметит мицелий: от половины этого времени до полутора.
     notices-after-minutes: 10
+    # До этого имплант уже чувствует неладное: примерно через after-seconds после еды и потом раз в every-seconds
+    # он говорит, сколько осталось, и просит обратиться к механику.
+    warnings:
+      enabled: true
+      after-seconds: 40
+      every-seconds: 180
     # Сколько часов после этого есть, чтобы дойти до механика. Не успел — имплант
     # сдаётся: он работает дальше, но мицелий теперь живёт рядом с ним.
     fight-hours: 24
@@ -1972,6 +1984,10 @@ implant-notices:
   nether:
     title: "ВЫСОКАЯ ТЕМПЕРАТУРА"
     lines: ["<white>Имплант начнёт нагреваться</white>", "<gray>спасёт зелье огнестойкости</gray>"]
+  # Имплант почувствовал мицелий, см. mycelium.implant.warnings.
+  infection:
+    title: "ЗАРАЖЕНИЕ"
+    lines: ["<#63B5EC>В теле растёт что-то чужое</#63B5EC>", "<gray>срочно обратитесь к механику</gray>"]
   overheat:
     title: "ПЕРЕГРЕВ"
     lines: ["<#FF5468>Имплант обжигает изнутри</#FF5468>", "<gray>срочно покиньте Незер</gray>"]
@@ -2208,19 +2224,30 @@ npc:
   cure:
     enabled: true
     price: 8
-  # Ставит прошивку за ту же цену, что и в CORE (core.firmware.levels.*.cost).
+  # Продаёт прошивки (core.firmware.levels.*.price) и оформления (themes.list.*.price) из каталога.
   # При core.firmware.self-upgrade: false не предлагает.
   upgrade:
     enabled: true
-    levels-name: "Уровни"
-    # Как называть предметы на плашке с ценой.
-    item-names:
-      DIAMOND: "Алмазы"
-      AMETHYST_SHARD: "Осколки аметиста"
-      ECHO_SHARD: "Осколки эха"
-      BLAZE_ROD: "Стержни ифрита"
-      NETHER_STAR: "Звезда Незера"
-      NETHERITE_INGOT: "Незерит, слитки"
+  # Вырезает мицелий (раздел mycelium), пока он занял не больше until-percent процентов тела. Имплант для этого не нужен.
+  # Тех, у кого мицелия от disdain-from-percent процентов, презирает: говорит с ними репликами с -scorn на конце.
+  purge:
+    enabled: true
+    price: 8
+    until-percent: 30
+    disdain-from-percent: 40
+  # Надписи каталога. В later <level> — прошивка, которая нужна раньше.
+  catalog:
+    title: "КАТАЛОГ"
+    firmware: "Прошивки"
+    designs: "Оформление"
+    balance: "На счёте: <price>"
+    buy: "Купить"
+    wear: "Применить"
+    owned: "куплено"
+    worn: "Выбрано"
+    installed: "Установлено"
+    later: "Сначала v<level>"
+    hint: "Мышь и ЛКМ — выбрать, Shift — назад"
   letters-per-second: 32
   # Камера меняет ракурс: общий план, механик, крупный план, из-за плеча игрока. false — только общий план.
   camera-moves: true
@@ -2234,16 +2261,17 @@ npc:
     harm-again: "Что ты скрываешь?"
     install: "Поставь мне имплант"
     cure: "Вылечи мой имплант"
-    upgrade: "Обнови прошивку"
+    upgrade: "Поменяй прошивку"
     cure-yes: "Лечи. Плачу <price>"
-    upgrade-yes: "Ставь, всё с собой"
+    purge: "Убери из меня мицелий"
+    purge-yes: "Вырезай. Плачу <price>"
     refuse: "Не сейчас"
     bye: "Пока"
   # Реплики — простой текст без цветов. Длинные сами делятся на части.
   # В шрифте разговора есть русские и английские буквы, цифры и обычные знаки препинания.
   # Метки: <player> — ник, <visits> — номер визита, <cures> — сколько раз он лечил этого игрока,
-  # <days> — дней с прошлого визита, <integrity> — целостность импланта, <price> — цена лечения,
-  # <firmware> — прошивка, о которой речь.
+  # <days> — дней с прошлого визита, <integrity> — целостность импланта, <price> — цена того, о чём речь,
+  # <firmware> — прошивка или оформление, о которых речь, <percent> — сколько тела занял мицелий.
   # Жест на нужном слове: [shrug], [whisper], [laugh], [think] и другие; [pause:20] — пауза в тиках, [slow], [fast]
   # и [normal] — скорость до конца реплики. Весь список — в docs/NPC_API.md. Сама скобка — [[.
   speech:
@@ -2350,15 +2378,60 @@ npc:
     deal-empty:
       - "Сейчас мне нечего тебе дать. Загляни позже."
     upgrade-offer:
-      - "Есть прошивка посвежее: <firmware>."
-      - "Материалы твои, работа моя. Список сейчас покажу."
+      - "Есть из чего выбрать. Всё свежее, прямо из «Спарк Индастрис»."
+      - "Держи каталог. Листай, не торопись."
     upgrade-work:
       - "Сейчас всё переподключу. Может слегка покалывать."
       - "Не моргай… Хотя ладно, моргай."
     upgraded:
       - "Готово! Теперь у тебя <firmware>."
+    # Только для готовых диалогов (/onpc) с действием «обновить прошивку».
     upgrade-poor:
-      - "Не всё собрано. Приходи, когда будет полный набор."
+      - "На прошивку не хватает. Приходи, когда будет чем платить."
+    designed:
+      - "Красота! Корпус теперь: <firmware>."
+    # Мицелий, пока он молодой.
+    purge-offer:
+      - "Дай взгляну… Да, прорастает. Занял <percent>%."
+      - "Корни ещё мелкие, вычищу без следа. Возьму <price> со счёта."
+      - "Потяни ещё немного, и я уже ничего не сделаю."
+    purge-work:
+      - "Зажмурься. И не слушай, что он будет обещать."
+      - "Тянется, зараза… Ещё корешок… Есть!"
+    purged:
+      - "Чисто. И больше не ешь ничего, что светится."
+    purge-late:
+      - "Поздно. Занял уже <percent>%, корни слишком глубоко."
+      - "Начну вырезать, и от тебя мало что останется."
+    # Тем, в ком мицелия слишком много (purge.disdain-from-percent). Любая реплика может иметь такую пару:
+    # тот же id и -scorn на конце. Нет пары — говорит обычную.
+    greeting-scorn:
+      - "Стой там. Ближе не подходи."
+      - "От тебя несёт сырой землёй. Сколько там в тебе, <percent>%?"
+      - "Говори, что надо, и не дыши на инструмент."
+    who-scorn:
+      - "Механик. Я работаю с людьми. С грибами не работаю."
+      - "Для тебя делаю исключение. Пока платишь."
+    harm-scorn:
+      - "Импланты? Ты себя в зеркале видел? Вот где вред."
+      - "Железо хотя бы не шепчет по ночам."
+    install-scorn:
+      - "Поставлю. Но перчатки потом сожгу."
+      - "Не шевелись. И скажи своим корням, чтобы тоже не шевелились."
+    upgrade-offer-scorn:
+      - "Деньги у тебя пока человеческие. Ладно."
+      - "Вот каталог. Руками не трогай, показывай пальцем."
+    upgraded-scorn:
+      - "Стоит <firmware>. Имплант жалко, честно говоря."
+    designed-scorn:
+      - "<firmware>. Плесень под ним всё равно видно."
+    purge-late-scorn:
+      - "Раньше надо было приходить. Когда ты ещё был один."
+      - "Теперь тут нечего спасать. Я чиню людей, а не грядки."
+    declined-scorn:
+      - "Вот и хорошо. Меньше отмывать."
+    bye-scorn:
+      - "Иди. И дверь за собой не трогай, я сам протру."
     declined:
       - "Дело твоё. Предложение в силе."
     bye:
@@ -2377,12 +2450,18 @@ npc:
       title: "ВИРУС УДАЛЁН"
       lines:
         - "Имплант снова цел. Со счёта списано <price>."
-    price:
-      title: "<firmware>"
     upgraded:
       title: "ПРОШИВКА"
       lines:
         - "Установлена <firmware>. Новое смотрите в CORE."
+    designed:
+      title: "ОФОРМЛЕНИЕ"
+      lines:
+        - "Корпус Oculus: <firmware>. Другой можно выбрать в CORE, «Темы»."
+    purged:
+      title: "МИЦЕЛИЙ УДАЛЁН"
+      lines:
+        - "В теле снова только вы. Со счёта списано <price>."
   sounds:
     # Щелчки, пока появляются буквы.
     voice:     { key: "minecraft:block.note_block.hat",       volume: 0.25, pitch: 0.7 }
@@ -2432,7 +2511,8 @@ backups:
 # ── Темы интерфейса ─────────────────────────────────────────────
 # primary, secondary и muted заменяют белый, серый и тёмно-серый во всех меню.
 # frame и scanline — стёкла рамки и шкал, когда ресурспака нет.
-# background — номер экрана терминала в ресурспаке (0–9). firmware — с какой прошивки доступна.
+# background — номер экрана терминала в ресурспаке (0–12). firmware — с какой прошивки доступна.
+# price — цена в АР: такие темы продаёт механик, about — что о них написано в его каталоге, item-model — значок.
 themes:
   default: terminal
   list:
@@ -2446,6 +2526,45 @@ themes:
     indigo:      { name: "Индиго",        icon: BLUE_DYE,       primary: "#7C8BFF", secondary: "#A9B0DA", muted: "#525A85", frame: BLUE_STAINED_GLASS_PANE,  scanline: LIGHT_BLUE_STAINED_GLASS_PANE, background: 8, firmware: 2 }
     sunset:      { name: "Закат",         icon: COPPER_INGOT,   primary: "#FF8A5C", secondary: "#D6AE9C", muted: "#7D5A4B", frame: BROWN_STAINED_GLASS_PANE, scanline: ORANGE_STAINED_GLASS_PANE,     background: 9, firmware: 3 }
     singularity: { name: "Сингулярность", icon: NETHER_STAR,    primary: "#FF4FD8", secondary: "#D1A3C8", muted: "#75506D", frame: PURPLE_STAINED_GLASS_PANE, scanline: MAGENTA_STAINED_GLASS_PANE,   background: 6, firmware: 4 }
+    plush:
+      name: "Плюшевый"
+      icon: BROWN_DYE
+      item-model: "oculus:shop/plush"
+      primary: "#F0C594"
+      secondary: "#CFA27A"
+      muted: "#8C6A4C"
+      frame: BROWN_STAINED_GLASS_PANE
+      scanline: ORANGE_STAINED_GLASS_PANE
+      background: 10
+      firmware: 1
+      price: 24
+      about: ["Корпус из медведя. Мягкий, с ушами и лапами.", "Медведь не настоящий. Наверное."]
+    mimimi:
+      name: "Ми-ми-ми"
+      icon: PINK_DYE
+      item-model: "oculus:shop/mimimi"
+      primary: "#FFD0E0"
+      secondary: "#F2A3BF"
+      muted: "#B87A93"
+      frame: PINK_STAINED_GLASS_PANE
+      scanline: MAGENTA_STAINED_GLASS_PANE
+      background: 11
+      firmware: 1
+      price: 24
+      about: ["Банты, ленты и кружево.", "Враги растеряются, друзья обзавидуются."]
+    stationery:
+      name: "Канцтовар"
+      icon: PAPER
+      item-model: "oculus:shop/paper"
+      primary: "#E6D7A0"
+      secondary: "#BFAE7C"
+      muted: "#857850"
+      frame: BROWN_STAINED_GLASS_PANE
+      scanline: YELLOW_STAINED_GLASS_PANE
+      background: 12
+      firmware: 1
+      price: 24
+      about: ["Крафтовая бумага, скотч и скрепка.", "Собрано на коленке, держится на честном слове."]
   gui:
     title: "<dark_gray>▍</dark_gray><gray>CORE</gray> <dark_gray>⁄⁄ темы</dark_gray>"
     entry-slots: ["19-25", "28-34"]
@@ -2620,11 +2739,6 @@ messages:
   notes-unread: "<prefix><gray>Непрочитанных записей:</gray> <white><count></white> <white><click:run_command:'/oculus notes'>[открыть]</click></white>"
   notes-new: "<prefix><gray>Новая запись:</gray> <white>«<title>»</white> <white><click:run_command:'/oculus notes'>[открыть]</click></white>"
   # Прошивка
-  firmware-upgraded: "<prefix><white>Прошивка <level> установлена</white> <dark_gray>⁄⁄</dark_gray> <name>"
-  firmware-max: "<prefix><gray>У вас уже последняя прошивка.</gray>"
-  firmware-disabled: "<prefix><gray>Прошивку обновляет администратор.</gray>"
-  firmware-no-xp: "<prefix><gray>Не хватает уровней опыта.</gray>"
-  firmware-no-items: "<prefix><gray>Не хватает предметов. Подходят только обычные, не переименованные.</gray>"
   firmware-set: "<prefix><gray>Прошивка игрока</gray> <white><player></white><gray>:</gray> <white><level></white>"
   firmware-out-of-range: "<prefix><gray>Уровень прошивки — от 1 до <max>.</gray>"
   # Диагностика
@@ -2644,6 +2758,12 @@ messages:
   virus-admin-cured: "<prefix><white><player></white> <gray>вылечен.</gray>"
   implant-rejected: "<prefix><gray>В теле</gray> <white><player></white> <gray>мицелий: имплант в нём не приживётся.</gray>"
   # Мицелий. Первые пять видит тот, кто ещё с имплантом.
+  # Имплант просит о помощи. <left> — сколько осталось, <where> — ближайший механик и расстояние до него, может быть пусто.
+  mycelium-warning: "<prefix><#63B5EC>Внимание: в организме растёт чужеродная ткань.</#63B5EC> <gray>До заражения импланта:</gray> <white><left></white><gray>. Обратитесь к механику.</gray> <dark_gray><where></dark_gray>"
+  mycelium-mechanic-near: "Ближайший: <name>, <distance> м"
+  # Мицелий уже живёт рядом с имплантом, но механик ещё может его убрать.
+  mycelium-growing: "<prefix><#63B5EC>Мицелий занял <percent>% тела.</#63B5EC> <gray>Механик уберёт его, пока это не больше <limit>%.</gray> <dark_gray><where></dark_gray>"
+  mycelium-too-late: "<prefix><#63B5EC>Мицелий занял больше <limit>% тела.</#63B5EC> <gray>Механик уже не поможет.</gray>"
   mycelium-fight: "<prefix><#63B5EC>Обнаружено постороннее тело.</#63B5EC> <gray>Имплант сопротивляется, но продержится около</gray> <white><left></white><gray>. Вылечить его может механик.</gray>"
   mycelium-fight-left: "<prefix><#63B5EC>Имплант слабеет.</#63B5EC> <gray>Осталось:</gray> <white><left></white><gray>. Нужен механик.</gray>"
   mycelium-cleaned: "<prefix><white>Постороннее тело удалено.</white> <gray>Имплант победил.</gray>"

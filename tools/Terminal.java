@@ -12,8 +12,15 @@ final class Terminal {
     static final int WIDTH = 176 + 2 * SIDE;
     static final int HEIGHT = 222 + TOP;
 
-    /** @param metal tint of the casing, or 0 for plain steel */
-    record Theme(int rgb, int metal) {
+    /**
+     * @param metal tint of the casing, or 0 for plain steel
+     * @param skin  something else than steel, see {@link Soft}
+     */
+    record Theme(int rgb, int metal, Soft.Skin skin) {
+
+        Theme(int rgb, int metal) {
+            this(rgb, metal, null);
+        }
     }
 
     /** Kinds of screen: E000 + theme, E100 + theme, ... in the font. The bank has another casing, see {@link Vault}. */
@@ -39,13 +46,16 @@ final class Terminal {
 
         /** Casing metal of the given brightness. */
         int metal(int v) {
+            if (theme.skin() != null) {
+                return theme.skin().shade(v);
+            }
             int grey = v << 16 | v << 8 | v;
             return theme.metal() == 0 ? grey
                     : PackGenerator.mix(grey, PackGenerator.mix(0, theme.metal(), Math.min(1, v / 130.0)), 0.6);
         }
 
         int screen(double glow) {
-            return PackGenerator.mix(0x12110E, theme.rgb(), glow);
+            return PackGenerator.mix(theme.skin() == null ? 0x12110E : theme.skin().glass(), theme.rgb(), glow);
         }
 
         /** A plate with cut corners: black outline, light from the top left. */
@@ -93,6 +103,9 @@ final class Terminal {
     }
 
     static BufferedImage window(Theme theme, Screen screen) {
+        if (theme.skin() != null) {
+            return Soft.window(theme, screen);
+        }
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Canvas c = new Canvas(image, theme, SIDE, TOP);
         tray(c);
@@ -117,7 +130,15 @@ final class Terminal {
         c.text("OCULUS", 71, -8, 1, c.metal(130));
         c.text("OCULUS", 70, -9, 1, c.metal(34));
 
-        // The recessed frame, the screen and the strip with buttons.
+        inside(c, screen);
+        foot(c);
+        return image;
+    }
+
+    /** The recessed frame, the screen and the strip with buttons. */
+    static void inside(Canvas c, Screen screen) {
+        BufferedImage image = c.image();
+        Theme theme = c.theme();
         c.box(-4, 0, 177, 108, c.metal(34));
         for (int i = 0; i < 2; i++) {
             for (int x = -4 + i; x <= 177 - i; x++) {
@@ -137,7 +158,7 @@ final class Terminal {
         for (int i = 0; i < 26; i++) { // reflection on the glass
             for (int w = 0; w < 5; w++) {
                 int x = 142 - i / 2 - w;
-                c.dot(x, 4 + i, PackGenerator.mix(image.getRGB(x + SIDE, 4 + i + TOP) & 0xFFFFFF, theme.rgb(), 0.05));
+                c.dot(x, 4 + i, PackGenerator.mix(image.getRGB(x + c.dx(), 4 + i + c.dy()) & 0xFFFFFF, theme.rgb(), 0.05));
             }
         }
         dashes(c, 2, 5, 145, 0.42);
@@ -179,8 +200,10 @@ final class Terminal {
             }
             case BANK -> throw new IllegalArgumentException("drawn by Vault");
         }
+    }
 
-        // Lower edge: a label under the vanilla "Inventory" caption, a disk slot, status lights.
+    /** Lower edge: a label under the vanilla "Inventory" caption, a disk slot, status lights. */
+    private static void foot(Canvas c) {
         c.box(5, 126, 72, 135, c.metal(150));
         for (int x = 5; x <= 72; x++) {
             c.dot(x, 126, c.metal(176));
@@ -190,9 +213,8 @@ final class Terminal {
         c.box(85, 129, 143, 130, 0x0B0B0C);
         for (int i = 0; i < 3; i++) {
             c.box(152 + i * 7, 129, 154 + i * 7, 131, c.metal(26));
-            c.dot(153 + i * 7, 130, i == 0 ? theme.rgb() : c.metal(140));
+            c.dot(153 + i * 7, 130, i == 0 ? c.theme().rgb() : c.metal(140));
         }
-        return image;
     }
 
     /** The pull-out part with the player's own inventory. */
@@ -207,6 +229,10 @@ final class Terminal {
         }
         c.box(2, 218, 174, 220, c.metal(42));
         c.box(1, 138, 174, 138, c.metal(30));
+        sockets(c);
+    }
+
+    static void sockets(Canvas c) {
         for (int row = 0; row < 4; row++) {
             for (int column = 0; column < 9; column++) {
                 int x = 7 + column * 18;

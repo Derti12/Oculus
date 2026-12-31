@@ -3,9 +3,7 @@ package derti.oculus.config;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import org.bukkit.configuration.ConfigurationSection;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -19,9 +17,9 @@ import org.jspecify.annotations.Nullable;
  * @param reactions    he nods, waves and starts at a blow
  * @param sleep        he dozes at night
  * @param cure         he removes the virus, for {@code curePrice} from the account
- * @param upgrade      he installs firmware for its usual price
- * @param levelsName   what levels of experience are called on the plate with the price
- * @param itemNames    names of materials for that plate
+ * @param upgrade      he sells firmware and themes from his catalogue
+ * @param purge        he removes the mycelium while it is young
+ * @param catalog      texts of the catalogue
  * @param lettersPerSecond how fast he speaks
  * @param cameraMoves  the camera changes its place during the conversation; otherwise it shows both from the side
  * @param playerSpeaks the answer that was chosen is said by the player before he goes on
@@ -31,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record NpcSettings(boolean enabled, String name, int range, int lookRange,
                           boolean idle, int idleAfter, int idlePause, boolean reactions, boolean sleep,
-                          boolean cure, int curePrice, boolean upgrade, String levelsName, Map<String, String> itemNames,
+                          boolean cure, int curePrice, boolean upgrade, Purge purge, Brochure catalog,
                           int lettersPerSecond, boolean cameraMoves, boolean playerSpeaks, String hint,
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
@@ -39,23 +37,38 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Anger anger) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
-            "upgrade-yes", "refuse", "bye");
+            "purge", "purge-yes", "refuse", "bye");
+    /** Whoever is full of mycelium hears another line instead of the one with this id, if there is one. */
+    public static final String SCORN = "-scorn";
     /** What must be there; an empty one is skipped. */
     public static final List<String> SPEECH = List.of("greeting", "greeting-undecided", "greeting-known", "greeting-back",
             "greeting-again", "greeting-long", "greeting-patient", "greeting-infected", "wake", "who", "harm", "install",
             "installed", "already", "overgrown", "cure-offer", "cure-work", "cured", "healthy", "poor", "fined", "no-bank", "upgrade-offer",
-            "upgrade-work", "upgraded", "upgrade-poor", "declined", "bye");
+            "upgrade-work", "upgraded", "designed", "upgrade-poor", "purge-offer", "purge-work", "purged", "purge-late", "declined", "bye",
+            "greeting-scorn", "who-scorn", "harm-scorn", "purge-late-scorn", "declined-scorn", "bye-scorn");
     /** He says only one line of these. */
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");
     /** Sounds of the merchant: names of MerchantPose.Cue. */
     public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter",
             "snap", "hiss", "swing", "blow", "toss", "fumble", "catch", "shine", "heart");
-    public static final List<String> TOASTS = List.of("installed", "cured", "price", "upgraded");
+    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged");
     /** Letters of a line that fit between the edges of a small screen without a panel. */
     public static final int LINE = 54;
 
     /** The plate on the left. */
     public record Toast(String title, List<String> lines) {
+    }
+
+    /**
+     * @param until   percent of the body up to which he can still do it
+     * @param disdain percent from which on he despises the player
+     */
+    public record Purge(boolean enabled, int price, int until, int disdain) {
+    }
+
+    /** Texts of the catalogue. Placeholders: {@code <price>} in the balance, {@code <level>} in {@code later}. */
+    public record Brochure(String title, String firmware, String designs, String balance, String buy, String wear, String owned,
+                           String worn, String installed, String later, String hint) {
     }
 
     /**
@@ -80,11 +93,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
             toasts.put(id, new Toast(reader.string(base + ".toasts." + id + ".title", ""),
                     List.copyOf(reader.config().getStringList(base + ".toasts." + id + ".lines"))));
         }
-        Map<String, String> itemNames = new LinkedHashMap<>();
-        ConfigurationSection names = reader.config().getConfigurationSection(base + ".upgrade.item-names");
-        if (names != null) {
-            names.getKeys(false).forEach(material -> itemNames.put(material.toUpperCase(Locale.ROOT), names.getString(material, material)));
-        }
+        String catalog = base + ".catalog";
         Map<String, SoundSpec> merchant = new LinkedHashMap<>();
         for (String id : MERCHANT) {
             SoundSpec sound = reader.sound(base + ".sounds.merchant." + id);
@@ -105,8 +114,16 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 reader.config().getBoolean(base + ".cure.enabled", true),
                 reader.intIn(base + ".cure.price", 8, 0, 1_000_000),
                 reader.config().getBoolean(base + ".upgrade.enabled", true),
-                reader.string(base + ".upgrade.levels-name", "Уровни"),
-                Map.copyOf(itemNames),
+                new Purge(reader.config().getBoolean(base + ".purge.enabled", true),
+                        reader.intIn(base + ".purge.price", 8, 0, 1_000_000),
+                        reader.intIn(base + ".purge.until-percent", 30, 0, 100),
+                        reader.intIn(base + ".purge.disdain-from-percent", 40, 0, 101)),
+                new Brochure(reader.string(catalog + ".title", ""), reader.string(catalog + ".firmware", ""),
+                        reader.string(catalog + ".designs", ""), reader.string(catalog + ".balance", ""),
+                        reader.string(catalog + ".buy", ""), reader.string(catalog + ".wear", ""),
+                        reader.string(catalog + ".owned", ""), reader.string(catalog + ".worn", ""),
+                        reader.string(catalog + ".installed", ""), reader.string(catalog + ".later", ""),
+                        reader.string(catalog + ".hint", "")),
                 reader.intIn(base + ".letters-per-second", 32, 5, 200),
                 reader.config().getBoolean(base + ".camera-moves", true),
                 reader.config().getBoolean(base + ".player-speaks", true),

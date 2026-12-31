@@ -119,6 +119,8 @@ public final class NpcManager implements Listener {
     private final Set<UUID> interrupted = new HashSet<>();
     /** What waits for the end of a conversation. */
     private final Map<UUID, Runnable> later = new HashMap<>();
+    /** Who looks through another camera. */
+    private java.util.function.Predicate<Player> busy = player -> false;
     private int ticks;
     /** Whose blow a player gets right now; if they die of it, everybody shall know. */
     private @Nullable NpcFigure striker;
@@ -552,6 +554,17 @@ public final class NpcManager implements Listener {
                 .map(NpcFigure::npc).orElse(null);
     }
 
+    /** Name and distance of the nearest mechanic in this world; empty when there is none. */
+    public String wayToMechanic(Player player) {
+        Npc mechanic = !settings().enabled() ? null : nearest(player.getLocation(), Double.MAX_VALUE, NpcCard::mechanic);
+        if (mechanic == null) {
+            return "";
+        }
+        String name = card(mechanic.id()).name().isEmpty() ? settings().name() : card(mechanic.id()).name();
+        long distance = Math.round(npcs.get(mechanic).feet(player.getWorld()).distance(player.getLocation()));
+        return messages.raw("mycelium-mechanic-near").replace("<name>", name).replace("<distance>", Long.toString(distance));
+    }
+
     /** @return false when there is none */
     public boolean remove(Npc npc) {
         NpcFigure figure = npcs.remove(npc);
@@ -682,7 +695,7 @@ public final class NpcManager implements Listener {
     }
 
     private boolean able(Player player) {
-        return packets != null && player.getGameMode() != GameMode.SPECTATOR && !player.isDead() && !player.isSleeping()
+        return packets != null && player.getGameMode() != GameMode.SPECTATOR && !player.isDead() && !player.isSleeping() && !busy.test(player)
                 && !guards.isDetained(player) && !guards.isStunned(player);
     }
 
@@ -872,9 +885,13 @@ public final class NpcManager implements Listener {
         }
     }
 
-    /** Whether the player talks to somebody. */
-    boolean talks(Player player) {
-        return conversations.containsKey(player.getUniqueId());
+    void busy(java.util.function.Predicate<Player> others) {
+        busy = others;
+    }
+
+    /** Whether the player looks through a camera already: they talk to somebody, or Oculus is open beside them. */
+    public boolean talks(Player player) {
+        return conversations.containsKey(player.getUniqueId()) || busy.test(player);
     }
 
     /** Runs it now or, when the player looks through the camera of a conversation, soon after that. */

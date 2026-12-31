@@ -62,6 +62,15 @@ final class Icons {
                 .line(10, 22, 22, 8, 5, Sketch.GREEN));
 
         // ── routes and radar ─────────────────────────────────────
+        // What the mechanic sells.
+        ALL.put("shop/firmware", s -> s.box(3, 8, 28, 10, Sketch.GOLD).box(3, 15, 28, 17, Sketch.GOLD).box(3, 22, 28, 24, Sketch.GOLD)
+                .plate(7, 4, 24, 27, 1, Sketch.IRON).box(11, 9, 20, 22, 1));
+        ALL.put("shop/plush", s -> s.disc(7.5, 8, 5, 0xB06C3E).disc(23.5, 8, 5, 0xB06C3E).disc(15.5, 17, 11.5, 0xB06C3E)
+                .disc(15.5, 21, 5.4, 0xEBCFA6).box(9, 13, 11, 15, 0).box(19, 13, 21, 15, 0).box(14, 18, 17, 20, 0));
+        ALL.put("shop/mimimi", s -> s.poly(Sketch.PINK, 12, 17, 17, 19, 10, 29, 6, 25).poly(Sketch.PINK, 14, 19, 19, 17, 25, 25, 21, 29)
+                .poly(0xFF9CC8, 2, 6, 14, 12, 14, 18, 2, 22).poly(0xFF9CC8, 29, 6, 17, 12, 17, 18, 29, 22).disc(15.5, 15, 4.4, Sketch.PINK));
+        ALL.put("shop/paper", s -> s.plate(5, 6, 26, 28, 1, 0xD9B67E).box(9, 14, 22, 15, 0x8A6437).box(9, 19, 22, 20, 0x8A6437)
+                .box(9, 24, 17, 25, 0x8A6437).poly(Sketch.PAPER, 8, 3, 23, 3, 23, 9, 8, 9));
         ALL.put("route/entry", s -> s.poly(Sketch.PAPER, 3, 8, 11.5, 5, 11.5, 24, 3, 27).poly(0xE3C48C, 11.5, 5, 20, 8, 20, 27, 11.5, 24)
                 .poly(Sketch.PAPER, 20, 8, 28.6, 5, 28.6, 24, 20, 27).box(4, 20, 7, 23, Sketch.GREEN).box(10, 18, 11, 19, Sketch.WOOD)
                 .box(14, 18, 15, 19, Sketch.WOOD).box(18, 16, 19, 17, Sketch.WOOD)

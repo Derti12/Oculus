@@ -44,6 +44,7 @@ public final class GuiManager {
     private final Map<String, Consumer<Player>> sideActions = new HashMap<>();
     private BiPredicate<String, Player> launchGuard = (id, player) -> false;
     private @Nullable Overgrowth overgrowth;
+    private @Nullable Projector projector;
 
     public GuiManager(JavaPlugin plugin, ConfigManager config, Messages messages, ItemFactory items,
                       AppRegistry apps, AccessGuard access, ImplantManager implants, ResourcePackTracker packs,
@@ -77,6 +78,11 @@ public final class GuiManager {
         return launchGuard.test(appId, player);
     }
 
+    /** Where {@code /oculus} shows its windows, when the player can see it. */
+    public void projector(Projector scenes) {
+        projector = scenes;
+    }
+
     public void overgrowth(Overgrowth mycelium) {
         overgrowth = mycelium;
     }
@@ -91,40 +97,58 @@ public final class GuiManager {
 
     /** Checks access and opens the Oculus main menu. */
     public void openMainMenu(Player player) {
-        openMainMenu(player, false);
+        openMainMenu(player, false, false);
     }
 
-    /** Opens the main menu the way {@code /oculus} does: with the loading animation, if it is on. */
+    /**
+     * Opens the main menu the way {@code /oculus} does: if the animation is on, the player touches their temple and the
+     * window unfolds beside them; where that is not possible, it only loads.
+     */
     public void startSession(Player player) {
-        openMainMenu(player, settings().boot().enabled() && !storage.profile(player.getUniqueId()).bootOff());
+        boolean animate = !storage.profile(player.getUniqueId()).bootOff();
+        openMainMenu(player, animate && settings().boot().enabled(), animate);
     }
 
-    private void openMainMenu(Player player, boolean animate) {
+    private void openMainMenu(Player player, boolean animate, boolean scene) {
         if (!access.ensure(player)) {
             return;
         }
         MainMenu menu = new MainMenu(this, player, animate);
         menu.render(player);
+        if (scene && projector != null && current(player) == null && projector.possible(player)) {
+            projector.begin(player, menu); // it loads the window when it is there
+            return;
+        }
         open(player, menu);
         play(player, settings().gui().openSound());
-        if (animate) {
-            // Starts after the window opened (next tick); ends itself when it is done or closed.
-            int interval = settings().boot().intervalTicks();
+        load(player, menu);
+    }
+
+    /** The loading animation, for a menu that was made with one. Starts next tick; ends itself when it is done or closed. */
+    public void load(Player player, OculusMenu menu) {
+        if (menu instanceof MainMenu main && main.loads()) {
             plugin.getServer().getScheduler().runTaskTimer(plugin, task -> {
-                if (!isOpen(player, menu) || !menu.bootStep(player)) {
+                if (!isOpen(player, menu) || !main.bootStep(player)) {
                     task.cancel();
                 }
-            }, 2L, interval);
+            }, 2L, settings().boot().intervalTicks());
         }
     }
 
-    private static boolean isOpen(Player player, OculusMenu menu) {
-        return player.isOnline() && menuOf(player.getOpenInventory()) == menu;
+    /** Whether the player sees exactly this window now. */
+    public boolean isOpen(Player player, OculusMenu menu) {
+        return player.isOnline() && current(player) == menu;
+    }
+
+    /** The window of Oculus the player sees now, wherever it is shown. */
+    public @Nullable OculusMenu current(Player player) {
+        OculusMenu projected = projector == null ? null : projector.shown(player);
+        return projected != null ? projected : menuOf(player.getOpenInventory());
     }
 
     /** Garbles the open Oculus menu, if any, and restores it after {@code ticks}. */
     public void glitch(Player player, int ticks) {
-        OculusMenu menu = menuOf(player.getOpenInventory());
+        OculusMenu menu = current(player);
         if (menu == null) {
             return;
         }
@@ -144,20 +168,20 @@ public final class GuiManager {
     /** Opens an already rendered menu on the next tick. */
     public void open(Player player, OculusMenu menu) {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (!player.isOnline()) {
+            if (!player.isOnline() || projector != null && projector.show(player, menu)) {
                 return;
             }
-            player.openInventory(menu.getInventory());
+            if (projector != null && projector.shown(player) != null) { // a window that only the client can show
+                projector.hide(player, () -> player.openInventory(menu.getInventory()));
+            } else {
+                player.openInventory(menu.getInventory());
+            }
         });
     }
 
     /** Closes the player's Oculus menu on the next tick, if one is still open. */
     public void close(Player player) {
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.isOnline() && menuOf(player.getOpenInventory()) != null) {
-                player.closeInventory();
-            }
-        });
+        closeThen(player, () -> { });
     }
 
     /**
@@ -169,6 +193,10 @@ public final class GuiManager {
             if (!player.isOnline()) {
                 return;
             }
+            if (projector != null && projector.shown(player) != null) {
+                projector.hide(player, after);
+                return;
+            }
             if (menuOf(player.getOpenInventory()) != null) {
                 player.closeInventory();
             }
@@ -178,6 +206,9 @@ public final class GuiManager {
 
     /** Immediately closes every open Oculus menu (reload, plugin disable). */
     public void closeAll() {
+        if (projector != null) {
+            projector.clear();
+        }
         for (UUID id : List.copyOf(openMenus.keySet())) {
             Player player = plugin.getServer().getPlayer(id);
             if (player != null && menuOf(player.getOpenInventory()) != null) {

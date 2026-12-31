@@ -41,6 +41,22 @@ public abstract class OculusMenu implements InventoryHolder {
     public record Click(Player player, int slot, ClickType type) {
     }
 
+    /**
+     * What a window looks like besides its items. It stays the same as long as the window is open, like the title of an
+     * inventory.
+     */
+    record Look(Component title, ThemeSpec theme, Themes.Screen screen, int growth) {
+    }
+
+    /**
+     * A text of a window that is only there when it is projected.
+     *
+     * @param x    of its left edge, as well as {@code y}, the top of its capital letters, in pixels of the window
+     * @param size 1 is the usual one
+     */
+    public record Label(Component text, float x, float y, float size) {
+    }
+
     protected final GuiManager gui;
     private final UUID viewerId;
     private final Map<Integer, Consumer<Click>> actions = new HashMap<>();
@@ -48,6 +64,7 @@ public abstract class OculusMenu implements InventoryHolder {
     private long lastClickAt;
     private boolean packIcons;
     private @Nullable ThemeSpec theme;
+    private @Nullable Look look;
 
     protected OculusMenu(GuiManager gui, Player viewer) {
         this.gui = gui;
@@ -99,8 +116,10 @@ public abstract class OculusMenu implements InventoryHolder {
         if (inventory == null) {
             // The vanilla window is light: there the title keeps its own, darker colors.
             Component title = title(viewer);
-            inventory = Bukkit.createInventory(this, rows() * 9,
-                    packIcons && rows() == 6 ? Themes.title(packTitle(viewer, title, theme), theme, screen(), gui.growth(viewer)) : title);
+            boolean casing = packIcons && rows() == 6;
+            int growth = gui.growth(viewer);
+            look = casing ? new Look(packTitle(viewer, title, theme), theme, screen(), growth) : null;
+            inventory = Bukkit.createInventory(this, rows() * 9, casing ? Themes.title(look.title(), theme, screen(), growth) : title);
         }
         inventory.clear();
         actions.clear();
@@ -119,6 +138,31 @@ public abstract class OculusMenu implements InventoryHolder {
             });
         }
         drawn(viewer);
+    }
+
+    /** {@code null} when the pack has no casing for this window. */
+    final @Nullable Look look() {
+        return look;
+    }
+
+    /** Texts that lie on the window when it is projected; in the inventory screen there is no room for them. */
+    protected List<Label> labels() {
+        return List.of();
+    }
+
+    /** Where a slot is when the window is projected: left, top, width, height; {@code null}: where the client has it. */
+    protected float @Nullable [] area(int slot) {
+        return null;
+    }
+
+    /** Whether the own inventory of the player belongs to the picture. */
+    protected boolean hasTray() {
+        return true;
+    }
+
+    /** Whether something happens when this slot is clicked. */
+    final boolean answers(int slot) {
+        return actions.containsKey(slot);
     }
 
     /** Called at the end of every {@link #render}, after everything is drawn. */
@@ -140,6 +184,11 @@ public abstract class OculusMenu implements InventoryHolder {
 
     protected final void set(int slot, ItemStack item, Consumer<Click> action) {
         requireInventory().setItem(slot, forViewer(item));
+        actions.put(slot, action);
+    }
+
+    /** A place that can be clicked though nothing lies there: the picture of the window shows it. */
+    protected final void act(int slot, Consumer<Click> action) {
         actions.put(slot, action);
     }
 

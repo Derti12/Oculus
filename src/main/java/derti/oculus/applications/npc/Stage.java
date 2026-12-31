@@ -75,6 +75,10 @@ final class Stage {
         return eye;
     }
 
+    JavaPlugin plugin() {
+        return plugin;
+    }
+
     /** How far one can go this way before a wall, at most as long as it is. */
     static double free(Location from, Vector way) {
         double wanted = way.length();

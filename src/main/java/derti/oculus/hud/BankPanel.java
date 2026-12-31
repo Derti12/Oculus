@@ -1,5 +1,6 @@
 package derti.oculus.hud;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.kyori.adventure.key.Key;
@@ -94,43 +95,47 @@ public final class BankPanel {
      */
     public static Component title(boolean office, Kind kind, List<Integer> sockets, Extras extras, String caption, long amount,
                                   TextColor digits) {
-        StringBuilder panel = new StringBuilder(HudPlates.shift(-TITLE_X));
+        List<String> parts = new ArrayList<>();
         if (!office) {
-            panel.append((char) (0xE000 + kind.ordinal())).append(HudPlates.shift(-PANEL));
+            parts.add((char) (0xE000 + kind.ordinal()) + HudPlates.shift(-PANEL));
             for (int button : WIRES) {
                 if (sockets.contains(button)) {
-                    place(panel, SLOTS_X, 7 * SLOT, (char) (WIRE + (kind.treasury() ? 4 : 0) + button));
+                    parts.add(place(SLOTS_X, 7 * SLOT, (char) (WIRE + (kind.treasury() ? 4 : 0) + button)));
                 }
             }
         }
         for (int index : sockets) {
-            socket(panel, SOCKETS.get(index), (char) ((office ? OFFICE : SOCKET) + (kind.treasury() ? 2 : 0) + index / 4));
+            parts.add(socket(SOCKETS.get(index), (char) ((office ? OFFICE : SOCKET) + (kind.treasury() ? 2 : 0) + index / 4)));
         }
         if (extras.fine()) {
-            socket(panel, FINE_SLOT, office ? (char) (OFFICE + 4) : FINE);
+            parts.add(socket(FINE_SLOT, office ? (char) (OFFICE + 4) : FINE));
         }
         if (extras.officer()) {
-            socket(panel, OFFICER_SLOT, office ? (char) (OFFICE + 5) : OFFICER);
+            parts.add(socket(OFFICER_SLOT, office ? (char) (OFFICE + 5) : OFFICER));
         }
+        // Every part begins and ends where the title does: a window in the world lays them on each other one by one.
+        TextComponent.Builder title = Component.text();
+        parts.forEach(part -> title.append(lying(part, NamedTextColor.WHITE)));
         String text = letters(caption);
-        return Component.text()
-                .append(glyphs(panel.toString(), NamedTextColor.WHITE))
-                .append(centered(text, text.length() * LETTER - 1, kind.ink(office)))
-                .append(amount(Math.clamp(amount, 0, LARGEST), digits))
-                .append(glyphs(HudPlates.shift(TITLE_X), digits))
+        return title.append(lying(centered(text, text.length() * LETTER - 1), kind.ink(office)))
+                .append(lying(amount(Math.clamp(amount, 0, LARGEST)), digits))
                 .build();
     }
 
-    private static void socket(StringBuilder text, int slot, char glyph) {
-        place(text, SLOTS_X + slot % 9 * SLOT, SLOT, glyph);
+    private static TextComponent lying(String part, TextColor color) {
+        return glyphs(HudPlates.shift(-TITLE_X) + part + HudPlates.shift(TITLE_X), color);
+    }
+
+    private static String socket(int slot, char glyph) {
+        return place(SLOTS_X + slot % 9 * SLOT, SLOT, glyph);
     }
 
     /** Draws a glyph {@code x} pixels from the left edge of the panel and returns there. */
-    private static void place(StringBuilder text, int x, int width, char glyph) {
-        text.append(HudPlates.shift(x)).append(glyph).append(HudPlates.shift(-x - width - 1));
+    private static String place(int x, int width, char glyph) {
+        return HudPlates.shift(x) + glyph + HudPlates.shift(-x - width - 1);
     }
 
-    private static Component amount(long amount, TextColor color) {
+    private static String amount(long amount) {
         String number = Long.toString(amount);
         StringBuilder text = new StringBuilder();
         int width = 0;
@@ -148,13 +153,13 @@ public final class BankPanel {
         } else {
             width--; // the space after the last digit
         }
-        return centered(text.toString(), width, color);
+        return centered(text.toString(), width);
     }
 
     /** Text around the middle of the panel; the pen starts and ends at its left edge. */
-    private static TextComponent centered(String text, int width, TextColor color) {
+    private static String centered(String text, int width) {
         int x = CENTER - width / 2;
-        return glyphs(HudPlates.shift(x) + text + HudPlates.shift(-x - width - 1), color);
+        return HudPlates.shift(x) + text + HudPlates.shift(-x - width - 1);
     }
 
     private static String letters(String caption) {

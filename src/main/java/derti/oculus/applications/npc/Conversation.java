@@ -133,8 +133,6 @@ final class Conversation {
     /** What must not be called from inside of a call of that plugin. */
     private @Nullable Runnable soon;
     private int idle;
-    /** Shows what hangs on the left only while the player chooses. */
-    private @Nullable Runnable offer;
     /** Topics that led to this one. */
     private final List<String> trail = new ArrayList<>();
     /** Whether they had talked before this conversation. */
@@ -144,8 +142,16 @@ final class Conversation {
     private @Nullable Runnable curtain;
     /** He goes somewhere, and there it goes on. */
     private @Nullable Errand errand;
-    /** The firmware he talks about. */
+    /** The firmware or theme he talks about, and what he wants for that or for his work. */
     private String firmware = "";
+    private int price;
+    /** He despises whoever is full of mycelium. */
+    private final boolean scorn;
+    /** The catalogue is open, or will be as soon as the camera is there. */
+    private boolean browsing;
+    private @Nullable Shelf shelf;
+    /** The button of the catalogue was pressed; it goes away before that happens. */
+    private @Nullable Runnable leafed;
     private int choice;
     private int menuAge;
     private boolean leaving;
@@ -181,6 +187,8 @@ final class Conversation {
         this.card = card;
         name = card.name().isEmpty() ? settings.name() : card.name();
         this.workshop = workshop;
+        price = settings.curePrice();
+        scorn = workshop.scorns(player);
         this.actionBar = actionBar;
         this.pack = pack;
         look = TalkLook.of(card.style(), workshop.theme(player));
@@ -219,10 +227,10 @@ final class Conversation {
         }
         Workshop.Greeting greeting = workshop.greet(player);
         daysAway = greeting.days();
-        if (woken) {
+        if (woken && !scorn) {
             add("wake", null);
         }
-        say(greeting.id(), this::ask);
+        say(scorn ? "greeting" : greeting.id(), this::ask);
     }
 
     /** Goes on where it stopped when he went away. */
@@ -314,7 +322,8 @@ final class Conversation {
         next();
     }
 
-    private void add(String id, @Nullable Runnable first) {
+    private void add(String usual, @Nullable Runnable first) {
+        String id = scorn && settings.speech().containsKey(usual + NpcSettings.SCORN) ? usual + NpcSettings.SCORN : usual;
         List<String> texts = settings.speech().getOrDefault(id, List.of());
         boolean one = NpcSettings.ONE_OF.contains(id) && !texts.isEmpty();
         int begin = one ? ThreadLocalRandom.current().nextInt(texts.size()) : 0;
@@ -341,7 +350,7 @@ final class Conversation {
     }
 
     private String fill(String text) {
-        return workshop.fill(text, player, daysAway, firmware);
+        return workshop.fill(text, player, daysAway, firmware, price);
     }
 
     private void next() {
@@ -368,7 +377,7 @@ final class Conversation {
     private void show(Shot shot, int zoom) {
         if (camera.shot() != shot || shot != Shot.FACE && camera.zoom() != zoom) {
             clearScreen();
-            if (choosing || line == null || shot == Shot.FACE || camera.shot() == Shot.EYES) {
+            if (choosing || browsing || line == null || shot == Shot.FACE || camera.shot() == Shot.EYES) {
                 quiet(); // otherwise the next words are there at once
             }
             camera.go(shot, camera.shot() == Shot.EYES ? TO_WIDE : BETWEEN, zoom);
@@ -490,13 +499,13 @@ final class Conversation {
     // ── answers ──────────────────────────────────────────────────
 
     private void ask() {
-        ask(workshop.options(player), null);
+        price = settings.curePrice();
+        ask(workshop.options(player));
     }
 
-    /** @param left shown on the left meanwhile */
-    private void ask(List<String> answers, @Nullable Runnable left) {
+    private void ask(List<String> answers) {
         List<String> labels = answers.stream().map(this::label).toList();
-        ask("", labels, left, index -> aloud(labels.get(index), () -> answer(answers.get(index))), () -> answer("bye"));
+        ask("", labels, index -> aloud(labels.get(index), () -> answer(answers.get(index))), () -> answer("bye"));
     }
 
     /** What the player has chosen, in their own voice. */
@@ -513,12 +522,11 @@ final class Conversation {
         next();
     }
 
-    private void ask(String question, List<String> labels, @Nullable Runnable left, IntConsumer then, Runnable unanswered) {
+    private void ask(String question, List<String> labels, IntConsumer then, Runnable unanswered) {
         prompt = question;
         asked = labels;
         picked = then;
         silence = unanswered;
-        offer = left;
         choosing = true;
         menuAge = 0;
         show(Shot.FACE, NpcCard.ZOOM_USUAL);
@@ -527,9 +535,6 @@ final class Conversation {
     private void choose() {
         if (menuAge == 0) {
             screen().openMenu(asked, Math.min(choice, asked.size() - 1));
-            if (offer != null) {
-                offer.run();
-            }
         }
         if (menuAge % REFRESH == 0) {
             actionBar.held(player, prompt.isEmpty() ? TalkText.hint(look, name, settings.hint(), pack)
@@ -547,7 +552,7 @@ final class Conversation {
     }
 
     private void showPlate(String id, List<String> lines, int seconds) {
-        plate.show(fill(settings.toasts().get(id).title()), lines, id.equals("price") ? "task" : id.equals("installed") ? "info" : "done", seconds);
+        plate.show(fill(settings.toasts().get(id).title()), lines, id.equals("installed") ? "info" : "done", seconds);
     }
 
     /** One that an admin has written. */
@@ -568,10 +573,6 @@ final class Conversation {
 
     private void closeMenu() {
         choosing = false;
-        if (offer != null) {
-            offer = null;
-            plate.hide();
-        }
         if (screen != null) {
             screen.closeMenu();
         }
@@ -580,28 +581,19 @@ final class Conversation {
     private void answer(String option) {
         switch (option) {
             case "who" -> say(option, this::ask);
-            case "harm" -> say(workshop.doubt(player), this::ask);
-            case "cure" -> say("cure-offer", () -> ask(List.of("cure-yes", "refuse"), null));
-            case "cure-yes" -> {
-                BankManager.Payment payment = workshop.afford(player);
-                if (payment == BankManager.Payment.OK) {
-                    work("cure-work", this::cure);
+            case "harm" -> say(scorn ? "harm" : workshop.doubt(player), this::ask); // he tells secrets only to those he likes
+            case "cure" -> say("cure-offer", () -> ask(List.of("cure-yes", "refuse")));
+            case "cure-yes" -> pay(() -> work("cure-work", this::cure));
+            case "upgrade" -> say("upgrade-offer", this::browse);
+            case "purge" -> {
+                if (workshop.late(player)) {
+                    say("purge-late", this::ask);
                 } else {
-                    refuse(Workshop.refusal(payment));
+                    price = settings.purge().price();
+                    say("purge-offer", () -> ask(List.of("purge-yes", "refuse")));
                 }
             }
-            case "upgrade" -> {
-                firmware = workshop.nextFirmware(player);
-                say("upgrade-offer", () -> ask(List.of("upgrade-yes", "refuse"),
-                        () -> showPlate("price", workshop.price(player), MENU_TIMEOUT / 20)));
-            }
-            case "upgrade-yes" -> {
-                if (workshop.canUpgrade(player)) {
-                    work("upgrade-work", this::upgrade);
-                } else {
-                    refuse("upgrade-poor");
-                }
-            }
+            case "purge-yes" -> pay(() -> work("purge-work", this::purge));
             case "refuse" -> refuse("declined");
             case "install" -> {
                 if (workshop.hasImplant(player)) {
@@ -620,6 +612,16 @@ final class Conversation {
         choice = 0;
     }
 
+    /** He looks whether they could pay his price, and begins. */
+    private void pay(Runnable then) {
+        BankManager.Payment payment = workshop.afford(player, price);
+        if (payment == BankManager.Payment.OK) {
+            then.run();
+        } else {
+            refuse(Workshop.refusal(payment));
+        }
+    }
+
     private void work(String id, Runnable then) {
         worked = 0;
         say(id, then);
@@ -635,13 +637,88 @@ final class Conversation {
         }
     }
 
-    private void upgrade() {
-        if (workshop.upgrade(player)) {
-            firmware = workshop.firmware(player);
-            say("upgraded", () -> done("upgraded"), this::ask);
+    private void purge() {
+        String result = workshop.purge(player);
+        if (result.equals("purged")) {
+            say(result, () -> done("purged"), this::ask);
         } else {
-            refuse("upgrade-poor");
+            refuse(result);
         }
+    }
+
+    // ── the catalogue ────────────────────────────────────────────
+
+    private void browse() {
+        if (pack) {
+            browsing = true;
+            show(Shot.FACE, NpcCard.ZOOM_USUAL);
+            return;
+        }
+        List<Offer> goods = workshop.goods(player).stream()
+                .filter(each -> each.state() == Offer.State.FOR_SALE || each.state() == Offer.State.OWNED).limit(4).toList();
+        List<String> labels = new ArrayList<>(goods.stream().map(each -> Text.fit(each.state() == Offer.State.OWNED ? each.name()
+                : each.name() + ": " + BankManager.format(each.price()), ANSWER_WIDTH)).toList());
+        labels.add(label("refuse"));
+        ask("", labels, index -> {
+            if (index == goods.size()) {
+                answer("refuse");
+            } else {
+                take(goods.get(index));
+            }
+        }, () -> answer("bye"));
+    }
+
+    private void leaf() {
+        if (shelf == null) {
+            shelf = new Shelf(plugin, player, camera.place(), stood, workshop.catalogue(player, goods -> {
+                leafed = () -> take(goods);
+            }, () -> leafed = this::ask));
+            menuAge = 0;
+        }
+        if (menuAge++ % REFRESH == 0) { // also hides what the game says about vehicles
+            actionBar.held(player, TalkText.hint(look, name, settings.catalog().hint(), pack));
+        }
+        if (!shelf.tick()) {
+            leafed = () -> answer("bye");
+        }
+        if (leafed != null) {
+            Runnable then = leafed;
+            endShelf();
+            then.run();
+        }
+    }
+
+    private void endShelf() {
+        browsing = false;
+        leafed = null;
+        if (shelf != null) {
+            shelf.close();
+            shelf = null;
+            if (player.isOnline() && !player.isDead()) { // the client thinks that it has just got off something
+                stepping = true;
+                player.teleport(stood);
+                stepping = false;
+            }
+        }
+    }
+
+    private void take(Offer goods) {
+        firmware = goods.name();
+        price = goods.price();
+        if (goods.state() == Offer.State.OWNED) {
+            workshop.wear(player, goods);
+            say("designed", () -> done("designed"), this::ask);
+            return;
+        }
+        pay(() -> work("upgrade-work", () -> {
+            BankManager.Payment payment = workshop.buy(player, goods);
+            if (payment != BankManager.Payment.OK) {
+                refuse(Workshop.refusal(payment));
+                return;
+            }
+            String said = goods.kind() == Offer.Kind.FIRMWARE ? "upgraded" : "designed";
+            say(said, () -> done(said), this::ask);
+        }));
     }
 
     /** The activation itself waits for the end of the conversation; if the player leaves, for the next join. */
@@ -679,7 +756,7 @@ final class Conversation {
             return;
         }
         List<String> texts = answers.stream().map(answer -> Markup.parse(fill(answer.text())).text()).toList();
-        ask("", texts.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), null, index -> {
+        ask("", texts.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), index -> {
             NpcCard.Answer answer = answers.get(index);
             choice = 0;
             aloud(texts.get(index), () -> deal(id, answer));
@@ -883,12 +960,12 @@ final class Conversation {
         List<String> labels = answers.stream().map(answer -> Text.fit(Markup.parse(OculusNpcApi.escape(answer)).text(), ANSWER_WIDTH)).toList();
         List<String> pieces = pieces(text);
         if (pieces.size() < 2) {
-            ask(text, labels, null, then, () -> leave(CloseReason.TIMEOUT));
+            ask(text, labels, then, () -> leave(CloseReason.TIMEOUT));
             return;
         }
         String last = pieces.getLast();
         tell(new Markup(String.join(" ", pieces.subList(0, pieces.size() - 1)), List.of()), null, null, null,
-                () -> ask(last, labels, null, then, () -> leave(CloseReason.TIMEOUT)));
+                () -> ask(last, labels, then, () -> leave(CloseReason.TIMEOUT)));
     }
 
     ActionResult check(String action) {
@@ -949,6 +1026,7 @@ final class Conversation {
 
     void leave(CloseReason why) {
         endScene();
+        endShelf();
         reason = why;
         lines.clear();
         line = null;
@@ -1007,7 +1085,7 @@ final class Conversation {
             }
             return true;
         }
-        if ((leaving || choosing ? !camera.arrived() : !camera.ready()) || !leaving && !figure.risen()) { // he gets up first
+        if ((leaving || choosing || browsing ? !camera.arrived() : !camera.ready()) || !leaving && !figure.risen()) { // he gets up first
             if (!leaving && age % REFRESH == 0) {
                 quiet();
             }
@@ -1016,7 +1094,9 @@ final class Conversation {
         if (leaving) {
             return false;
         }
-        if (choosing) {
+        if (browsing) {
+            leaf();
+        } else if (choosing) {
             choose();
         } else if (line != null) {
             speak(line);
@@ -1030,7 +1110,7 @@ final class Conversation {
             soon = null;
             now.run();
         }
-        if (leaving || line != null || choosing) {
+        if (leaving || line != null || choosing || browsing) {
             idle = 0;
         } else if (++idle > MENU_TIMEOUT) {
             leave(CloseReason.TIMEOUT);
@@ -1059,6 +1139,7 @@ final class Conversation {
     /** Gives the player everything back. @param connected false when they have just left the server */
     void close(boolean connected) {
         endScene();
+        endShelf();
         clearScreen();
         figure.dismiss(player, settings);
         player.getInventory().setHeldItemSlot(slot);
@@ -1147,6 +1228,8 @@ final class Conversation {
             afterScene.run();
         } else if (jumped) {
             confirm();
+        } else if (ducked && browsing) {
+            leafed = this::ask;
         } else if (ducked && !leaving) {
             leave(CloseReason.LEFT);
         }

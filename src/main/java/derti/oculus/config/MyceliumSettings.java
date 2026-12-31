@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  * The blue mushroom ({@code mycelium}): how it grows, what the infected can do and what it costs them.
  *
  * @param implantMinutes about how long an implant needs to notice it
+ * @param alarm          how the implant asks for help before that
  * @param fightHours     from then on until the implant loses
  * @param calmHours      how long one tincture holds it
  * @param recipe         what a tincture is made of; empty: it cannot be crafted
@@ -26,6 +27,7 @@ public record MyceliumSettings(
         boolean enabled,
         Infection.Growth growth,
         int implantMinutes,
+        Alarm alarm,
         int fightHours,
         int calmHours,
         IconSpec mushroom,
@@ -148,6 +150,13 @@ public record MyceliumSettings(
         return sounds.get(id);
     }
 
+    /**
+     * @param afterSeconds after the first bite, about
+     * @param everySeconds from then on
+     */
+    public record Alarm(boolean enabled, int afterSeconds, int everySeconds) {
+    }
+
     static MyceliumSettings parse(ConfigReader reader) {
         String b = "mycelium";
         long minute = 60_000L;
@@ -191,6 +200,9 @@ public record MyceliumSettings(
                 reader.config().getBoolean(b + ".enabled", true),
                 new Infection.Growth(signs * minute, bloom * minute, deep * minute),
                 reader.intIn(b + ".implant.notices-after-minutes", 10, 0, 100_000),
+                new Alarm(reader.config().getBoolean(b + ".implant.warnings.enabled", true),
+                        reader.intIn(b + ".implant.warnings.after-seconds", 40, 0, 100_000),
+                        reader.intIn(b + ".implant.warnings.every-seconds", 180, 10, 100_000)),
                 reader.intIn(b + ".implant.fight-hours", 24, 1, 10_000),
                 reader.intIn(b + ".tincture.hours", 12, 1, 10_000),
                 reader.requireIcon(b + ".mushroom.icon", Material.COOKIE),

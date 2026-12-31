@@ -11,7 +11,7 @@ import java.util.Map;
  */
 public record NoticeSettings(boolean enabled, int seconds, Map<String, Notice> notices) {
 
-    static final List<String> IDS = List.of("activated", "cured", "nether", "overheat");
+    static final List<String> IDS = List.of("activated", "cured", "nether", "overheat", "infection");
     /** What the panel has room for. */
     public static final int MAX_LINES = 2;
 

@@ -1,5 +1,6 @@
 package derti.oculus.gui.applications;
 
+import derti.oculus.applications.bank.BankManager;
 import derti.oculus.applications.core.CoreApp;
 import derti.oculus.config.CoreSettings;
 import derti.oculus.config.IconSpec;
@@ -36,13 +37,16 @@ public final class ThemeMenu extends FramedMenu {
         for (int i = 0; i < Math.min(themes.size(), layout.themeSlots().size()); i++) {
             ThemeSpec theme = themes.get(i);
             boolean selected = theme.equals(gui.theme(viewer));
-            boolean locked = app.firmware().level(viewer.getUniqueId()) < theme.firmware();
+            boolean old = app.firmware().level(viewer.getUniqueId()) < theme.firmware();
+            boolean forSale = !app.storage().profile(viewer.getUniqueId()).owns(theme);
+            boolean locked = old || forSale;
             String color = theme.primary().asHexString();
             IconSpec icon = new IconSpec(theme.icon(), "<" + color + ">" + theme.name() + "</" + color + ">",
-                    layout.themeLore(), null, List.of(), selected, false);
+                    locked ? List.of() : layout.themeLore(), theme.model(), List.of(), selected, false);
             set(layout.themeSlots().get(i), gui.items().build(icon,
-                    selected ? List.of(layout.themeSelected()) : locked ? List.of(layout.locked()) : List.of(),
-                    Placeholder.unparsed("level", Integer.toString(theme.firmware()))), click -> {
+                    selected ? List.of(layout.themeSelected()) : old ? List.of(layout.locked()) : forSale ? List.of(layout.forSale()) : List.of(),
+                    Placeholder.unparsed("level", Integer.toString(theme.firmware())),
+                    Placeholder.unparsed("price", BankManager.format(theme.price()))), click -> {
                 Player player = click.player();
                 if (locked) {
                     gui.play(player, gui.settings().gui().denySound());

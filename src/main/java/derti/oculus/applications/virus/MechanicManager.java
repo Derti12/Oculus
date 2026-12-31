@@ -226,7 +226,7 @@ public final class MechanicManager implements Listener {
             messages.send(patient, "repair-started", Placeholder.unparsed("mechanic", mechanic.getName()));
             // Registered once the window is really open (gui.open waits for the next tick).
             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-                if (mechanic.isOnline() && GuiManager.menuOf(mechanic.getOpenInventory()) == menu) {
+                if (mechanic.isOnline() && gui.isOpen(mechanic, menu)) {
                     repairs.put(mechanic.getUniqueId(), menu);
                 }
             }, 2L);
@@ -238,7 +238,7 @@ public final class MechanicManager implements Listener {
             Player mechanic = plugin.getServer().getPlayer(entry.getKey());
             RepairMenu menu = entry.getValue();
             Player patient = plugin.getServer().getPlayer(menu.patient());
-            if (mechanic == null || GuiManager.menuOf(mechanic.getOpenInventory()) != menu) {
+            if (mechanic == null || !gui.isOpen(mechanic, menu)) {
                 repairs.remove(entry.getKey());
                 if (patient != null) {
                     messages.send(patient, "repair-interrupted");

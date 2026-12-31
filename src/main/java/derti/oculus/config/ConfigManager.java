@@ -53,7 +53,16 @@ public final class ConfigManager {
                     List.of("<gray>• тема «Закат» в медном корпусе</gray>", "<gray>• помех ещё меньше</gray>")),
             new Replaced(5, "core.firmware.levels.v4.features",
                     List.of("<gray>• тема «Сингулярность» в лиловом корпусе</gray>", "<gray>• помех почти нет</gray>")),
-            new Replaced(5, "messages.notes-saved", "<prefix><white>Запись #<id> «<title>» сохранена.</white>"));
+            new Replaced(5, "messages.notes-saved", "<prefix><white>Запись #<id> «<title>» сохранена.</white>"),
+            // Firmware is sold for ares, from a catalogue.
+            new Replaced(6, "core.gui.upgrade.action", "<gray>Shift + клик — установить</gray>"),
+            new Replaced(6, "npc.options.upgrade", "Обнови прошивку"),
+            new Replaced(6, "npc.speech.upgrade-offer",
+                    List.of("Есть прошивка посвежее: <firmware>.", "Материалы твои, работа моя. Список сейчас покажу.")),
+            new Replaced(6, "npc.speech.upgrade-poor", List.of("Не всё собрано. Приходи, когда будет полный набор.")));
+
+    /** Themes that a file from before config-version 6 cannot know: the mechanic sells them. */
+    private static final List<String> DESIGNS = List.of("plush", "mimimi", "stationery");
 
     /** For a short time all windows had big tiles; the slots of those files fit no picture any more. */
     private static final int BIG_TILES = 3;
@@ -142,6 +151,12 @@ public final class ConfigManager {
         for (Replaced value : REPLACED) {
             if (version < value.version() && value.old().equals(config.get(value.path()))) {
                 config.set(value.path(), bundled.get(value.path()));
+            }
+        }
+        for (String id : version < 6 ? DESIGNS : List.<String>of()) {
+            ConfigurationSection design = bundled.getConfigurationSection("themes.list." + id);
+            if (design != null && !config.contains("themes.list." + id, true)) {
+                design.getKeys(false).forEach(key -> config.set("themes.list." + id + "." + key, design.get(key)));
             }
         }
         if (version != BIG_TILES) {

@@ -16,22 +16,23 @@ public record CoreSettings(
         Glitch glitch,
         Map<String, ThemeSpec> themes,
         String defaultTheme,
-        @Nullable SoundSpec upgradeSound,
         Gui gui
 ) {
 
     /** Rows of the diagnostics screen, top to bottom. */
     public static final List<String> ROWS = List.of("health", "food", "heat", "integrity", "firmware");
     /** Window backgrounds drawn in the resource pack. */
-    private static final int BACKGROUNDS = 10;
+    private static final int BACKGROUNDS = 13;
+    /** What a level costs in a config that says nothing about it. */
+    private static final List<Integer> PRICES = List.of(0, 16, 32, 64);
 
     /**
      * Firmware levels in order; the first is what every implant starts with.
      *
+     * @param price            what the mechanic wants for it, in ares
      * @param glitchMultiplier scales the chance of glitches at this level
      */
-    public record Firmware(String name, List<String> features, int xpLevels, Map<Material, Integer> items,
-                           double glitchMultiplier) {
+    public record Firmware(String name, List<String> features, int price, double glitchMultiplier) {
     }
 
     public record Glitch(boolean enabled, int checkIntervalTicks, int cooldownSeconds, double lowHealth,
@@ -44,11 +45,11 @@ public record CoreSettings(
     }
 
     public record Gui(String title, Map<String, Row> rows, IconSpec info, IconSpec plus, String barName,
-                      String upgradeMax, String upgradeCostXp, String upgradeCostItem, String upgradeAction,
+                      String upgradeMax, String upgradePrice, String upgradeAction,
                       String upgradeDisabled,
                       ButtonSpec themes, ButtonSpec boot, ButtonSpec dossier, ButtonSpec journal, ButtonSpec lumy,
                       ButtonSpec glitches,
-                      String on, String off, String locked,
+                      String on, String off, String locked, String forSale,
                       String themesTitle, List<Integer> themeSlots, List<String> themeLore, String themeSelected) {
     }
 
@@ -69,25 +70,15 @@ public record CoreSettings(
         List<Firmware> firmware = new ArrayList<>();
         for (int level = 1; reader.config().contains(base + ".firmware.levels.v" + level); level++) {
             String path = base + ".firmware.levels.v" + level;
-            Map<Material, Integer> items = new LinkedHashMap<>();
-            for (String name : reader.keys(path + ".cost.items", false)) {
-                Material material = Material.matchMaterial(name);
-                if (material == null || !material.isItem() || material.isAir()) {
-                    reader.warn(path + ".cost.items", "'" + name + "' is not an item, ignored");
-                    continue;
-                }
-                items.put(material, reader.intIn(path + ".cost.items." + name, 1, 1, 2304));
-            }
             firmware.add(new Firmware(
                     reader.string(path + ".name", "v" + level),
                     reader.config().getStringList(path + ".features"),
-                    reader.intIn(path + ".cost.xp-levels", 0, 0, 10_000),
-                    items,
+                    reader.intIn(path + ".price", PRICES.get(Math.min(level, PRICES.size()) - 1), 0, 1_000_000),
                     reader.doubleIn(path + ".glitch-multiplier", 1.0, 0.0, 10.0)));
         }
         if (firmware.isEmpty()) {
             reader.warn(base + ".firmware.levels", "no levels, using a single one");
-            firmware.add(new Firmware("v1", List.of(), 0, Map.of(), 1.0));
+            firmware.add(new Firmware("v1", List.of(), 0, 1.0));
         }
 
         Map<String, Double> chances = new LinkedHashMap<>();
@@ -117,7 +108,10 @@ public record CoreSettings(
                     reader.material(path + ".frame", Material.BLACK_STAINED_GLASS_PANE),
                     reader.material(path + ".scanline", Material.GRAY_STAINED_GLASS_PANE),
                     reader.intIn(path + ".background", 0, 0, BACKGROUNDS - 1),
-                    reader.intIn(path + ".firmware", 1, 1, 100)));
+                    reader.intIn(path + ".firmware", 1, 1, 100),
+                    reader.intIn(path + ".price", 0, 0, 1_000_000),
+                    List.copyOf(reader.config().getStringList(path + ".about")),
+                    reader.config().contains(path + ".item-model") ? reader.key(reader.string(path + ".item-model", ""), path + ".item-model") : null));
         }
         if (themes.isEmpty()) {
             themes.put("mono", new ThemeSpec("mono", "mono", Material.WHITE_DYE, NamedTextColor.WHITE,
@@ -141,8 +135,7 @@ public record CoreSettings(
                 reader.requireIcon(g + ".plus", Material.LIME_DYE),
                 reader.string(g + ".bar", ""),
                 reader.string(g + ".upgrade.max", ""),
-                reader.string(g + ".upgrade.cost-xp", ""),
-                reader.string(g + ".upgrade.cost-item", ""),
+                reader.string(g + ".upgrade.price", ""),
                 reader.string(g + ".upgrade.action", ""),
                 reader.string(g + ".upgrade.disabled", ""),
                 reader.button(g + ".keys.themes", 46, size),
@@ -154,6 +147,7 @@ public record CoreSettings(
                 reader.string(g + ".status.enabled", ""),
                 reader.string(g + ".status.disabled", ""),
                 reader.string(g + ".status.locked", ""),
+                reader.string(g + ".status.for-sale", ""),
                 reader.string("themes.gui.title", "Themes"),
                 reader.slots("themes.gui.entry-slots", size),
                 reader.config().getStringList("themes.gui.lore"),
@@ -162,7 +156,6 @@ public record CoreSettings(
         return new CoreSettings(
                 reader.config().getBoolean(base + ".firmware.self-upgrade", true),
                 List.copyOf(firmware), glitch, themes, reader.string("themes.default", "terminal"),
-                reader.sound(base + ".sounds.upgrade"),
                 gui);
     }
 }

@@ -1,7 +1,7 @@
 package derti.oculus.gui.applications;
 
+import derti.oculus.applications.bank.BankManager;
 import derti.oculus.applications.core.CoreApp;
-import derti.oculus.applications.core.FirmwareManager;
 import derti.oculus.config.ButtonSpec;
 import derti.oculus.config.CoreSettings;
 import derti.oculus.config.Text;
@@ -14,7 +14,6 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.CustomModelData;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -198,55 +197,15 @@ public final class CoreMenu extends FramedMenu {
         List<Component> lines = new ArrayList<>();
         next.features().forEach(line -> lines.add(Text.item(line)));
         lines.add(Component.empty());
-        if (settings().selfUpgrade()) {
-            if (next.xpLevels() > 0) {
-                lines.add(cost(layout().upgradeCostXp(), Component.empty(), viewer.getLevel(), next.xpLevels()));
-            }
-            for (Map.Entry<Material, Integer> item : next.items().entrySet()) {
-                lines.add(cost(layout().upgradeCostItem(), Component.translatable(item.getKey()),
-                        FirmwareManager.PlainItems.count(viewer, item.getKey()), item.getValue()));
-            }
+        if (app.firmware().sold()) {
+            lines.add(Text.item(layout().upgradePrice(), Placeholder.unparsed("price", BankManager.format(next.price()))));
             lines.add(Text.item(layout().upgradeAction()));
         } else {
             lines.add(Text.item(layout().upgradeDisabled()));
         }
         set(slot, Lore.append(gui.items().build(layout().plus().withText(spec.plusName(), spec.plusLore()),
                 Placeholder.unparsed("level", Integer.toString(level + 1)),
-                Placeholder.parsed("name", next.name())), lines), click -> {
-            if (click.type().isShiftClick()) { // the price is high: a stray click must not pay it
-                upgrade(click.player());
-            }
-        });
-    }
-
-    private static Component cost(String template, Component item, int have, int need) {
-        return Text.item(template,
-                Placeholder.component("item", item),
-                Placeholder.unparsed("have", Integer.toString(Math.min(have, need))),
-                Placeholder.unparsed("need", Integer.toString(need)),
-                Placeholder.parsed("mark", have >= need ? "<#4BE38A>✔</#4BE38A>" : "<#FF5468>✖</#FF5468>"));
-    }
-
-    private void upgrade(Player player) {
-        FirmwareManager.Result result = app.firmware().upgrade(player);
-        if (result != FirmwareManager.Result.OK) {
-            gui.play(player, gui.settings().gui().denySound());
-            gui.messages().send(player, switch (result) {
-                case MAX -> "firmware-max";
-                case DISABLED -> "firmware-disabled";
-                case NOT_ENOUGH_XP -> "firmware-no-xp";
-                default -> "firmware-no-items";
-            });
-            render(player);
-            return;
-        }
-        int level = app.firmware().level(player.getUniqueId());
-        gui.play(player, settings().upgradeSound());
-        gui.messages().send(player, "firmware-upgraded",
-                Placeholder.unparsed("level", Integer.toString(level)),
-                Placeholder.parsed("name", settings().level(level).name()));
-        app.lumy().react(player, "upgrade");
-        render(player);
+                Placeholder.parsed("name", next.name())), lines));
     }
 
     private void click(Player player) {

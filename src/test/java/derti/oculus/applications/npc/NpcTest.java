@@ -135,7 +135,7 @@ class NpcTest {
             }
         }
         assertEquals(Set.of(TalkCamera.Shot.WIDE, TalkCamera.Shot.FACE, TalkCamera.Shot.NPC, TalkCamera.Shot.CLOSE, TalkCamera.Shot.SHOULDER), shots);
-        for (String id : List.of("install", "cure-work", "upgrade-work")) { // the end of the work waits for his hands
+        for (String id : List.of("install", "cure-work", "upgrade-work", "purge-work")) { // the end of the work waits for his hands
             for (int line = 0; line < 4; line++) {
                 assertEquals(Gesture.WORK, Acting.of(id, line, true).gesture(), id);
             }
@@ -155,7 +155,7 @@ class NpcTest {
             }
         }
         String name = yaml.getString("npc.name");
-        List<String> texts = new ArrayList<>(List.of(name, yaml.getString("npc.hint"), "Player_0123456789"));
+        List<String> texts = new ArrayList<>(List.of(name, yaml.getString("npc.hint"), yaml.getString("npc.catalog.hint"), "Player_0123456789"));
         Set<String> ids = yaml.getConfigurationSection("npc.speech").getKeys(false);
         assertTrue(ids.containsAll(NpcSettings.SPEECH), ids.toString());
         for (String id : ids) {
@@ -184,23 +184,11 @@ class NpcTest {
         for (String id : NpcSettings.TOASTS) {
             assertPlateFits(yaml.getStringList("npc.toasts." + id + ".lines").stream().map(NpcTest::filled).toList());
         }
-        // The price of every firmware, with all of it in the inventory.
-        for (String level : yaml.getConfigurationSection("core.firmware.levels").getKeys(false)) {
-            var cost = yaml.getConfigurationSection("core.firmware.levels." + level + ".cost");
-            if (cost != null) {
-                List<String> lines = new ArrayList<>(List.of(yaml.getString("npc.upgrade.levels-name") + ": 100/" + cost.getInt("xp-levels")));
-                for (String item : cost.getConfigurationSection("items").getKeys(false)) {
-                    assertTrue(yaml.isString("npc.upgrade.item-names." + item), item);
-                    lines.add(yaml.getString("npc.upgrade.item-names." + item) + ": 64/" + cost.getInt("items." + item));
-                }
-                assertPlateFits(lines);
-            }
-        }
     }
 
     private static String filled(String text) {
         String filled = text.replace("<player>", "Player_012345678").replace("<firmware>", "СИНГУЛЯРНОСТЬ").replace("<price>", "1 000 АР")
-                .replaceAll("<(visits|cures|days|integrity)>", "100");
+                .replaceAll("<(visits|cures|days|integrity|percent)>", "100");
         assertFalse(filled.contains("<"), filled);
         return filled;
     }
@@ -209,6 +197,35 @@ class NpcTest {
         List<String> plate = TalkText.rows(lines);
         assertFalse(plate.stream().anyMatch(line -> line.endsWith("…")), plate.toString());
         assertTrue(plate.stream().allMatch(line -> TalkText.width(line) <= TalkText.PLATE_ROOM), plate.toString());
+    }
+
+    /** What is written in the catalogue must fit on its pages, see CatalogMenu. */
+    @Test
+    void catalogueHasRoomForEverything() throws Exception {
+        YamlConfiguration yaml = config();
+        List<List<String>> about = new ArrayList<>();
+        for (String level : List.of("v2", "v3", "v4")) {
+            assertTrue(yaml.getInt("core.firmware.levels." + level + ".price") > 0, level);
+            about.add(yaml.getStringList("core.firmware.levels." + level + ".features").stream().map(line -> line.replaceAll("<[^>]+>", "")).toList());
+        }
+        for (String theme : yaml.getConfigurationSection("themes.list").getKeys(false)) {
+            if (yaml.getInt("themes.list." + theme + ".price") > 0) {
+                about.add(yaml.getStringList("themes.list." + theme + ".about"));
+                String model = yaml.getString("themes.list." + theme + ".item-model").replace("oculus:", "");
+                assertTrue(Files.isRegularFile(ASSETS.resolve("items/" + model + ".json")), model);
+            }
+        }
+        assertEquals(6, about.size());
+        for (List<String> lines : about) {
+            List<String> rows = lines.stream().flatMap(line -> Text.wrap(line, 24).stream()).toList();
+            assertTrue(rows.size() <= 7 && !rows.isEmpty(), rows.toString());
+            assertTrue(rows.stream().allMatch(row -> Text.width(row) * 0.65 <= 98), rows.toString());
+        }
+        for (String button : List.of("buy", "wear", "worn", "installed", "later")) {
+            assertTrue(Text.width(yaml.getString("npc.catalog." + button).replace("<level>", "3")) <= 88, button);
+        }
+        assertTrue(Text.width(yaml.getString("npc.catalog.balance").replace("<price>", "100 000 АР")) * 0.8 <= 104);
+        assertTrue(Text.width("› " + yaml.getString("npc.catalog.owned") + " ‹") * 0.65 <= 40);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package derti.oculus.storage;
 
 import derti.oculus.applications.mycelium.Infection;
+import derti.oculus.config.ThemeSpec;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +18,8 @@ public final class PlayerProfile {
 
     private int firmware = 1;
     private @Nullable String theme;
+    /** Ids of the themes that were bought. */
+    private final Set<String> designs = new TreeSet<>();
     private boolean bootOff;
     private boolean lumyOff;
     private boolean glitchesOff;
@@ -47,6 +50,15 @@ public final class PlayerProfile {
 
     public void theme(@Nullable String id) {
         theme = id;
+    }
+
+    public Set<String> designs() {
+        return designs;
+    }
+
+    /** Whether the player may use this theme: it is free, or they have paid for it. */
+    public boolean owns(ThemeSpec design) {
+        return design.price() == 0 || designs.contains(design.id());
     }
 
     public boolean bootOff() {
@@ -175,6 +187,7 @@ public final class PlayerProfile {
         }
         profile.firmware(section.getInt("firmware", 1));
         profile.theme = section.getString("theme");
+        profile.designs.addAll(section.getStringList("designs"));
         profile.bootOff = section.getBoolean("boot-off", false);
         profile.lumyOff = section.getBoolean("lumy-off", false);
         profile.glitchesOff = section.getBoolean("glitches-off", false);
@@ -205,6 +218,7 @@ public final class PlayerProfile {
     void write(ConfigurationSection root, String path) {
         root.set(path + ".firmware", firmware == 1 ? null : firmware);
         root.set(path + ".theme", theme);
+        root.set(path + ".designs", designs.isEmpty() ? null : List.copyOf(designs));
         root.set(path + ".boot-off", bootOff ? true : null);
         root.set(path + ".lumy-off", lumyOff ? true : null);
         root.set(path + ".glitches-off", glitchesOff ? true : null);

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/shop/plush",
+    "layer1": "oculus:item/shop/plush_detail"
+  }
+}

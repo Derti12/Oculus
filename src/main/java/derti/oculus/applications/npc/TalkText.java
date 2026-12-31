@@ -39,8 +39,6 @@ final class TalkText {
 
     private static final Key FONT = Key.key("oculus", "talk");
     private static final Key TITLE = Key.key("oculus", "talk/title");
-    /** Widths of the letters of the game that are not five pixels wide, without the pixel after them. */
-    private static final String[] WIDTHS = {"", "!',.:;i|", "`l", "\"()*I[]t{}", "<>fkгк", "", "@~«»ДЦЪдщъы–", "ЖФШЫЮю…", "Щ—", "№"};
 
     /** Puts things at places counted from the middle of the screen; in the end the text has no width, so it stays there. */
     private static final class Pen {
@@ -79,23 +77,7 @@ final class TalkText {
 
     /** Pixels a text takes in the font of the game, with the empty one after the last letter. */
     static int width(String text) {
-        int width = 0;
-        for (int i = 0; i < text.length(); i++) {
-            width += width(text.charAt(i));
-        }
-        return width;
-    }
-
-    private static int width(char letter) {
-        if (letter == ' ') {
-            return 4;
-        }
-        for (int width = 0; width < WIDTHS.length; width++) {
-            if (WIDTHS[width].indexOf(letter) >= 0) {
-                return width + 1;
-            }
-        }
-        return 6;
+        return Text.width(text);
     }
 
     // ── the panel with the words ─────────────────────────────────

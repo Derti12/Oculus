@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -51,8 +52,9 @@ import org.jspecify.annotations.Nullable;
  * The mycelium: whoever eats the blue mushroom, or food an infected player has coughed on, carries it for good. It
  * grows in real time and in the end gives them a window of its own. An implant fights it at first, and a mechanic has
  * a day to clean it ({@link VirusManager#cure}); after that both live in one head, and it grows on the windows of Oculus.
+ * The mechanic of {@code /oculus npc} can cut it out of anybody while it is young.
  * <p>
- * Nobody is told that food was infected. There is no cure for players, only a tincture that holds it for some hours;
+ * Nobody is told that food was infected. Later there is no cure, only a tincture that holds it for some hours;
  * an admin can take it away.
  */
 public final class MyceliumManager implements Listener, Overgrowth {
@@ -94,6 +96,12 @@ public final class MyceliumManager implements Listener, Overgrowth {
     /** Until when somebody feels the others. */
     private final Map<UUID, Long> sensing = new HashMap<>();
     private final Map<Wait, Map<UUID, Long>> waits = new HashMap<>();
+    /** When the implant says again that something is wrong. */
+    private final Map<UUID, Long> nextWarning = new HashMap<>();
+    /** Whom a mechanic could still help when they were seen last. */
+    private final Set<UUID> early = new HashSet<>();
+    private Consumer<Player> onWarning = player -> { };
+    private Function<Player, String> mechanic = player -> "";
     private long phase;
     /** Seconds somebody has been sitting on good soil. */
     private final Map<UUID, Integer> rooted = new HashMap<>();
@@ -145,6 +153,16 @@ public final class MyceliumManager implements Listener, Overgrowth {
         onSymptom = listener;
     }
 
+    /** Lets the implant show that it feels something. */
+    public void onWarning(Consumer<Player> listener) {
+        onWarning = listener;
+    }
+
+    /** @param where tells a player how to get to the nearest mechanic; empty when there is none */
+    public void mechanic(Function<Player, String> where) {
+        mechanic = where;
+    }
+
     // ── state ────────────────────────────────────────────────────
 
     public Infection infection(UUID playerId) {
@@ -165,6 +183,16 @@ public final class MyceliumManager implements Listener, Overgrowth {
         long from = settings().growth().of(stage);
         long to = settings().growth().of(Stage.values()[stage.ordinal() + 1]);
         return to <= from ? 1 : Math.clamp((infection.growth(now()) - from) / (double) (to - from), 0.0, 1.0);
+    }
+
+    /** Whether anything of it is in the body, also while an implant holds it off. */
+    public boolean carries(UUID playerId) {
+        return settings().enabled() && (infection(playerId).infected() || infection(playerId).fighting());
+    }
+
+    /** Whether it has taken hold. */
+    public boolean settled(UUID playerId) {
+        return settings().enabled() && infection(playerId).infected();
     }
 
     /** How much of the body belongs to it, from 0 to 100. */
@@ -287,7 +315,7 @@ public final class MyceliumManager implements Listener, Overgrowth {
     }
 
     /**
-     * Something of it got into the body. The player is told nothing.
+     * Something of it got into the body. The player is told nothing, but an implant soon feels it.
      *
      * @return false when it is there already, or the implant was cleaned a moment ago
      */
@@ -318,6 +346,8 @@ public final class MyceliumManager implements Listener, Overgrowth {
         }
         change(playerId, Infection::cleaned);
         nextReminder.remove(playerId);
+        nextWarning.remove(playerId);
+        early.remove(playerId);
         Player player = plugin.getServer().getPlayer(playerId);
         if (player != null && noticed) {
             messages.send(player, "mycelium-cleaned");
@@ -336,10 +366,57 @@ public final class MyceliumManager implements Listener, Overgrowth {
                 virus.infect(id); // whoever repairs it cleans it from both
                 messages.send(player, "mycelium-fight", left(until - now));
                 nextReminder.put(id, now + HOUR);
+                nextWarning.remove(id);
+            } else {
+                warn(player, infection.fightFrom() - now);
             }
         } else if (now >= nextReminder.getOrDefault(id, 0L)) {
             messages.send(player, "mycelium-fight-left", left(infection.fightUntil() - now));
             nextReminder.put(id, now + HOUR);
+        }
+    }
+
+    /** It grows already, and the implant asks for help. @param left until it has to fight */
+    private void warn(Player player, long left) {
+        MyceliumSettings.Alarm alarm = settings().alarm();
+        UUID id = player.getUniqueId();
+        if (!alarm.enabled()) {
+            return;
+        }
+        Long next = nextWarning.get(id);
+        if (next == null) { // not at once: the last thing eaten would give it away
+            nextWarning.put(id, now() + (long) (alarm.afterSeconds() * 1000L * ThreadLocalRandom.current().nextDouble(0.75, 1.5)));
+        } else if (now() >= next) {
+            messages.send(player, "mycelium-warning", left(left), Placeholder.unparsed("where", mechanic.apply(player)));
+            onWarning.accept(player);
+            long again = now() + alarm.everySeconds() * 1000L;
+            long last = now() + left - MINUTE; // and once more when there is only a minute
+            nextWarning.put(id, left <= MINUTE + 1000 ? Long.MAX_VALUE : Math.min(again, last));
+        }
+    }
+
+    /** As long as a mechanic can cut it out, the implant reminds of him; then it says that it is too late. */
+    private void remind(Player player) {
+        UUID id = player.getUniqueId();
+        var purge = config.settings().npc().purge();
+        if (!purge.enabled() || !config.settings().npc().enabled() || !implants.hasImplant(id)) {
+            return;
+        }
+        double percent = percent(id);
+        if (percent > purge.until()) {
+            if (early.remove(id)) {
+                messages.send(player, "mycelium-too-late", Placeholder.unparsed("limit", Integer.toString(purge.until())));
+            }
+            return;
+        }
+        early.add(id);
+        Long next = nextReminder.get(id);
+        if (next != null && now() >= next) {
+            messages.send(player, "mycelium-growing", Placeholder.unparsed("percent", Long.toString(Math.max(1, Math.round(percent)))),
+                    Placeholder.unparsed("limit", Integer.toString(purge.until())), Placeholder.unparsed("where", mechanic.apply(player)));
+        }
+        if (next == null || now() >= next) {
+            nextReminder.put(id, now() + (next == null ? HOUR / 6 : HOUR));
         }
     }
 
@@ -349,6 +426,8 @@ public final class MyceliumManager implements Listener, Overgrowth {
         boolean shared = implants.hasImplant(id);
         virus.clear(id);
         nextReminder.remove(id);
+        nextWarning.remove(id);
+        early.remove(id);
         change(id, infection -> infection.caught(now(), settings().growth().signs()).withTold(Stage.SIGNS));
         if (shared) {
             messages.send(player, "mycelium-implant-shared");
@@ -394,6 +473,7 @@ public final class MyceliumManager implements Listener, Overgrowth {
         }
         Stage stage = infection.stage(now(), settings().growth());
         feed(player, stage);
+        remind(player);
         if (stage.ordinal() > infection.told()) {
             change(id, before -> before.withTold(stage));
             if (stage != Stage.HIDDEN) {
@@ -807,6 +887,8 @@ public final class MyceliumManager implements Listener, Overgrowth {
         change(playerId, Infection::cleaned);
         nextSymptom.remove(playerId);
         nextReminder.remove(playerId);
+        nextWarning.remove(playerId);
+        early.remove(playerId);
         calm.remove(playerId);
         sensing.remove(playerId);
         Player player = plugin.getServer().getPlayer(playerId);
@@ -832,6 +914,8 @@ public final class MyceliumManager implements Listener, Overgrowth {
         UUID id = event.getPlayer().getUniqueId();
         nextSymptom.remove(id);
         nextReminder.remove(id);
+        nextWarning.remove(id);
+        early.remove(id);
         sensing.remove(id);
         rooted.remove(id);
         waits.values().forEach(each -> each.values().removeIf(until -> until < now())); // running ones outlive a rejoin

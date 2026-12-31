@@ -3,16 +3,13 @@ package derti.oculus.applications.core;
 import derti.oculus.config.ConfigManager;
 import derti.oculus.config.CoreSettings;
 import derti.oculus.storage.PlayerStorage;
-import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-/** Firmware level of each implant and paying for the next one. */
+/** Firmware level of each implant. It is sold by the mechanic, see Workshop. */
 public final class FirmwareManager {
-
-    public enum Result { OK, MAX, DISABLED, NOT_ENOUGH_XP, NOT_ENOUGH_ITEMS }
 
     private final ConfigManager config;
     private final PlayerStorage storage;
@@ -34,40 +31,9 @@ public final class FirmwareManager {
         storage.updateProfile(playerId, profile -> profile.firmware(Math.clamp(level, 1, max())));
     }
 
-    /** Whether the player could pay for the next level now. Only plain items count, never renamed or enchanted ones. */
-    public Result check(Player player) {
-        int level = level(player.getUniqueId());
-        if (level >= max()) {
-            return Result.MAX;
-        }
-        if (!settings().selfUpgrade()) {
-            return Result.DISABLED;
-        }
-        CoreSettings.Firmware next = settings().level(level + 1);
-        if (player.getLevel() < next.xpLevels()) {
-            return Result.NOT_ENOUGH_XP;
-        }
-        for (Map.Entry<Material, Integer> cost : next.items().entrySet()) {
-            if (PlainItems.count(player, cost.getKey()) < cost.getValue()) {
-                return Result.NOT_ENOUGH_ITEMS;
-            }
-        }
-        return Result.OK;
-    }
-
-    /** Takes the price and installs the next level. */
-    public Result upgrade(Player player) {
-        Result result = check(player);
-        if (result != Result.OK) {
-            return result;
-        }
-        int level = level(player.getUniqueId());
-        CoreSettings.Firmware next = settings().level(level + 1);
-        next.items().forEach((material, amount) -> PlainItems.take(player, material, amount));
-        player.giveExpLevels(-next.xpLevels());
-        setLevel(player.getUniqueId(), level + 1);
-        player.saveData(); // keep the payment and the level together if the server dies
-        return Result.OK;
+    /** Whether it can be bought at all; otherwise an admin installs it. */
+    public boolean sold() {
+        return settings().selfUpgrade();
     }
 
     private CoreSettings settings() {

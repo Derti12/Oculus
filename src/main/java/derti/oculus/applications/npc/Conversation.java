@@ -61,6 +61,8 @@ final class Conversation {
     private static final int ANSWER_WIDTH = 190;
     /** Ticks a plate can be read at least when nothing is said meanwhile. */
     private static final int PLATE_TICKS = 50;
+    /** Ticks after he has begun to look at them with narrow eyes. */
+    private static final int REMARK_AT = 14;
     /** Ticks a line stays besides those for its letters. */
     private static final int READING = 26;
     /** Ticks between two steps of the panel while it unfolds or folds. */
@@ -170,9 +172,12 @@ final class Conversation {
     private int age;
     private int clickedAt;
     private final SkinLibrary skins;
-    /** The player's skin for {@link TossScene}, asked for in time; empty: nobody here throws anything. */
+    /** The player's skin for {@link GiftScene}, asked for in time; empty: nobody here holds out anything. */
     private final String models;
-    private @Nullable TossScene scene;
+    private @Nullable GiftScene scene;
+    /** What he says in the scene when the player does not want it, and ticks since he began with the first of it. */
+    private final Deque<String> remarks = new ArrayDeque<>();
+    private int remarkAge;
     /** What comes after it, and what the player is told then. */
     private Runnable afterScene = () -> { };
     private @Nullable Terms untold;
@@ -777,23 +782,18 @@ final class Conversation {
     /** They exchange before he says anything to it, so whoever leaves in the middle has lost nothing. */
     private void deal(String id, NpcCard.Answer answer) {
         Terms terms = answer.terms();
-        String problem = workshop.memory().trade(player, terms, name);
+        boolean shown = offers(terms);
+        String problem = shown ? workshop.memory().problem(player, terms) : workshop.memory().trade(player, terms, name);
         if (problem != null) {
-            director.away();
-            say(problem, () -> choose(id));
+            refuse(problem, id);
+            return;
+        }
+        Runnable then = () -> play(said(answer.reply()), id, answer);
+        if (shown) {
+            offer(id, terms, then);
             return;
         }
         workshop.memory().remember(player, terms);
-        Runnable then = () -> play(said(answer.reply()), id, answer);
-        if (tosses(terms)) {
-            untold = terms;
-            afterScene = then;
-            clearScreen();
-            actionBar.held(player, Component.empty());
-            scene = new TossScene(plugin, player, figure, camera, skins, skins.ready(models) ? models : SkinLibrary.USUAL,
-                    Memory.item(terms.gives().item()), stood, settings);
-            return;
-        }
         if (terms.trades()) {
             play(settings.plate());
             dealt.accept(terms);
@@ -801,10 +801,101 @@ final class Conversation {
         then.run();
     }
 
-    // ── the merchant throws what was bought ──────────────────────
+    private void refuse(String problem, String id) {
+        director.away();
+        say(problem, () -> choose(id));
+    }
 
-    private boolean tosses(Terms terms) {
+    // ── the merchant holds out what is to be bought ──────────────
+
+    private boolean offers(Terms terms) {
         return !models.isEmpty() && settings.cameraMoves() && !terms.gives().item().isEmpty() && figure.minds(player) && figure.fist() != null;
+    }
+
+    /** They exchange when the player has taken it. */
+    private void offer(String id, Terms terms, Runnable then) {
+        clearScreen();
+        actionBar.held(player, Component.empty());
+        remarks.clear();
+        afterScene = () -> choose(id);
+        prompt = "";
+        asked = List.of(label("take"), label("leave"));
+        picked = index -> {
+            if (index == 0) {
+                take(id, terms, then);
+            } else {
+                spurn();
+            }
+        };
+        silence = this::spurn;
+        choice = 0;
+        scene = new GiftScene(plugin, player, figure, camera, skins, skins.ready(models) ? models : SkinLibrary.USUAL,
+                Memory.item(terms.gives().item()), stood, settings);
+    }
+
+    private void take(String id, Terms terms, Runnable then) {
+        String problem = workshop.memory().trade(player, terms, name);
+        if (problem != null) { // something has changed while they were thinking
+            endScene();
+            refuse(problem, id);
+            return;
+        }
+        workshop.memory().remember(player, terms);
+        untold = terms;
+        afterScene = then;
+        actionBar.held(player, Component.empty());
+        if (scene != null) {
+            scene.decide(true);
+        }
+    }
+
+    private void spurn() {
+        actionBar.held(player, Component.empty());
+        List<String> texts = settings.speech().getOrDefault(NpcSettings.REFUSED, List.of());
+        if (!texts.isEmpty()) {
+            String text = texts.get(ThreadLocalRandom.current().nextInt(texts.size()));
+            pieces(Markup.parse(fill(text))).forEach(piece -> remarks.add(piece.text()));
+        }
+        remarkAge = 0;
+        if (scene != null) {
+            scene.decide(false);
+        }
+    }
+
+    /** One tick of the scene. @return false when it is over */
+    private boolean perform(GiftScene now) {
+        boolean goesOn = now.tick();
+        if (now.asks()) {
+            if (!choosing) {
+                choosing = true;
+                menuAge = 0;
+                screen = new TalkScreen(plugin, player, now.place(), look, pack);
+            }
+            choose();
+            return goesOn;
+        }
+        return now.squints() >= REMARK_AT && remark() || goesOn;
+    }
+
+    /** What he says while he puts it away. @return false when nothing is left */
+    private boolean remark() {
+        String text = remarks.peek();
+        if (text == null) {
+            return false;
+        }
+        if (remarkAge++ == 0) {
+            figure.mutter(settings);
+        }
+        int letters = (int) Math.min(text.length(), remarkAge * settings.lettersPerSecond() / 20.0);
+        if (letters < text.length() && remarkAge % 3 == 1) {
+            play(settings.voice());
+        }
+        actionBar.held(player, TalkText.speech(look, name, text, letters, false, pack));
+        if (remarkAge > text.length() * 20.0 / settings.lettersPerSecond() + READING + text.length()) {
+            remarks.poll();
+            remarkAge = 0;
+        }
+        return true;
     }
 
     static NpcSkin skin(Player player) {
@@ -812,11 +903,16 @@ final class Conversation {
                 .map(property -> new NpcSkin(property.getValue(), null, Skins.slim(property.getValue()))).orElse(NpcSkin.DEFAULT);
     }
 
-    /** Also when the player leaves in the middle: they have paid already. */
+    /** Also when the player leaves in the middle: what they have taken is paid. */
     private void endScene() {
         if (scene == null) {
             return;
         }
+        if (choosing) {
+            closeMenu();
+        }
+        clearScreen();
+        remarks.clear();
         scene.remove();
         scene = null;
         if (untold != null) {
@@ -1090,7 +1186,7 @@ final class Conversation {
             lead();
         }
         if (scene != null) {
-            if (!scene.tick()) {
+            if (!perform(scene)) {
                 endScene();
                 afterScene.run();
             }
@@ -1185,7 +1281,7 @@ final class Conversation {
     }
 
     private void confirm() {
-        if (leaving || scene != null || !figure.risen() || (choosing ? !camera.arrived() : !camera.ready())) {
+        if (leaving || (scene != null ? !choosing : !figure.risen() || (choosing ? !camera.arrived() : !camera.ready()))) {
             return;
         }
         if (choosing) {
@@ -1234,7 +1330,10 @@ final class Conversation {
         backward = input.isBackward();
         jump = input.isJump();
         sneak = input.isSneak();
-        if (jumped && scene != null) {
+        if (jumped && scene != null && !choosing) {
+            if (!scene.decided()) {
+                return; // the player has to see what they are asked
+            }
             endScene();
             afterScene.run();
         } else if (jumped) {

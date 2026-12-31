@@ -28,8 +28,8 @@ final class MerchantPose {
 
     /** Something that can be heard. */
     enum Cue { GROAN, BREATH, HOOT, RUFFLE, KNOCK, STEP, LAUGH, MUTTER, SNAP, HISS, SWING, BLOW, TOSS,
-        /** Not from him, but from the player who gets what he tosses, see {@link TossScene}. */
-        FUMBLE, CATCH, SHINE, HEART }
+        /** Not from him, but from the scene in which he sells something, see {@link GiftScene}. */
+        CATCH, SHINE, HEART, WARNING }
 
     /** What is on a spring. */
     private enum Axis {
@@ -74,6 +74,9 @@ final class MerchantPose {
     /** Ticks of {@link Gesture#TOSS} in which his hand comes out from under the wing with something, and lets go of it. */
     static final int TAKES = 46;
     static final int THROWS = 112;
+    /** Tick of {@link Gesture#OFFER} in which his hand comes out from behind his back, and of {@link Gesture#WITHDRAW} in which it is there again. */
+    static final int DRAWS = 46;
+    static final int HIDES = 50;
     /** What is quick when he strikes; feathers and cloak come after it. */
     private static final Set<Axis> QUICK = EnumSet.of(Axis.HIP_Y, Axis.HIP_Z, Axis.PITCH, Axis.YAW, Axis.STAFF_X, Axis.STAFF_Y, Axis.STAFF_Z,
             Axis.STAFF_SIDE, Axis.STAFF_LEAN, Axis.STAFF_TWIST, Axis.GRIP, Axis.HOLD, Axis.HAND_X, Axis.HAND_Y, Axis.HAND_Z);
@@ -638,6 +641,9 @@ final class MerchantPose {
             }
             case STRIKE -> strike(age);
             case TOSS -> toss(age);
+            case OFFER -> offer(age);
+            case WITHDRAW -> withdraw(age);
+            case GLAD -> glad(age);
             case SOOTHE -> { // shakes it off, and is above it all again
                 shake(age - 6);
                 double proud = ramp(age, 36, 46) * (1 - ramp(age, 72, 86));
@@ -739,6 +745,96 @@ final class MerchantPose {
         }
         if (age == THROWS) {
             cues.add(Cue.TOSS);
+        }
+    }
+
+    /** Feels for something behind his back without a look at it, brings it around his side and holds it out, as long as it takes. */
+    private void offer(int age) {
+        double aside = ramp(age, 6, 18);
+        double behind = ramp(age, 14, 28);
+        double digs = pulse(age, 26, 9) + 1.3 * pulse(age, 34, 9);
+        double around = ramp(age, DRAWS - 6, DRAWS + 6);
+        double out = ramp(age, DRAWS + 2, DRAWS + 18);
+        double far = ramp(age, DRAWS + 22, DRAWS + 46);
+        double tempts = pulse(Math.max(0, age - 130) % 90, 0, 26);
+        set(Axis.HOLD, 1 - ramp(age, 2, 12));
+        carry(aside, behind * (1 - around), out, far, digs, tempts);
+        add(Axis.LEFT_WING, 46 * snap(age, 6, 14) * (1 - 0.7 * out) + 8 * digs);
+        add(Axis.SHOULDERS, 1.4 * digs);
+        add(Axis.YAW, -14 * behind * (1 - out) - 4 * digs);
+        set(Axis.HEAD_ROLL, 22 * snap(age, 3, 8) * (1 - ramp(age, 34, 48)) - 14 * out + 6 * tempts);
+        add(Axis.REACH, 1.5 * far);
+        set(Axis.LIDS, blink < 5 ? 1 : 0.35 * behind * (1 - around));
+        if (age == 8) {
+            cues.add(Cue.RUFFLE);
+        }
+        if (age == 28 || age == DRAWS + 50) {
+            cues.add(age == 28 ? Cue.MUTTER : Cue.HOOT);
+        }
+    }
+
+    /**
+     * The way of the left hand between the crook, his back and the player.
+     *
+     * @param aside  it has gone to the side, so that it does not go through him
+     * @param behind it is behind his back
+     * @param out    it is before him
+     * @param far    it is as near to the player as he can reach
+     */
+    private void carry(double aside, double behind, double out, double far, double digs, double tempts) {
+        double x = mix(mix(3, 11, aside), 1, behind);
+        double y = mix(mix(-10, -9, aside), -11, behind);
+        double z = mix(mix(9, -1, aside), -9, behind);
+        hand(mix(mix(x, 2, out), 2.6, far) - 0.8 * digs, mix(mix(y, -5, out), -3, far) - 2 * digs + 1.2 * tempts,
+                mix(mix(z, 12, out), 18.5, far) + 0.8 * tempts);
+        add(Axis.PITCH, 9 * far);
+        add(Axis.HIP_Z, 2.5 * far);
+        add(Axis.HIP_Y, -0.8 * digs + far);
+        add(Axis.YAW, -12 * far);
+    }
+
+    /** Looks at the player with narrow eyes, long enough, and puts it back where it was. */
+    private void withdraw(int age) {
+        double back = ramp(age, 16, 34);
+        double around = ramp(age, 28, 40);
+        double behind = ramp(age, 36, HIDES);
+        double done = ramp(age, HIDES + 6, Gesture.WITHDRAW.ticks);
+        double narrow = snap(age, 1, 7) * (1 - ramp(age, HIDES + 12, Gesture.WITHDRAW.ticks));
+        set(Axis.HOLD, done);
+        carry(Math.max(around, behind), behind * (1 - done), 1 - around, 1 - back, 0, 0);
+        add(Axis.LEFT_WING, 34 * around * (1 - done));
+        add(Axis.YAW, -12 * behind * (1 - done));
+        add(Axis.PITCH, -7 * back * (1 - done));
+        add(Axis.HEAD_PITCH, 6 * narrow);
+        add(Axis.REACH, 2.5 * narrow * (1 - back));
+        set(Axis.HEAD_ROLL, 9 * narrow);
+        set(Axis.LIDS, blink < 5 ? 1 : 0.62 * narrow);
+        if (age == 3) {
+            cues.add(Cue.SNAP);
+        }
+        if (age == 40) {
+            cues.add(Cue.RUFFLE);
+        }
+    }
+
+    /** As much joy as he allows himself: two small hops, the wings, half closed eyes. */
+    private void glad(int age) {
+        double much = ramp(age, 0, 8) * (1 - ramp(age, Gesture.GLAD.ticks - 16, Gesture.GLAD.ticks));
+        double hops = pulse(age, 4, 13) + 0.8 * pulse(age, 17, 13);
+        add(Axis.HIP_Y, 2.6 * hops);
+        add(Axis.NECK, 1.6 * hops);
+        add(Axis.PITCH, -7 * much);
+        add(Axis.RIGHT_WING, 13 * much + 24 * hops);
+        add(Axis.LEFT_WING, 13 * much + 24 * hops);
+        add(Axis.SHOULDERS, 1.4 * hops);
+        add(Axis.HEAD_PITCH, 9 * pulse(age, 30, 16));
+        set(Axis.HEAD_ROLL, 21 * much * Math.sin(age * 0.16));
+        set(Axis.LIDS, blink < 5 ? 1 : 0.5 * much);
+        if (age == 3) {
+            cues.add(Cue.HOOT);
+        }
+        if (age == 6) {
+            cues.add(Cue.RUFFLE);
         }
     }
 

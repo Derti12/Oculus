@@ -19,7 +19,7 @@ final class TalkCamera {
 
     /** WIDE: both from the side; FACE: the player; the others show the mechanic, SHOULDER from behind the player. */
     enum Shot { EYES, WIDE, FACE, NPC, CLOSE, SHOULDER,
-        /** One of the places of {@link TossScene}. */
+        /** One of the places of {@link GiftScene}. */
         SCENE }
 
     /**
@@ -317,6 +317,11 @@ final class TalkCamera {
 
     Vector way() {
         return way.clone();
+    }
+
+    /** Blocks between the feet of both. */
+    double apart() {
+        return Math.hypot(npcFeet.getX() - feet.getX(), npcFeet.getZ() - feet.getZ()) + frame.lean;
     }
 
     /** To the side where there is room for the camera. */

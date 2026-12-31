@@ -71,7 +71,6 @@ final class PlusScene {
         stage.body(skins, skins.ready(models) ? models : SkinLibrary.USUAL);
         int light = Math.max(GLOW, stood.getBlock().getLightFromBlocks());
         stage.brightness(new Display.Brightness(Math.min(15, light), stood.getBlock().getLightFromSky()));
-        pose(0);
         camera = new FilmCamera(player, packets);
         bars = settings.bars() ? new Letterbox(player, actionBar) : null;
     }
@@ -149,7 +148,9 @@ final class PlusScene {
         } else if (lens != null) {
             lens.tick();
         }
-        pose(Stage.GLIDE);
+        if (age >= WARM_UP - 1) { // before that the player looks out of the middle of it
+            pose(age <= WARM_UP ? 0 : Stage.GLIDE);
+        }
         if (bars != null) {
             bars.tick(path.bars());
         } else if (age % 20 == 0) {

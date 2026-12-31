@@ -229,7 +229,7 @@ public final class Workshop {
     /** It is paid for, and installed at once. */
     BankManager.Payment buy(Player player, Offer goods) {
         UUID id = player.getUniqueId();
-        BankManager.Payment payment = bank.pay(player, goods.price(), "mechanic", settings().name());
+        BankManager.Payment payment = bank.pay(player, goods.price(), goods.kind() == Offer.Kind.FIRMWARE ? "firmware" : "design", settings().name());
         if (payment == BankManager.Payment.OK) {
             if (goods.kind() == Offer.Kind.FIRMWARE) {
                 firmware.setLevel(id, goods.level());

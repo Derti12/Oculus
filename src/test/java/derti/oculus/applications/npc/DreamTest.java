@@ -132,6 +132,7 @@ class DreamTest {
         Map<Part, Placed> before = null;
         int tugs = 0;
         int claps = 0;
+        int pulls = 0;
         for (int tick = 1; path.gone() < NightmarePath.OVER; tick++) {
             path.tick();
             if (tick == NightmarePath.TALKS + 200) {
@@ -150,6 +151,11 @@ class DreamTest {
                 }
             }
             claps += path.claps() ? 1 : 0;
+            pulls += path.pull() > 0 ? 1 : 0;
+            if (path.gone() == NightmarePath.TOUCHES + 5) {
+                double far = end(path.placeCopy().get(Part.LEFT_FOREARM), 6).distance(path.temple());
+                assertTrue(far < 0.2, "its hand is at the temple of the player: " + far);
+            }
             if (path.gone() == NightmarePath.CLAPS + 10 || path.gone() == NightmarePath.SQUEALS) { // it stands and looks at the stage, then at the player
                 Placed head = path.placeCopy().get(Part.HEAD);
                 assertTrue(head.at().y > 1.3, "it stands: " + head.at().y);
@@ -193,6 +199,8 @@ class DreamTest {
             }
         }
         assertEquals(3, tugs);
+        assertEquals(NightmarePath.PULLS.length, pulls);
+        assertTrue(NightmarePath.SQUEALS > NightmarePath.PULLS[0] && NightmarePath.BLACK > NightmarePath.PULLS[1], "they wake while it pulls");
         assertTrue(claps >= 6, "it claps to the stage: " + claps);
         assertTrue(NightmarePath.TALKS < 20 * 19, "short enough to be seen again");
     }

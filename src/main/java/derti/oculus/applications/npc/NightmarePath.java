@@ -17,8 +17,8 @@ import org.joml.Vector3f;
  * What happens in the nightmare of somebody with an implant. Darkness; a spotlight goes on, and the player sits alone
  * in an empty theater. They look around; then through their own eyes: on the seat beside them they sit themselves and
  * pull at something in their temple. It is the implant; the double gives it to the player, who throws it away over the
- * seats before them. The double is glad to be rid of it and talks. In
- * the end it stands up, applauds the stage, and turns to the player. No game classes.
+ * seats before them. The double is glad to be rid of it and talks. In the end it stands up, applauds the stage, turns to
+ * the player, reaches for their temple and begins to pull out the wires there. No game classes.
  * <p>
  * Places are in blocks from the floor under the seat of the player, who looks to the south (+Z); their left is +X.
  */
@@ -45,13 +45,18 @@ final class NightmarePath {
     static final int LAUGHS = LANDS + 4;
     static final int BACK = LAUGHS + 8;
     static final int TALKS = BACK + 30;
-    /** Ticks since everything was said: the double stands up, claps to the stage, turns around, and a squeal begins. */
+    /** Ticks since everything was said: the double stands up, claps to the stage, turns around. */
     static final int RISES = 4;
     static final int CLAPS = 28;
     static final int CLAP = 7;
     static final int TURNS = CLAPS + 8 * CLAP + 6;
-    static final int SQUEALS = TURNS + 22;
-    static final int BLACK = SQUEALS + 20;
+    /** It comes, its hand is at the temple of the player, and it pulls; with the first pull a squeal begins, with the last one the player wakes. */
+    static final int COMES = TURNS + 20;
+    static final int COMES_TICKS = 16;
+    static final int TOUCHES = COMES + 26;
+    static final int[] PULLS = {TOUCHES + 10, TOUCHES + 27};
+    static final int SQUEALS = PULLS[0] + 5;
+    static final int BLACK = PULLS[1] + 9;
     static final int OVER = BLACK + 8;
 
     /** How the camera looks while they talk, in steps the client is told; the double is left of the answers. */
@@ -70,6 +75,12 @@ final class NightmarePath {
     private static final float HIP = 6.2f;
     /** How far before the seat somebody stands. */
     private static final float BEFORE = 7;
+    /** Pixels the double comes nearer to the player, and degrees it turns then: the head is not right beside its seat. */
+    private static final float NEARER = 8.6f;
+    private static final float TOWARDS = -20;
+    /** From the eyes of the player, in blocks: their right temple, out of the picture, and where a pull ends. */
+    private static final Vector3f OWN_TEMPLE = new Vector3f(0.03f, 0.02f, 0.25f);
+    private static final Vector3f PULLED = new Vector3f(0.34f, -0.06f, 0.3f);
     /** On the right temple, in pixels from the neck. */
     private static final Vector3f TEMPLE = new Vector3f(-4.55f, 4.6f, 0.9f);
     /** So long are the wires the implant hangs on. */
@@ -115,6 +126,13 @@ final class NightmarePath {
         private final double[] goal = new double[AXES];
         /** From 0, sitting, to 1, standing. */
         private double stands;
+        /** From 0 to 1: two steps, first with the right foot. */
+        private double walks;
+
+        /** How far a foot is on its way. */
+        private double gone(int foot) {
+            return NpcPose.smooth(Math.clamp(2 * walks - foot, 0, 1));
+        }
 
         private Vector3f hip() {
             return new Vector3f(0, (float) (HIP + (11.8 - HIP) * stands), (float) (BEFORE * stands));
@@ -160,11 +178,13 @@ final class NightmarePath {
             puppet.body = turn(at[LEAN], at[TWIST], at[ROLL]);
             puppet.head = head();
             puppet.knees = new Vector3f(0, 1, 0.8f).normalize();
+            puppet.hip.y -= (float) (0.9 * Math.sin(Math.PI * walks));
             for (int i = 0; i < 2; i++) {
                 int hand = i == 0 ? RIGHT : LEFT;
                 puppet.hands[i].set((float) at[hand], (float) at[hand + 1], (float) at[hand + 2]);
                 double kicks = feet * (i == 0 ? 1 : -0.7);
-                puppet.soles[i].set((i == 0 ? -1 : 1) * 2.2f, (float) Math.max(0, 1.6 * kicks), (float) (6.1 + 1.8 * kicks + 0.9 * stands));
+                puppet.soles[i].set((i == 0 ? -1 : 1) * 2.2f, (float) (Math.max(0, 1.6 * kicks) + 1.5 * Math.sin(Math.PI * gone(i))),
+                        (float) (6.1 + 1.8 * kicks + 0.9 * stands + NEARER * (gone(i) - NpcPose.smooth(walks))));
             }
             return puppet.place();
         }
@@ -198,7 +218,7 @@ final class NightmarePath {
         for (int tug : TUGS) {
             quick = Math.max(quick, pulse(age, tug - 2, 14));
         }
-        copy.move(Math.max(quick, Math.max(pulse(age, LAUGHS - 2, 30), ramp(gone, CLAPS - 6, CLAPS) * (1 - ramp(gone, TURNS - 6, TURNS)))));
+        copy.move(Math.max(quick, Math.max(pulse(age, LAUGHS - 2, 30), Math.max(ramp(gone, CLAPS - 6, CLAPS) * (1 - ramp(gone, TURNS - 6, TURNS)), pulls()))));
         if (age == FLIES) {
             thrown = held();
         }
@@ -240,8 +260,21 @@ final class NightmarePath {
         return 0;
     }
 
+    /** Which pull at the wires of the player begins just now, from 1; 0: none. */
+    int pull() {
+        return gone == PULLS[0] ? 1 : gone == PULLS[1] ? 2 : 0;
+    }
+
+    /** How hard the double pulls at them, from 0 to 1. */
+    private double pulls() {
+        return Math.max(pulse(gone, PULLS[0] - 1, 12), snap(gone, PULLS[1], 5));
+    }
+
     /** Whether something happens so fast that it must not be smoothed. */
     boolean sharp() {
+        if (gone >= PULLS[0]) {
+            return true;
+        }
         for (int tug : TUGS) {
             if (age >= tug && age < tug + 4) {
                 return true;
@@ -301,6 +334,12 @@ final class NightmarePath {
         yaw += (-83 - 3 * seen - yaw) * up;
         pitch += (-7 - 3 * seen - pitch) * up;
         eye.add((float) (-0.07 * up - 0.06 * seen), (float) (0.012 * up * breath), 0);
+        // It goes for something the player cannot see, and the head goes along with it.
+        double nears = ramp(gone, COMES + 2, TOUCHES);
+        double pulled = pulse(gone, PULLS[0], 11) + 1.5 * snap(gone, PULLS[1], 6);
+        yaw += 5 * nears + 7 * pulled + nears * 0.5 * Math.sin(gone * 1.3);
+        pitch += 3 * nears + 2.5 * pulled;
+        eye.add((float) (-0.05 * nears + 0.05 * pulled), 0, (float) (0.05 * pulled));
         double yawing = Math.toRadians(yaw);
         double pitching = Math.toRadians(pitch);
         Vector3f aim = new Vector3f((float) (-Math.sin(yawing) * Math.cos(pitching)), (float) -Math.sin(pitching), (float) (Math.cos(yawing) * Math.cos(pitching)));
@@ -352,6 +391,8 @@ final class NightmarePath {
         player.hand(LEFT, 9, HIP + 15.5, 2.5, ramp(age, THROWS - 7, THROWS));
         player.hand(LEFT, 4.5, HIP + 13.5, 13.5, snap(age, THROWS, 3));
         player.hand(LEFT, 1.6, HIP + 6 + 0.2 * Math.sin(age * 1.1), 6.4, ramp(age, FLIES + 5, FLIES + 18));
+        // Too late they defend themselves.
+        player.hand(RIGHT, 1, HIP + 15.5 + 0.4 * Math.sin(age * 1.7), 9.5, ramp(gone, PULLS[0] + 2, PULLS[0] + 12));
     }
 
     /** How far the fist has pulled the wires out, in pixels. */
@@ -444,6 +485,29 @@ final class NightmarePath {
             copy.hand(hand, side * (3.5 + 3 * copy.stands), hip.y + 3.5 - 2.9 * copy.stands, hip.z + 6.5 - 5.5 * copy.stands, ahead);
             copy.hand(hand, side * (1.4 + 4.6 * beat), hip.y + 10.5, hip.z + 8.5, claps);
         }
+        plunder();
+    }
+
+    /** It comes nearer, bends down, feels along the temple of the player with its left hand and pulls. */
+    private void plunder() {
+        copy.walks = Math.clamp((gone - COMES) / (double) COMES_TICKS, 0, 1);
+        double bends = ramp(gone, COMES + 4, TOUCHES - 4);
+        double pulls = pulls();
+        copy.goal[LEAN] += (25 - 9 * pulls - copy.goal[LEAN]) * bends;
+        copy.goal[TWIST] += -9 * bends + 13 * pulls;
+        copy.goal[HEAD_PITCH] += (9 - copy.goal[HEAD_PITCH]) * bends;
+        copy.goal[HEAD_ROLL] += -6 * bends + 9 * pulls;
+        Vector3f eye = view().eye();
+        double feels = gone < PULLS[0] ? ramp(gone, TOUCHES - 2, TOUCHES + 4) : 0;
+        Vector3f temple = own(new Vector3f(OWN_TEMPLE).add(eye).add(0.05f + 0.02f * (float) (feels * Math.sin(gone * 0.9)), 0, 0.02f));
+        Vector3f before = own(new Vector3f(PULLED).add(eye).add(0.12f, 0.05f, 0.02f)); // so that the player sees it come
+        Vector3f fist = own(new Vector3f(PULLED).add(eye).add(0.1f * (float) ramp(gone, PULLS[1], PULLS[1] + 8), 0, 0));
+        double reaches = ramp(gone, COMES + 6, COMES + 18);
+        copy.hand(LEFT, before.x, before.y, before.z, reaches);
+        copy.hand(LEFT, temple.x, temple.y, temple.z, ramp(gone, COMES + 17, TOUCHES - 1));
+        copy.hand(LEFT, fist.x, fist.y, fist.z, pulls);
+        Vector3f shoulder = own(new Vector3f(eye).add(0.12f, -0.36f, -0.3f)); // and the other one holds them
+        copy.hand(RIGHT, shoulder.x, shoulder.y, shoulder.z, ramp(gone, COMES + 12, TOUCHES));
     }
 
     /** Whether its hands meet just now, at the end; they are a little behind what they want. */
@@ -452,12 +516,27 @@ final class NightmarePath {
         return since > 0 && gone < TURNS - 6 && since % CLAP == 5;
     }
 
-    /** From where the double sits or stands to the places of the scene; it turns around on its feet. */
+    /** How the double is turned on its feet, and where these are. */
+    private Quaternionf turned() {
+        double come = NpcPose.smooth(copy.walks);
+        return new Quaternionf().rotationY((float) Math.toRadians(-84 * swift(gone, TURNS, TURNS + 15) + TOWARDS * come));
+    }
+
+    private Vector3f feet() {
+        Vector3f way = turned().transform(new Vector3f(0, 0, NEARER * PIXEL * (float) NpcPose.smooth(copy.walks)));
+        return new Vector3f(APART, 0, (float) (BEFORE * copy.stands) * PIXEL).add(way);
+    }
+
+    /** From where the double sits or stands to the places of the scene. */
     private Placed moved(Placed placed) {
-        Quaternionf turned = new Quaternionf().rotationY((float) Math.toRadians(-84 * swift(gone, TURNS, TURNS + 15)));
-        Vector3f feet = new Vector3f(0, 0, (float) (BEFORE * copy.stands)).mul(PIXEL);
-        Vector3f at = turned.transform(new Vector3f(placed.at()).sub(feet)).add(feet).add(APART, 0, 0);
+        Quaternionf turned = turned();
+        Vector3f at = turned.transform(new Vector3f(placed.at()).sub(0, 0, (float) (BEFORE * copy.stands) * PIXEL)).add(feet());
         return new Placed(at, turned.mul(placed.turn()));
+    }
+
+    /** The other way: a place of the scene in the pixels of the double. */
+    private Vector3f own(Vector3f place) {
+        return turned().conjugate().transform(new Vector3f(place).sub(feet())).div(PIXEL).add(0, 0, (float) (BEFORE * copy.stands));
     }
 
     /** All parts of the player. */
@@ -525,8 +604,22 @@ final class NightmarePath {
         return new Placed(at.mul(PIXEL), turned);
     }
 
+    /** Of the player, who cannot see it. */
+    Vector3f temple() {
+        return new Vector3f(OWN_TEMPLE).add(view().eye());
+    }
+
+    /** Whether wires can be seen: those of the double, and in the end those of the player. */
+    boolean wired() {
+        return gone > 0 ? gone >= PULLS[0] : age >= TUGS[0] && there();
+    }
+
     /** From where to where the wires go. */
     Vector3f[] wires() {
+        if (gone > 0) {
+            Placed arm = placeCopy().get(Part.LEFT_FOREARM);
+            return new Vector3f[] {temple(), arm.turn().transform(new Vector3f(0, -6.4f * PIXEL, 0)).add(arm.at())};
+        }
         Vector3f from = age < TORN - 3 ? hole().at() : implant().at();
         Vector3f to = fist().add(APART / PIXEL, 0, 0).mul(PIXEL);
         float falls = (float) ramp(age, GIVES + 1, GIVES + 7);

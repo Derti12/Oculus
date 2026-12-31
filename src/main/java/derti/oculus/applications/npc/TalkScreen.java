@@ -25,12 +25,12 @@ import org.jspecify.annotations.Nullable;
  */
 final class TalkScreen {
 
-    private static final double DISTANCE = 0.3;
-    private static final float PIXEL = (float) (2 * Math.tan(Math.toRadians(35)) * DISTANCE / 270);
+    static final double DISTANCE = 0.3;
+    static final float PIXEL = (float) (2 * Math.tan(Math.toRadians(35)) * DISTANCE / 270);
     /** Pixels of a text display are this big by themselves. */
-    private static final float SCALE = PIXEL / 0.025f;
+    static final float SCALE = PIXEL / 0.025f;
     /** Blocks between two layers. */
-    private static final float LAYER = 0.0004f;
+    static final float LAYER = 0.0004f;
 
     private static final Color DARK = Color.fromARGB(190, 11, 13, 19);
     private static final int LEFT = 22;

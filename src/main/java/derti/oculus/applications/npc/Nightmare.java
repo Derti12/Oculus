@@ -181,7 +181,7 @@ final class Nightmare extends Vision implements Riddles.Listener {
             Vector3f[] ends = path.wires();
             Vector3f way = ends[1].sub(ends[0], new Vector3f());
             copy.move(wires, new Vector3f(ends[0]).lerp(ends[1], 0.5f), new Quaternionf().rotationTo(new Vector3f(1, 0, 0), way),
-                    path.torn() == 0 || !path.there() ? new Vector3f() : new Vector3f(way.length(), NightmarePath.IMPLANT, NightmarePath.IMPLANT), ticks);
+                    !path.wired() ? new Vector3f() : new Vector3f(way.length(), NightmarePath.IMPLANT, NightmarePath.IMPLANT), ticks);
         }
     }
 
@@ -214,10 +214,10 @@ final class Nightmare extends Vision implements Riddles.Listener {
         } else if (tug > 0) {
             play("tug", COPY, 0.9f + 0.1f * tug);
             play("groan", COPY, 0.9f + 0.08f * tug);
-            sparks(5 + 3 * tug);
+            sparks(path.hole().at(), 5 + 3 * tug);
         } else if (now == NightmarePath.TORN) {
             play("tear", COPY, 1);
-            sparks(26);
+            sparks(path.hole().at(), 26);
         } else if (now == NightmarePath.GIVES) {
             play("give", here, 1);
         } else if (now == NightmarePath.THROWS) {
@@ -226,6 +226,13 @@ final class Nightmare extends Vision implements Riddles.Listener {
             play("land", path.implant().at(), 1);
         } else if (now >= NightmarePath.LAUGHS && now <= NightmarePath.LAUGHS + 24 && (now - NightmarePath.LAUGHS) % 6 == 0 || path.claps()) {
             play("clap", COPY, 0.9f + 0.2f * ThreadLocalRandom.current().nextFloat());
+        }
+        if (path.pull() > 0) {
+            play("tug", here, 0.9f + 0.15f * path.pull());
+            play(path.pull() == 1 ? "groan" : "tear", here, 1);
+            sparks(path.temple(), 8 + 10 * path.pull());
+        } else if (path.gone() == NightmarePath.TOUCHES) {
+            play("scratch", here, 1.2f);
         }
         if (now == NightmarePath.LAUGHS || path.gone() == NightmarePath.TURNS + 10) {
             play("laugh", COPY, path.gone() > 0 ? 0.7f : 1);
@@ -239,8 +246,8 @@ final class Nightmare extends Vision implements Riddles.Listener {
         }
     }
 
-    private void sparks(int count) {
-        player.spawnParticle(Particle.ELECTRIC_SPARK, dark.world(path.hole().at()), count, 0.05, 0.05, 0.05, 0.12);
+    private void sparks(Vector3f at, int count) {
+        player.spawnParticle(Particle.ELECTRIC_SPARK, dark.world(at), count, 0.05, 0.05, 0.05, 0.12);
     }
 
     // ── the conversation ─────────────────────────────────────────

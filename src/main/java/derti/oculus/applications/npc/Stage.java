@@ -4,6 +4,7 @@ import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.applications.npc.NpcPose.Placed;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import org.bukkit.FluidCollisionMode;
@@ -38,6 +39,8 @@ final class Stage {
     private final Quaternionf root;
     private final List<ItemDisplay> things = new ArrayList<>();
     private final Map<Part, ItemDisplay> body = new EnumMap<>(Part.class);
+
+    private final Map<Display, Transformation> sent = new IdentityHashMap<>();
 
     /** @param origin with the yaw of what is ahead */
     Stage(JavaPlugin plugin, Player viewer, Location origin) {
@@ -108,10 +111,18 @@ final class Stage {
         put(thing, root.transform(new Vector3f(at)), new Quaternionf(root).mul(turn), size, ticks);
     }
 
-    private static void put(Display display, Vector3f at, Quaternionf turn, Vector3f size, int ticks) {
+    /**
+     * Only what has changed. A client that is told to begin a movement but not where to begins the last one again: told
+     * so in every tick, something that stands still would stay at the beginning of it, small and at the feet.
+     */
+    private void put(Display display, Vector3f at, Quaternionf turn, Vector3f size, int ticks) {
+        Transformation next = new Transformation(new Vector3f(at), new Quaternionf(turn), new Vector3f(size), new Quaternionf());
+        if (next.equals(sent.put(display, next))) {
+            return;
+        }
         display.setInterpolationDelay(0);
         display.setInterpolationDuration(ticks);
-        display.setTransformation(new Transformation(at, turn, size, new Quaternionf()));
+        display.setTransformation(next);
     }
 
     /** The player as others see them. @param models of their skin, see {@link SkinLibrary#item} */
@@ -137,5 +148,6 @@ final class Stage {
         things.forEach(ItemDisplay::remove);
         things.clear();
         body.clear();
+        sent.clear();
     }
 }

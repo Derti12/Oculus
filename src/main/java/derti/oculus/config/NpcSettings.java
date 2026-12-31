@@ -37,7 +37,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Anger anger) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
-            "purge", "purge-yes", "refuse", "bye");
+            "purge", "purge-yes", "refuse", "bye", "take", "leave");
     /** Whoever is full of mycelium hears another line instead of the one with this id, if there is one. */
     public static final String SCORN = "-scorn";
     /** What must be there; an empty one is skipped. */
@@ -50,8 +50,12 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");
     /** Sounds of the merchant: names of MerchantPose.Cue. */
     public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter",
-            "snap", "hiss", "swing", "blow", "toss", "fumble", "catch", "shine", "heart");
-    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged");
+            "snap", "hiss", "swing", "blow", "toss", "catch", "shine", "heart", "warning");
+    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged", "mutation");
+    /** The one of {@link #TOASTS} that hangs before the eyes when the merchant holds out his mushroom. */
+    public static final String MUTATION = "mutation";
+    /** What he says when the player does not want it after all; one of its lines. */
+    public static final String REFUSED = "deal-refused";
     /** Letters of a line that fit between the edges of a small screen without a panel. */
     public static final int LINE = 54;
 

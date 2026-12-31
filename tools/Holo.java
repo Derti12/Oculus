@@ -113,6 +113,8 @@ final class Holo {
             centered(font, "option_mycel_" + i, Mycel.option(OPTIONS[i], false), 0xE050 + i);
             centered(font, "option_mycel_" + i + "_hot", Mycel.option(OPTIONS[i], true), 0xE058 + i);
         }
+        centered(font, "warning", warning(false), 0xE060);
+        centered(font, "warning_hot", warning(true), 0xE061);
         BufferedImage letters = Hud.empty(Bank.CAPTION.length() * 5, 7);
         for (int i = 0; i < Bank.CAPTION.length(); i++) {
             Hud.mask(letters, i * 5, Hud.LETTERS.get(Bank.CAPTION.charAt(i)), 5);
@@ -554,6 +556,36 @@ final class Holo {
     }
 
     // ── conversation ─────────────────────────────────────────────
+
+    /** Before the eyes of whoever is offered a mushroom: dark glass, amber edges with stripes, and the sign. */
+    private static BufferedImage warning(boolean hot) {
+        int width = 192;
+        int height = 34;
+        BufferedImage image = Hud.empty(width, height);
+        int amber = hot ? 0xFFE08A : 0xFFB02E;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int inset = Math.min(Math.min(Math.min(x, width - 1 - x), Math.min(y, height - 1 - y)), Math.min(x + y, width + height - 2 - x - y) - 4);
+                if (inset < 0) {
+                    continue;
+                }
+                boolean stripes = x < 5 || x >= width - 5;
+                int color = inset == 0 ? 0xF0000000 | amber
+                        : stripes ? (x + y) % 8 < 4 ? 0xE0000000 | amber : 0xE0191108
+                        : (y % 2 == 0 ? 0xD0000000 : 0xB8000000) | (hot ? 0x4A2608 : 0x1C1209);
+                image.setRGB(x, y, inset == 1 && !stripes ? 0x90000000 | (amber & 0xFEFEFE) >> 1 : color);
+            }
+        }
+        for (int row = 0; row < 20; row++) { // the triangle, two pixels wider in every second row
+            int half = 1 + row * 11 / 20;
+            for (int x = -half; x <= half; x++) {
+                boolean mark = Math.abs(x) <= 1 && (row >= 6 && row <= 13 || row >= 16 && row <= 17);
+                boolean edge = Math.abs(x) == half || row == 19;
+                image.setRGB(19 + x, 7 + row, 0xFF000000 | (mark ? 0x1A0F05 : edge ? hot ? 0xFFFFFF : 0xFFD98A : amber));
+            }
+        }
+        return image;
+    }
 
     /** An answer: its number stands in the cell on the left. @param hot it is the chosen one */
     private static BufferedImage option(int width, boolean hot) {

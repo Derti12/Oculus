@@ -135,6 +135,15 @@ final class Memory {
      * @return id of the words he refuses with; {@code null}: done
      */
     @Nullable String trade(Player player, Terms terms, String name) {
+        return trade(player, terms, name, true);
+    }
+
+    /** @return what {@link #trade} would say now; nothing is exchanged */
+    @Nullable String problem(Player player, Terms terms) {
+        return trade(player, terms, "", false);
+    }
+
+    private @Nullable String trade(Player player, Terms terms, String name, boolean really) {
         if (!terms.trades()) {
             return null;
         }
@@ -168,9 +177,12 @@ final class Memory {
         if (takes.money() > 0 && bank.afford(player, takes.money()) == BankManager.Payment.POOR) {
             return "deal-money"; // he must have all of it, also when he gets a part back
         }
-        BankManager.Payment payment = price >= 0 ? bank.pay(player, price, "npc", name) : bank.reward(player, -price, "reward", name);
+        BankManager.Payment payment = !really ? bank.afford(player, price) : price >= 0 ? bank.pay(player, price, "npc", name) : bank.reward(player, -price, "reward", name);
         if (payment != BankManager.Payment.OK) {
             return payment == BankManager.Payment.FINED ? "fined" : payment == BankManager.Payment.CLOSED ? "no-bank" : price > 0 ? "deal-money" : "deal-empty";
+        }
+        if (!really) {
+            return null;
         }
         if (!takes.item().isEmpty() || !gives.item().isEmpty()) {
             player.getInventory().setStorageContents(after.getContents());

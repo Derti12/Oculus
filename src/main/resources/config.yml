@@ -377,6 +377,10 @@ bank:
       grant-in: "Выплата из казны"
       mechanic: "Лечение импланта"
       mechanic-income: "Лечение у механика"
+      firmware: "Прошивка импланта"
+      firmware-income: "Продажа прошивки"
+      design: "Оформление Oculus"
+      design-income: "Продажа оформления"
       npc: "Оплата NPC"
       npc-income: "Оплата NPC"
       reward: "Награда от NPC"
@@ -2265,6 +2269,9 @@ npc:
     purge-yes: "Вырезай. Плачу <price>"
     refuse: "Не сейчас"
     bye: "Пока"
+    # Торговец протянул то, что игрок покупает: брать или нет. Деньги списываются только за «Взять».
+    take: "Взять"
+    leave: "Не брать"
   # Реплики — простой текст без цветов. Длинные сами делятся на части.
   # В шрифте разговора есть русские и английские буквы, цифры и обычные знаки препинания.
   # Метки: <player> — ник, <visits> — номер визита, <cures> — сколько раз он лечил этого игрока,
@@ -2375,6 +2382,10 @@ npc:
       - "Тебе некуда это положить. Освободи место и возвращайся."
     deal-empty:
       - "Сейчас мне нечего тебе дать. Загляни позже."
+    # Игрок не взял то, что протянул торговец. Говорит одну из этих реплик.
+    deal-refused:
+      - "Тогда не тратьте моё время."
+      - "Нет? Впредь не отнимайте моё время попусту."
     upgrade-offer:
       - "Есть из чего выбрать. Всё свежее, прямо из «Спарк Индастрис»."
       - "Держи каталог. Листай, не торопись."
@@ -2460,6 +2471,11 @@ npc:
       title: "МИЦЕЛИЙ УДАЛЁН"
       lines:
         - "В теле снова только вы. Со счёта списано <price>."
+    # Висит перед глазами, когда торговец протягивает синий гриб. Одна строка. Пустой title — без предупреждения.
+    mutation:
+      title: "ВНИМАНИЕ"
+      lines:
+        - "Еда содержит иные мутации"
   sounds:
     # Щелчки, пока появляются буквы.
     voice:     { key: "minecraft:block.note_block.hat",       volume: 0.25, pitch: 0.7 }
@@ -2488,12 +2504,12 @@ npc:
       hiss:    { key: "minecraft:entity.cat.hiss",            volume: 0.9,  pitch: 0.6 }
       swing:   { key: "minecraft:entity.player.attack.sweep", volume: 0.9,  pitch: 0.6 }
       blow:    { key: "minecraft:entity.player.attack.knockback", volume: 1.0, pitch: 0.6 }
-      # Сцена покупки: бросок, вещь отскочила от рук игрока, поймана, появилась из-под крыла, бьётся в руках.
+      # Бросок из-под крыла (жест toss в диалоге). Сцена покупки: вещь у игрока, появилась из-за спины, бьётся сердце, предупреждение.
       toss:    { key: "minecraft:entity.snowball.throw",      volume: 0.7,  pitch: 0.6 }
-      fumble:  { key: "minecraft:block.fungus.hit",           volume: 0.9,  pitch: 1.0 }
       catch:   { key: "minecraft:entity.item.pickup",         volume: 0.7,  pitch: 0.8 }
       shine:   { key: "minecraft:block.amethyst_block.chime",  volume: 0.8,  pitch: 0.6 }
       heart:   { key: "minecraft:entity.warden.heartbeat",     volume: 0.5,  pitch: 0.8 }
+      warning: { key: "minecraft:block.note_block.bit",        volume: 0.7,  pitch: 0.6 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы

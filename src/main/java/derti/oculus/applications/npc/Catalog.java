@@ -69,6 +69,9 @@ final class Catalog {
         gesture(gestures, "strike", Gesture.STRIKE, "Бьёт посохом сверху, в диалоге без урона (торговец)");
         gesture(gestures, "soothe", Gesture.SOOTHE, "Успокаивается, отряхивается (торговец)");
         gesture(gestures, "toss", Gesture.TOSS, "Достаёт из-под крыла и бросает игроку (торговец)");
+        gesture(gestures, "offer", Gesture.OFFER, "Достаёт из-за спины и протягивает игроку (торговец)");
+        gesture(gestures, "withdraw", Gesture.WITHDRAW, "Щурится и прячет за спину (торговец)");
+        gesture(gestures, "glad", Gesture.GLAD, "Сдержанно радуется (торговец)");
         GESTURE_OPTIONS = List.copyOf(gestures);
 
         List<NpcOption> shots = new ArrayList<>();

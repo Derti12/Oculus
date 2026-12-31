@@ -95,7 +95,9 @@ final class NpcPose {
         RUFFLE(34, true, SCRATCH), SWIVEL(84, LOOK_AROUND), BOB(56, true, PEER), GROAN(76, STRETCH),
         SCORN(64, true, PEER), THREAT(70, true, REFUSE), STRIKE(28, true, POINT), SOOTHE(86, CROSSED),
         /** Takes something from under his wing and throws it to the player. */
-        TOSS(150, true, POINT);
+        TOSS(150, true, POINT),
+        /** Holds out something from behind his back, and waits; puts it back again; is a little glad. */
+        OFFER(0, true, POINT), WITHDRAW(76, true, REFUSE), GLAD(64, true, LAUGH);
 
         final int ticks;
         /** What a human does instead; {@code null}: the same. */

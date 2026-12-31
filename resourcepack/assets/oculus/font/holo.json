@@ -64,6 +64,8 @@
     { "type": "bitmap", "file": "oculus:holo/option_grim_4_hot.png", "height": 14, "ascent": 5, "chars": ["\uE04C"] },
     { "type": "bitmap", "file": "oculus:holo/option_mycel_4.png", "height": 14, "ascent": 5, "chars": ["\uE054"] },
     { "type": "bitmap", "file": "oculus:holo/option_mycel_4_hot.png", "height": 14, "ascent": 5, "chars": ["\uE05C"] },
+    { "type": "bitmap", "file": "oculus:holo/warning.png", "height": 34, "ascent": 15, "chars": ["\uE060"] },
+    { "type": "bitmap", "file": "oculus:holo/warning_hot.png", "height": 34, "ascent": 15, "chars": ["\uE061"] },
     { "type": "bitmap", "file": "oculus:holo/letters.png", "height": 7, "ascent": 7, "chars": ["\u0410\u0411\u0412\u0413\u0414\u0415\u0401\u0416\u0417\u0418\u0419\u041A\u041B\u041C\u041D\u041E\u041F\u0420\u0421\u0422\u0423\u0424\u0425\u0426\u0427\u0428\u0429\u042A\u042B\u042C\u042D\u042E\u042F"] }
   ]
 }

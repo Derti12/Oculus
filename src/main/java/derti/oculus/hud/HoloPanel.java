@@ -90,6 +90,10 @@ public final class HoloPanel {
     public static final List<Integer> OPTION_WIDTHS = List.of(90, 120, 150, 180, 215);
     public static final int OPTION_HEIGHT = 14;
 
+    /** The warning before the eyes. */
+    public static final int WARNING_WIDTH = 192;
+    public static final int WARNING_HEIGHT = 34;
+
     /** Every text block begins with a line of this width, so its left edge does not depend on the text. */
     public static final int BLOCK = 400;
 
@@ -182,6 +186,11 @@ public final class HoloPanel {
     /** @param hot the player has chosen it @param set 0 takes the color, 1 is paper, 2 the dark slab, 3 the mycelium */
     public static Component option(TextColor color, int size, boolean hot, int set) {
         return glyph(0xE020 + set * 0x10 + (hot ? 8 : 0) + size, color);
+    }
+
+    /** In its own colors. @param hot it flashes */
+    public static Component warning(boolean hot) {
+        return glyph(hot ? 0xE061 : 0xE060, NamedTextColor.WHITE);
     }
 
     private static Component glyph(int code, TextColor color) {

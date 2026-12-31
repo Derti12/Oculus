@@ -106,7 +106,7 @@ public final class GuiManager {
      */
     public void startSession(Player player) {
         boolean animate = !storage.profile(player.getUniqueId()).bootOff();
-        openMainMenu(player, animate && settings().boot().enabled(), animate);
+        openMainMenu(player, animate && settings().boot().enabled(), true); // the switch in CORE is only about the tiles
     }
 
     private void openMainMenu(Player player, boolean animate, boolean scene) {

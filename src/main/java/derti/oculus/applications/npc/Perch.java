@@ -38,7 +38,10 @@ final class Perch {
     private static final float PIXEL = Puppet.PIXEL;
     /** A jacket is a little outside of the back. */
     private static final float BACK = -2.6f;
-    private static final float SHOULDER_X = 7.5f;
+    /** On the very edge, his legs hang down: nearer he would be inside of the head. */
+    static final float SHOULDER_X = 9.2f;
+    /** Degrees the head may turn while he is beside it: its corners would go through him. */
+    private static final double BESIDE = 8;
     /** Where he holds on, on the only arm the camera has room for beside the answers. */
     private static final int ARM = -1;
     private static final float GRIP_X = 12.4f;
@@ -121,7 +124,7 @@ final class Perch {
         go(2, new Vector3f(2.6f, 2.5f, 2.4f), new Vector3f(0, 0, 1), new Vector3f(0, 1, 0));
         go(2, new Vector3f(4.3f, 7, 0.6f), new Vector3f(1, 0, 0), new Vector3f(0, 1, -0.6f));
         go(2, new Vector3f(3, 12, BACK), behind, new Vector3f(-0.2f, 1, 0));
-        go(3, new Vector3f(4.6f, 20.5f, BACK), behind, new Vector3f(0.4f, 1, 0));
+        go(3, new Vector3f(8.6f, 19.5f, BACK), behind, new Vector3f(0, 1, 0));
         shoulder(3);
         goals();
         System.arraycopy(goal, 0, at, 0, AXES);
@@ -136,7 +139,7 @@ final class Perch {
     }
 
     private void shoulder(int ticks) {
-        go(ticks, new Vector3f(perched * SHOULDER_X, 24, 0.4f), new Vector3f(0, 1, 0), new Vector3f(-perched * 0.35f, 0, 1));
+        go(ticks, new Vector3f(perched * SHOULDER_X, 24, 0.4f), new Vector3f(0, 1, 0), new Vector3f(-perched * 0.1f, 0, 1));
     }
 
     /** The next answer: he goes somewhere else. */
@@ -149,7 +152,6 @@ final class Perch {
             hangs = false;
             go(3, new Vector3f(ARM * GRIP_X, 19, 5.5f), new Vector3f(0, 1, 0.4f), new Vector3f(0, 0, -1));
             go(3, new Vector3f(ARM * GRIP_X, 24.1f, 0.4f), new Vector3f(0, 1, 0), new Vector3f(-ARM, 0, 0));
-            shoulder(3);
             cross();
         } else if (perched == ARM && random.nextInt(5) < 2) {
             hangs = true;
@@ -169,14 +171,16 @@ final class Perch {
         int s = perched;
         Vector3f behind = new Vector3f(0, 0, -1);
         perched = -s;
-        go(3, new Vector3f(s * 5.4f, 21.5f, BACK), behind, new Vector3f(-s * 0.6f, -1, 0));
+        // He turns round first and goes over the edge headlong: sideways he would fall through the head.
+        go(3, new Vector3f(s * SHOULDER_X, 24, -0.8f), new Vector3f(0, 1, 0), behind);
+        go(3, new Vector3f(s * 7.5f, 19.5f, BACK), behind, new Vector3f(-s * 0.2f, -1, 0));
         if (random.nextBoolean()) {
-            go(4, new Vector3f(-s * 3, 19.5f, BACK), behind, new Vector3f(-s, 0, 0));
+            go(4, new Vector3f(-s * 3, 17.5f, BACK), behind, new Vector3f(-s, 0, 0));
         } else {
             go(3, new Vector3f(s * 2.6f, 13, BACK), behind, new Vector3f(-s * 0.5f, -1, 0));
             go(2, new Vector3f(-s * 2.6f, 13, BACK), behind, new Vector3f(-s, 0, 0));
         }
-        go(3, new Vector3f(-s * 5.4f, 21.5f, BACK), behind, new Vector3f(-s * 0.4f, 1, 0));
+        go(3, new Vector3f(-s * 8.6f, 19.5f, BACK), behind, new Vector3f(0, 1, 0));
         shoulder(3);
     }
 
@@ -195,7 +199,7 @@ final class Perch {
         from = new Key(new Vector3f(spot), new Quaternionf(facing), 0);
         way.clear();
         gone = 0;
-        Vector3f landing = new Vector3f(perched * 3, 0, 17);
+        Vector3f landing = new Vector3f(perched * 8, 0, 17);
         Vector3f back = new Vector3f(home).sub(landing).setComponent(1, 0);
         back = back.length() < 0.5f ? new Vector3f(0, 0, 1) : back.normalize();
         Vector3f top = new Vector3f(0, 1, 0);
@@ -246,6 +250,7 @@ final class Perch {
         swing += swinging;
         stump.walk(phase, walks);
         stump.hang(hanging);
+        stump.beside(beside() ? perched : 0, way.isEmpty() && since == 0 && !hangs);
         // From the shoulder he looks at the face beside him; on his way ahead.
         boolean sits = way.isEmpty() && since == 0;
         stump.tick(leaps ? Gesture.START : gesture, leaps ? Math.min(6, since) : acted, sits, sits ? perched * 26 : 0, -8);
@@ -255,6 +260,11 @@ final class Perch {
             at[i] += speed[i];
         }
         calm.lerp(new Vector3f(spot).mul(PIXEL), age < 3 ? 1 : 0.2f);
+    }
+
+    /** Whether he is next to the head. */
+    private boolean beside() {
+        return spot.y > 14 && Math.abs(spot.x) < 12.5;
     }
 
     private void travel() {
@@ -379,7 +389,8 @@ final class Perch {
         Vector3f look = new Vector3f(spot).sub(0, 27, 0);
         double aside = Math.toDegrees(Math.atan2(look.x, Math.max(3, look.z + 4)));
         double low = -Math.toDegrees(Math.atan2(look.y, Math.max(4, Math.hypot(look.x, look.z))));
-        goal[HEAD_YAW] = Math.clamp(aside * 0.62, -44, 44);
+        double most = beside() ? BESIDE : 44;
+        goal[HEAD_YAW] = Math.clamp(aside * 0.62, -most, most);
         goal[HEAD_PITCH] = Math.clamp(low, -24, 48);
         goal[HEAD_ROLL] = 0;
         if (since > 0) {
@@ -397,13 +408,14 @@ final class Perch {
             goal[ROLL] += -ARM * 5 * heavy;
             goal[HIP_X] += -ARM * 1.4 * heavy;
             reach(RIGHT, ARM * 15.2, 22.4 - 0.7 * heavy + 0.25 * Math.sin(age * 0.8) * heavy, 0.6, up);
-            goal[HEAD_YAW] = ARM * 38;
+            goal[HEAD_YAW] = ARM * (beside() ? BESIDE : 38);
             goal[HEAD_PITCH] = 14;
         } else if (way.isEmpty()) { // he has a weight, and he is very near
             goal[ROLL] += -perched * 2.5;
-            goal[HEAD_YAW] = perched * (answers ? 30 : 24);
+            goal[HEAD_YAW] = perched * BESIDE;
             goal[HEAD_PITCH] = answers ? 2 + 3 * Math.sin(age * 0.3) : 4;
-            goal[HEAD_ROLL] = perched * 7;
+            goal[HEAD_ROLL] = perched * 8; // away from him
+            reach(perched > 0 ? LEFT : RIGHT, perched * 9.6, 13.4, 1.5, 1); // so that he does not slide off
             if (answers) {
                 double wave = Math.sin(age * 0.2);
                 reach(perched > 0 ? RIGHT : LEFT, -perched * (7.5 + wave), 17.5 + 1.2 * wave, 6.5, 1);

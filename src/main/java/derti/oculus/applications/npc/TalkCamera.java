@@ -130,7 +130,7 @@ final class TalkCamera {
         this.way = way;
         this.open = open;
         if (perched) {
-            face = perched(feet, way, open, 14, 1.65, 1.52, 0, 17);
+            face = perched(feet, way, open, 14, 1.85, 1.52, 0, 19);
             this.npc = perched(feet, way, open, -12, 1.75, 1.5, 0, 0);
             close = perched(feet, way, open, 9, 1.2, 1.7, -0.05, 0);
             shoulder = perched(feet, way, open, 50, 1.75, 1.58, 0.06, 0);

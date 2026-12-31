@@ -74,8 +74,8 @@ record Acting(Shot shot, Gesture gesture) {
         play("offer-cut", of(NPC, TALK), of(FACE, TALK));
         play("left-alone", of(WIDE, SHRUG));
         play("greeting-glitch", of(WIDE, POINT), of(CLOSE, PEER));
-        play("about-gerbi", of(NPC, LAUGH), of(WIDE, TALK), of(CLOSE, HUSH));
-        play("about-merchant", of(NPC, THINK), of(CLOSE, CONFIDE), of(NPC, REFUSE));
+        play("about-gerbi", of(NPC, CROSSED), of(WIDE, TALK), of(CLOSE, REFUSE));
+        play("about-merchant", of(NPC, CROSSED), of(CLOSE, TALK), of(NPC, REFUSE));
         play("tincture-offer", of(CLOSE, CONFIDE), of(NPC, POINT), of(WIDE, SHRUG));
         play("tincture-offer-scorn", of(NPC, TURN), of(WIDE, SHRUG));
         play("tincture-sold", of(NPC, POINT), of(FACE, TALK));

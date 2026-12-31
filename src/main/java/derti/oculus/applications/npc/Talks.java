@@ -14,15 +14,45 @@ import java.util.Map;
 public final class Talks {
 
     /** Of the dialogues in npcs.yml. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     /** The dialogue of Gerbi in 1.26.0, if nobody has changed a word of it. */
     static final int GERBI_BEFORE = -863178205;
+
+    /** What they said in 1.27.0, by the question; whoever still says it word by word says the new things instead. */
+    private static final List<List<String>> OLD = List.of(
+            List.of("Мастер железных затычек... [pause:14]Чинит головы, не спросив, кто в них живёт.",
+                    "Мы не враждуем. [pause:12]Просто его клиенты рано или поздно приходят ко мне."),
+            List.of("Я? Этой курицы в маске? [pause:14]Тише ты. Он всё слышит.",
+                    "Однажды я опоздал. Он ничего не сказал. [pause:12]Только голову перевернул."),
+            List.of("Этот, с паяльником? [pause:10]Спросил, не пойду ли я на растопку.",
+                    "Суёт железки в головы и ходит умный. [pause:12]А у самого стул шатается.",
+                    "Я бы подпёр. [pause:10]Но он невежливо попросил."));
 
     private Talks() {
     }
 
-    /** @return the same card when there is nothing to add */
-    public static NpcCard renew(NpcCard card) {
+    /**
+     * @param version of the file the card is from
+     * @return the same card when there is nothing to change
+     */
+    public static NpcCard renew(NpcCard card, int version) {
+        return version < 2 ? added(card) : version < VERSION ? reworded(card) : card;
+    }
+
+    private static NpcCard reworded(NpcCard card) {
+        boolean stump = card.look() != null && card.look().stump();
+        if (!stump && !card.isMerchant()) {
+            return card;
+        }
+        List<Answer> known = (stump ? NpcCard.gerbi() : NpcCard.merchant()).topic(NpcCard.START).answers();
+        Topic start = card.topic(NpcCard.START);
+        List<Answer> answers = start.answers().stream().map(answer -> OLD.contains(answer.reply().stream().map(Line::text).toList())
+                ? known.stream().filter(other -> other.text().equals(answer.text())).findFirst().map(other -> answer.withReply(other.reply())).orElse(answer)
+                : answer).toList();
+        return answers.equals(start.answers()) ? card : card.withTopic(NpcCard.START, new Topic(start.lines(), answers, start.spot()));
+    }
+
+    private static NpcCard added(NpcCard card) {
         if (card.look() != null && card.look().stump()) {
             NpcCard now = NpcCard.gerbi();
             if (signature(card) != GERBI_BEFORE) {

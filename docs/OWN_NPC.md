@@ -233,7 +233,7 @@ NPC откажет. Слова отказа – в `config.yml`, `npc.speech.dea
 | `/onpc line zoom <номер> <50–200>` | зум реплики |
 | `/onpc line plate <номер> title <текст>`, `text <текст>` | плашка слева; `\n` в тексте – новая строка |
 | `/onpc line plate <номер> sign <info, task, done или alert>`, `time <2–60>`, `remove` | значок, секунды, убрать |
-| `/onpc merchant` | поставить торговца в маске, см. ниже |
+| `/onpc merchant` | поставить торговца, человекоподобную сову, см. ниже |
 | `/onpc gerbi` | поставить пенька Герби, см. ниже |
 | `/onpc merchant goods` | добавить торговцу синий гриб |
 | `/onpc line player <номер> true` | реплику говорит игрок |

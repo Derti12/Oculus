@@ -33,7 +33,7 @@ public final class NpcStorage {
         Map<Npc, NpcCard> npcs = new LinkedHashMap<>();
         Set<String> ids = new HashSet<>();
         YamlConfiguration yaml = YamlFiles.load(file, logger);
-        boolean old = yaml.getInt(DIALOGUES) < Talks.VERSION;
+        int version = yaml.getInt(DIALOGUES);
         boolean changed = false;
         for (Map<?, ?> entry : yaml.getMapList("npcs")) {
             if (entry.get("world") instanceof String world && entry.get("x") instanceof Number x
@@ -45,7 +45,7 @@ public final class NpcStorage {
                 }
                 changed |= !id.equals(entry.get("id"));
                 NpcCard card = NpcCard.read(entry);
-                NpcCard now = old ? Talks.renew(card) : card;
+                NpcCard now = Talks.renew(card, version);
                 changed |= now != card;
                 npcs.put(new Npc(id, world, x.doubleValue(), y.doubleValue(), z.doubleValue(), yaw.floatValue()), now);
             } else {

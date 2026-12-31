@@ -39,6 +39,23 @@ class PerchTest {
         });
     }
 
+    /** Nothing of the bark and the arms is inside of the head and the hat on it. */
+    private static void outside(Map<Part, Placed> stump, Placed head, double most, String when) {
+        double[][] boxes = {{-4.5, 0, -4.5, 4.5, 13, 4.5}, {-1, -4.5, -1, 1, 0.5, 1}, {-1, -4.5, -1, 1, 0.5, 1}};
+        Part[] parts = {Part.BODY, Part.RIGHT_ARM, Part.LEFT_ARM};
+        for (int i = 0; i < parts.length; i++) {
+            Placed placed = stump.get(parts[i]);
+            double[] box = boxes[i];
+            for (int n = 0; n < 9 * 9 * 9; n++) {
+                Vector3f point = new Vector3f((float) (box[0] + (box[3] - box[0]) * (n % 9) / 8), (float) (box[1] + (box[4] - box[1]) * (n / 9 % 9) / 8),
+                        (float) (box[2] + (box[5] - box[2]) * (n / 81) / 8)).mul(StumpPose.PIXEL);
+                Vector3f in = head.turn().transformInverse(placed.turn().transform(point).add(placed.at()).sub(head.at())).div(PIXEL);
+                double deep = Math.min(Math.min(4.5 - Math.abs(in.x), 4.5 - Math.abs(in.z)), Math.min(in.y + 0.5, 8.5 - in.y));
+                assertTrue(deep < most, when + ": " + parts[i] + " is " + deep + " pixels inside of the head");
+            }
+        }
+    }
+
     @Test
     void heRunsUpSitsHangsAndGoesHome() {
         for (Vector3f home : List.of(new Vector3f(0, 0, 0.9f), new Vector3f(1, 0, 3), new Vector3f(-0.4f, 1, 4), new Vector3f(0.2f, -1, 2))) {
@@ -65,6 +82,7 @@ class PerchTest {
                     whole(perch.player(0), player, 0.3, when);
                     stump = perch.stump(0);
                     player = perch.player(0);
+                    outside(stump, player.get(Part.HEAD), perch.since() == 0 && age > Perch.TALKS && age % 60 > 25 ? 0.3 : 1, when);
                     if (perch.since() == 0 && age > Perch.TALKS && age % 60 == 55) { // he has arrived
                         Vector3f spot = perch.spot().div(PIXEL);
                         places.add(perch.hangs() ? "hangs" : perch.perched() > 0 ? "left" : "right");
@@ -73,7 +91,7 @@ class PerchTest {
                             assertTrue(hand.x < -0.75 && hand.y > 1.1, when + " the arm is not held out: " + hand);
                             assertTrue(spot.y < 14 && spot.y > 8, when + " " + spot);
                         } else {
-                            assertEquals(perch.perched() * 7.5, spot.x, 1.6, when);
+                            assertEquals(perch.perched() * Perch.SHOULDER_X, spot.x, 1.6, when);
                             assertEquals(24, spot.y, 1.2, when);
                         }
                     }

@@ -345,8 +345,9 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                 new Answer(ABOUT_GERBI, List.of(said("Ах, мой маленький поставщик. [pause:12]Скрипит, как старая дверь.", "bow"),
                         said("Жалуется двести лет подряд. [pause:14]И опоздал всего однажды.", "tilt"),
                         said("Не говорите ему, что я доволен. [pause:10]Испортится.", "loom")), AGAIN, ""),
-                new Answer(ABOUT_MECHANIC, List.of(said("Мастер железных затычек... [pause:14]Чинит головы, не спросив, кто в них живёт.", "scorn"),
-                        said("Мы не враждуем. [pause:12]Просто его клиенты рано или поздно приходят ко мне.", "laugh")), AGAIN, ""),
+                new Answer(ABOUT_MECHANIC, List.of(said("Зла я на него не держу. [pause:12]У него своё ремесло, у меня своё.", "bow"),
+                        said("Но железо в голове... [pause:14]Оно глушит всё, что стоило бы услышать.", "tilt"),
+                        said("Мне это не по душе. [pause:12]Такие умелые руки, и на что он их тратит.", "wrap")), AGAIN, ""),
                 new Answer("Уйти", List.of(), END, "")))), TalkStyle.GRIM);
     }
 
@@ -362,11 +363,11 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                         said("Таскаю Торговцу грибы. Он кланяется, а ноги стираю я.", "point")), AGAIN, ""),
                 new Answer("Ты устал?", List.of(), "усталость", ""),
                 new Answer("Что за грибы?", List.of(), "грибы", ""),
-                new Answer("Ты боишься Торговца?", List.of(said("Я? Этой курицы в маске? [pause:14]Тише ты. Он всё слышит.", "nervous"),
+                new Answer("Ты боишься Торговца?", List.of(said("Я? Этой совы-переростка? [pause:14]Тише ты. Он всё слышит.", "nervous"),
                         said("Однажды я опоздал. Он ничего не сказал. [pause:12]Только голову перевернул.", "whisper")), AGAIN, ""),
-                new Answer(ABOUT_MECHANIC, List.of(said("Этот, с паяльником? [pause:10]Спросил, не пойду ли я на растопку.", "refuse"),
-                        said("Суёт железки в головы и ходит умный. [pause:12]А у самого стул шатается.", "laugh"),
-                        said("Я бы подпёр. [pause:10]Но он невежливо попросил.", "crossed")), AGAIN, ""),
+                new Answer(ABOUT_MECHANIC, List.of(said("Этот, с паяльником? [pause:10]Мне с ним делить нечего.", "shrug"),
+                        said("Но железки в головы совать... [pause:12]Голова вам что, дупло?", "crossed"),
+                        said("Не нравится мне это. [pause:10]А так пусть живёт, мне-то что.", "refuse")), AGAIN, ""),
                 new Answer("Мне пора", List.of(said("Ну наконец-то. [pause:10]Иди, иди. И плечо помой.", "refuse")), END, "")));
         Topic tired = new Topic(List.of(
                 said("Устал? [pause:12]Нет, я просто так ненавижу всех подряд.", "peer"),

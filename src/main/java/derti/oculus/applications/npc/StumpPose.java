@@ -50,6 +50,10 @@ final class StumpPose {
     private double phase;
     private double much;
     private double hangs;
+    /** 1: a head is to his right, -1: to his left, 0: he has room. */
+    private int beside;
+    private boolean sits;
+    private double sitting;
     private boolean shut;
     /** How far his lids are up, in pixels: he is too tired to open his eyes wholly. */
     private double lids = TIRED;
@@ -69,6 +73,12 @@ final class StumpPose {
     /** @param much 1: he hangs on his hands */
     void hang(double much) {
         hangs = much;
+    }
+
+    /** @param side of the shoulder he is on, 1: the left one; 0: none @param sits his legs hang over the edge */
+    void beside(int side, boolean sits) {
+        beside = side;
+        this.sits = sits;
     }
 
     /** @param yaw where he looks, relative to himself; positive is to his right @param pitch positive is down */
@@ -138,6 +148,13 @@ final class StumpPose {
         if (hangs > 0) {
             blend(hangs, -2, 0, 0, 0, 0, 176, 0, 176);
         }
+        if (beside != 0) { // nothing of him may get into the head
+            goal[ROLL] = beside * Math.min(beside * goal[ROLL], 0);
+            goal[YAW] = Math.clamp(goal[YAW], -18, 18);
+            int near = ARMS + (beside > 0 ? 1 : 3);
+            goal[near] = Math.min(goal[near], 12);
+        }
+        sitting += ((sits ? 1 : 0) - sitting) * 0.5;
         double before = at[LIFT];
         double bobs = much * Math.abs(Math.sin(phase * Math.PI * 2));
         goal[PITCH] += 9 * much;
@@ -179,7 +196,7 @@ final class StumpPose {
         Map<Part, Placed> parts = new EnumMap<>(Part.class);
         double hops = much * 1.1 * Math.abs(Math.sin(phase * Math.PI * 2));
         Quaternionf body = turn(at[PITCH], -at[YAW], at[ROLL]);
-        Vector3f base = new Vector3f(0, (float) (LEG + at[LIFT] + hops), 0);
+        Vector3f base = new Vector3f(0, (float) (LEG - 1.6 * sitting + at[LIFT] + hops), 0);
         put(parts, Part.BODY, feet, root, base, body);
         for (int i = 0; i < 2; i++) {
             int side = i == 0 ? -1 : 1;
@@ -190,7 +207,7 @@ final class StumpPose {
             double dangles = hangs * 16 * Math.sin(time * 0.2 + i * 2);
             Vector3f hip = body.transform(new Vector3f(side * 2.3f, 0.2f, 0)).add(base);
             hip.y += (float) (0.7 * much * Math.max(0, Math.cos((phase + i * 0.5) * Math.PI * 2)));
-            put(parts, i == 0 ? Part.RIGHT_LEG : Part.LEFT_LEG, feet, root, hip, turn(48 * much * step + dangles, 0, 0));
+            put(parts, i == 0 ? Part.RIGHT_LEG : Part.LEFT_LEG, feet, root, hip, turn(48 * much * step + dangles - sitting * (62 + 20 * Math.sin(time * 0.31 + i * 2.4)), 0, 0));
         }
         Vector3f eyes = body.transform(new Vector3f((float) (-0.55 * at[LOOK_X]), (float) (EYES + 0.5 * at[LOOK_Y]), 4.75f)).add(base);
         put(parts, Part.PUPILS, feet, root, eyes, body);

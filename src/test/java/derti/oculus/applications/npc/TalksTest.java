@@ -21,18 +21,32 @@ class TalksTest {
     }
 
     @Test
+    void theirWordsAboutEachOtherAreReplaced() {
+        NpcCard now = NpcCard.gerbi();
+        NpcCard.Topic start = now.topic(NpcCard.START);
+        List<NpcCard.Line> before = List.of(NpcCard.Line.of("Я? Этой курицы в маске? [pause:14]Тише ты. Он всё слышит."),
+                NpcCard.Line.of("Однажды я опоздал. Он ничего не сказал. [pause:12]Только голову перевернул."));
+        NpcCard old = now.withTopic(NpcCard.START, new NpcCard.Topic(start.lines(), start.answers().stream()
+                .map(answer -> answer.text().equals("Ты боишься Торговца?") ? answer.withReply(before) : answer).toList()));
+        assertEquals(now, Talks.renew(old, 2));
+        assertSame(old, Talks.renew(old, Talks.VERSION));
+        NpcCard own = without(now, NpcCard.ABOUT_MECHANIC);
+        assertSame(own, Talks.renew(own, 2), "a removed question stays away");
+    }
+
+    @Test
     void theyGetNewQuestionsOnce() {
         NpcCard merchant = NpcCard.merchant();
         NpcCard old = without(merchant, NpcCard.ABOUT_GERBI, NpcCard.ABOUT_MECHANIC);
-        assertEquals(questions(merchant), questions(Talks.renew(old)));
-        assertSame(merchant, Talks.renew(merchant));
+        assertEquals(questions(merchant), questions(Talks.renew(old, 0)));
+        assertSame(merchant, Talks.renew(merchant, 0));
         NpcCard gerbi = NpcCard.gerbi();
         assertFalse(Talks.signature(gerbi) == Talks.GERBI_BEFORE);
-        NpcCard changed = Talks.renew(without(gerbi, NpcCard.ABOUT_MECHANIC, "Ты устал?"));
+        NpcCard changed = Talks.renew(without(gerbi, NpcCard.ABOUT_MECHANIC, "Ты устал?"), 0);
         assertEquals("Мне пора", questions(changed).getLast());
         assertEquals(1, questions(changed).stream().filter(NpcCard.ABOUT_MECHANIC::equals).count());
         assertFalse(questions(changed).contains("Ты устал?"), "what an admin has removed stays away");
         NpcCard other = NpcCard.named("Somebody");
-        assertSame(other, Talks.renew(other));
+        assertSame(other, Talks.renew(other, 0));
     }
 }

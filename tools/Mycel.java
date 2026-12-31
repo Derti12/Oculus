@@ -224,6 +224,53 @@ final class Mycel {
             }
         }
         ICONS.put("mycel/covered", Arrays.stream(grid).map(String::new).toArray(String[]::new));
+        ICONS.put("mycel/pulled", MUSHROOM);
+        // What is left on the tile: the small ones, and threads that are pulled up.
+        String[] threads = {".......k........", "......kw........", "......wk..k.....", ".......k.kw.....", ".......wkk......", "......kwk.......",
+                "......kwk.......", ".....kwwkk......"};
+        char[][] left = new char[16][];
+        for (int y = 0; y < 16; y++) {
+            left[y] = (y < 8 ? threads[y] : "......kwwk......").toCharArray();
+            for (int x = 0; x < 16 && y >= 8; x++) {
+                if (grid[y][x] != MUSHROOM[y].charAt(x)) {
+                    left[y][x] = grid[y][x];
+                }
+            }
+        }
+        ICONS.put("mycel/rooted", Arrays.stream(left).map(String::new).toArray(String[]::new));
+    }
+
+    /** Height, way down in pixels, turn and size of the mushroom that is pulled off, see Uprooting.java. */
+    private static final double[][] PULLED = {{1.05, 0, 0, 1.1}, {1.25, -1, -4, 1.1}, {1.45, -2, 4, 1.1}, {1.6, -3, -3, 1.1},
+            {0.9, 1, 14, 1.15}, {1, -3, 32, 1.1}, {1, -11, 55, 1.05}, {1, -23, 80, 1}, {1, -38, 105, 0.9}, {1, -56, 130, 0.75}, {1, -76, 150, 0.5}};
+
+    /** One picture, moved by the models; it may leave the slot. */
+    static void pulled() throws IOException {
+        for (int i = 0; i < PULLED.length; i++) {
+            double[] at = PULLED[i];
+            String name = "mycel/pulled_" + i;
+            PackGenerator.write("assets/oculus/models/item/" + name + ".json", String.format(java.util.Locale.ROOT, """
+                    {
+                      "parent": "oculus:item/mycel/pulled",
+                      "display": {
+                        "gui": { "rotation": [0, 0, %.0f], "translation": [0, %.1f, 0], "scale": [%.2f, %.2f, 1] }
+                      }
+                    }
+                    """, at[2], at[1] - (at[0] - 1) * 8, at[3] / Math.sqrt(at[0]), at[3] * at[0]));
+            PackGenerator.write("assets/oculus/items/" + name + ".json", """
+                    {
+                      "oversized_in_gui": true,
+                      "model": {
+                        "type": "minecraft:model",
+                        "model": "oculus:item/%s",
+                        "tints": [
+                          { "type": "minecraft:custom_model_data", "index": 0, "default": -1 },
+                          { "type": "minecraft:custom_model_data", "index": 1, "default": -1 }
+                        ]
+                      }
+                    }
+                    """.formatted(name));
+        }
     }
 
     private final BufferedImage image;

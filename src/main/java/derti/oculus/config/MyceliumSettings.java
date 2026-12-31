@@ -144,7 +144,7 @@ public record MyceliumSettings(
     public static final List<String> TITLES = List.of("main", "memory", "marks", "network");
     public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "mark", "cough", "calm",
             "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-push", "dream-heart",
-            "pick", "feed", "shadow-come", "shadow-voice", "shadow-leave");
+            "pull", "pick", "feed", "shadow-come", "shadow-voice", "shadow-leave");
 
     public @Nullable SoundSpec sound(String id) {
         return sounds.get(id);

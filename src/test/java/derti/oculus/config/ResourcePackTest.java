@@ -86,7 +86,7 @@ class ResourcePackTest {
         for (int i = 0; i < 2; i++) {
             assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * Themes.Screen.MYCELIUM.ordinal() + i)), "mycelium " + i);
         }
-        Matcher files = Pattern.compile("oculus:(gui/(?!arrow|small|chip|catalog)\\w+\\.png)").matcher(font);
+        Matcher files = Pattern.compile("oculus:(gui/(?!small|chip|chosen)\\w+\\.png)").matcher(font);
         while (files.find()) {
             var image = ImageIO.read(ASSETS.resolve("textures/" + files.group(1)).toFile());
             boolean bank = files.group(1).matches("gui/(growth_)?(bank|office)_.*"); // the only windows with the bigger casing

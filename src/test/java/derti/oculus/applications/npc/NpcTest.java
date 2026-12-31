@@ -11,6 +11,7 @@ import derti.oculus.applications.npc.NpcPose.Gesture;
 import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.config.NpcSettings;
 import derti.oculus.config.Text;
+import derti.oculus.gui.applications.CatalogMenu;
 import derti.oculus.config.ThemeSpec;
 import derti.oculus.hud.HoloPanel;
 import java.io.InputStreamReader;
@@ -155,7 +156,7 @@ class NpcTest {
             }
         }
         String name = yaml.getString("npc.name");
-        List<String> texts = new ArrayList<>(List.of(name, yaml.getString("npc.hint"), yaml.getString("npc.catalog.hint"), "Player_0123456789"));
+        List<String> texts = new ArrayList<>(List.of(name, yaml.getString("npc.hint"), "Player_0123456789"));
         Set<String> ids = yaml.getConfigurationSection("npc.speech").getKeys(false);
         assertTrue(ids.containsAll(NpcSettings.SPEECH), ids.toString());
         for (String id : ids) {
@@ -217,15 +218,16 @@ class NpcTest {
         }
         assertEquals(6, about.size());
         for (List<String> lines : about) {
-            List<String> rows = lines.stream().flatMap(line -> Text.wrap(line, 24).stream()).toList();
-            assertTrue(rows.size() <= 7 && !rows.isEmpty(), rows.toString());
-            assertTrue(rows.stream().allMatch(row -> Text.width(row) * 0.65 <= 98), rows.toString());
+            List<String> rows = CatalogMenu.about(lines);
+            assertTrue(rows.size() <= CatalogMenu.ABOUT_LINES && !rows.isEmpty(), rows.toString());
+            assertTrue(rows.stream().allMatch(row -> Text.width(row) <= CatalogMenu.ABOUT_WIDTH), rows.toString());
         }
         for (String button : List.of("buy", "wear", "worn", "installed", "later")) {
-            assertTrue(Text.width(yaml.getString("npc.catalog." + button).replace("<level>", "3")) <= 88, button);
+            assertTrue(Text.width(yaml.getString("npc.catalog." + button).replace("<level>", "3")) <= 78, button);
         }
-        assertTrue(Text.width(yaml.getString("npc.catalog.balance").replace("<price>", "100 000 АР")) * 0.8 <= 104);
-        assertTrue(Text.width("› " + yaml.getString("npc.catalog.owned") + " ‹") * 0.65 <= 40);
+        assertTrue(Text.width(yaml.getString("npc.catalog.title") + yaml.getString("npc.catalog.balance").replace("<price>", "100 000 АР")) <= 170);
+        assertTrue(Text.width(yaml.getString("npc.catalog.owned")) <= 78);
+        assertTrue(Text.width(yaml.getString("npc.catalog.hint")) <= CatalogMenu.ABOUT_WIDTH);
     }
 
     @Test

@@ -4,50 +4,51 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 
 /**
- * The catalogue of the mechanic: an open booklet with nine cells on the left page, and a preview, a text and a button on
- * the right one. Coordinates are those of a window, see CatalogMenu.java. Next to it: the arrow of windows that hang in
- * the world, small pictures of all casings, and cartridges with the number of a firmware.
+ * The catalogue of the mechanic: a hologram with cells for his goods on the left, a picture and a button on the right, and
+ * room for a text below. Coordinates are those of a window, see CatalogMenu.java; it is half transparent, and Glass.java
+ * takes away the chest behind it. Next to it: small pictures of all casings, and cartridges with the number of a firmware.
  */
 final class Brochure {
 
-    private static final int LEFT = -32;
-    private static final int TOP = 10;
-    private static final int WIDTH = 240;
-    private static final int HEIGHT = 200;
+    /** Upper edges of the lines of text, in the order of CatalogMenu.Line. */
+    static final int[] LINES = {5, 24, 60, 87, 97, 112, 135, 145, 155, 165, 175, 192};
+
+    private static final int LEFT = -Terminal.SIDE;
+    private static final int TOP = Terminal.TOP;
+    private static final int WIDTH = Terminal.WIDTH;
+    private static final int HEIGHT = Terminal.HEIGHT;
+    /** The upper edge of the picture of what is chosen. */
+    private static final int PICTURE = 18;
 
     private static final int BOOK = 0xE700;
-    private static final int ARROW = 0xE800;
+    private static final int CHOSEN = 0xE710;
     private static final int SMALL = 0xE900;
     private static final int CHIP = 0xE920;
     /** Height of the small pictures; they are drawn twice as fine. */
     private static final int HIGH = 64;
 
-    private static final int INK = 0x2A2430;
-    private static final int COVER = 0x3A3F4E;
-    private static final int PAGE = 0xF1E8D3;
-    private static final int SHADE = 0xDCCFB2;
-    private static final int LINE = 0xB9A682;
-    private static final int SPARK = 0xF08A2C;
-    private static final int GLASS = 0x1D2029;
+    private static final int DEEP = 0x07202E;
+    private static final int LIGHT = 0x63E4FF;
+    private static final int WHITE = 0xD9F8FF;
+    private static final int SPARK = 0xFFA53C;
 
     private static final int[] LEVELS = {0xDDE3EE, 0x7C8BFF, 0xFF8A5C, 0xFF4FD8, 0x4BE38A, 0xFFC62E, 0x35D6F0, 0xFF5468, 0xB48CFF};
     private static final String[] DIGITS = {".x./xx./.x./.x./xxx", "xx./..x/.x./x../xxx", "xx./..x/.x./..x/xx.", "x.x/x.x/xxx/..x/..x",
             "xxx/x../xx./..x/xx.", ".xx/x../xxx/x.x/xxx", "xxx/..x/.x./.x./.x.", "xxx/x.x/xxx/x.x/xxx", "xxx/x.x/xxx/..x/xx."};
-    private static final String[] POINTER = {"o..........", "oo.........", "owo........", "owwo.......", "owwwo......", "owwwwo.....",
-            "owwwwwo....", "owwwwwwo...", "owwwwwwwo..", "owwwwwwwwo.", "owwwwwooooo", "owwowwo....", "owo.owwo...", "oo..owwo...", ".....owwo..",
-            ".....ooo..."};
 
     private Brochure() {
     }
 
     static void write(StringBuilder font, Terminal.Theme[] themes) throws IOException {
         provider(font, "catalog", book(), HEIGHT, 13 + TOP, BOOK);
-        provider(font, "arrow", arrow(), POINTER.length, 7, ARROW);
+        for (int row : new int[] {1, 3, 4}) { // of the window
+            provider(font, "chosen_" + row, chosen(), 22, 13 - (18 + 18 * row - 3), CHOSEN + row);
+        }
         for (int i = 0; i < themes.length; i++) {
-            provider(font, "small_" + i, small(Terminal.window(themes[i], Terminal.Screen.MAIN)), HIGH, 7, SMALL + i);
+            provider(font, "small_" + i, small(Terminal.window(themes[i], Terminal.Screen.MAIN)), HIGH, 13 - PICTURE, SMALL + i);
         }
         for (int i = 0; i < LEVELS.length; i++) {
-            provider(font, "chip_" + (i + 1), chip(i), HIGH, 7, CHIP + i + 1);
+            provider(font, "chip_" + (i + 1), chip(i), HIGH, 13 - PICTURE, CHIP + i + 1);
         }
     }
 
@@ -57,89 +58,93 @@ final class Brochure {
                 .append(", \"ascent\": ").append(ascent).append(", \"chars\": [\"").append(Hud.code(code)).append("\"] }");
     }
 
-    // ── the booklet ──────────────────────────────────────────────
+    // ── the hologram ─────────────────────────────────────────────
 
     private static BufferedImage book() {
         BufferedImage image = Hud.empty(WIDTH, HEIGHT);
-        round(image, LEFT, -10, 207, 189, INK, 4);
-        round(image, LEFT + 1, -9, 206, 188, COVER, 3);
-        for (int side = 0; side < 2; side++) {
-            int x0 = side == 0 ? -28 : 89;
-            int x1 = side == 0 ? 86 : 203;
-            // Pages below the open one look out a little.
-            box(image, x0 - (side == 0 ? 1 : 0), -5, x1 + (side == 0 ? 0 : 1), 185, LINE);
-            box(image, x0, -6, x1, 184, PAGE);
-            for (int i = 0; i < 9; i++) { // it bends towards the spine
-                int x = side == 0 ? x1 - i : x0 + i;
-                for (int y = -6; y <= 184; y++) {
-                    dot(image, x, y, PackGenerator.mix(PAGE, 0x8F7F61, 0.5 * Math.pow(1 - i / 9.0, 1.6)));
+        // Light from the projector under it.
+        for (int y = 200; y <= 218; y++) {
+            double part = (218 - y) / 18.0;
+            int half = (int) (12 + 84 * part);
+            for (int x = 88 - half; x <= 88 + half; x++) {
+                double edge = 1 - Math.abs(x - 88) / (double) (half + 1);
+                glow(image, x, y, LIGHT, (0.16 + 0.3 * (1 - part)) * Math.min(1, edge * 2.5) * ((x + 200) % 7 < 2 ? 1.3 : 0.8));
+            }
+        }
+        for (int x = 70; x <= 106; x++) {
+            double part = Math.sqrt(1 - Math.pow((x - 88) / 19.0, 2));
+            glow(image, x, 219, WHITE, 0.9 * part);
+            glow(image, x, 218, LIGHT, 0.7 * part);
+            glow(image, x, 220, LIGHT, 0.7 * part);
+        }
+        // The pane: darker where one reads, with lines of the picture.
+        for (int y = -4; y <= 203; y++) {
+            for (int x = -12; x <= 187; x++) {
+                if (corner(x, y, -12, -4, 187, 203, 5)) {
+                    continue;
                 }
+                double alpha = (y & 1) == 0 ? 0.74 : 0.82;
+                int color = PackGenerator.mix(DEEP, 0x0E4A63, 0.35 + 0.35 * Math.sin((x + y) * 0.022));
+                glow(image, x, y, y % 26 == 7 ? PackGenerator.mix(color, LIGHT, 0.14) : color, alpha);
             }
         }
-        box(image, 87, -8, 88, 187, INK);
-        // Left: a band under the title and nine cells.
-        box(image, -28, -6, 78, 9, SPARK);
-        box(image, -28, 10, 78, 10, 0xB65F16);
-        spark(image, 66, -5);
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 3; column++) {
-                cell(image, -20 + column * 34, row == 0 ? 26 : 42 + row * 36);
+        frame(image, -12, -4, 187, 203, 5, LIGHT, 0.85);
+        frame(image, -13, -5, 188, 204, 5, LIGHT, 0.3);
+        frame(image, -14, -6, 189, 205, 5, LIGHT, 0.14);
+        brackets(image, -12, -4, 187, 203, 16, WHITE);
+        // The head.
+        for (int y = 0; y <= 14; y++) {
+            line(image, -11, 186, y, LIGHT, 0.13);
+        }
+        line(image, -11, 186, 15, LIGHT, 0.75);
+        line(image, -11, 40, 14, WHITE, 0.8);
+        // Cells: one row of firmware, two of designs.
+        line(image, 4, 82, 33, LIGHT, 0.3);
+        line(image, 4, 82, 69, LIGHT, 0.3);
+        for (int row : new int[] {1, 3, 4}) {
+            for (int column = 0; column < 4; column++) {
+                pane(image, 8 + column * 18 - 1, 18 + row * 18 - 1, 18, 18, LIGHT, 0.12, 0.42);
             }
         }
-        for (int x = -20; x < 80; x += 3) {
-            dot(image, x, 154, LINE);
-        }
-        // Right: a small screen, lines and a button.
-        round(image, 99, 0, 196, 71, INK, 3);
-        round(image, 100, 1, 195, 70, GLASS, 2);
-        for (int y = 3; y < 70; y += 3) {
-            box(image, 101, y, 194, y, 0x232733);
-        }
-        round(image, 103, 154, 193, 173, 0x8E4510, 4);
-        round(image, 104, 154, 192, 171, 0xD9731C, 3);
-        round(image, 105, 155, 191, 169, SPARK, 3);
-        box(image, 108, 156, 188, 156, 0xFFBE7A);
-        // A cross to go.
-        round(image, 191, -5, 202, 6, 0xC4483A, 3);
+        // The picture of what is chosen, the cross, and the button.
+        pane(image, 88, PICTURE - 2, 65, 68, LIGHT, 0.08, 0.5);
+        brackets(image, 88, PICTURE - 2, 152, PICTURE + 65, 7, WHITE);
+        pane(image, 154, 18, 14, 14, 0xFF7A5C, 0.25, 0.8);
         for (int i = 0; i < 6; i++) {
-            box(image, 194 + i, -2 + i, 194 + i, -2 + i, 0xFFF3E4);
-            box(image, 199 - i, -2 + i, 199 - i, -2 + i, 0xFFF3E4);
+            glow(image, 158 + i, 22 + i, 0xFFE6DC, 1);
+            glow(image, 163 - i, 22 + i, 0xFFE6DC, 1);
         }
+        pane(image, 97, 107, 72, 18, SPARK, 0.42, 1);
+        line(image, 98, 167, 108, 0xFFE0AE, 0.55);
+        pane(image, 95, 105, 76, 22, SPARK, 0, 0.28);
+        // The text.
+        line(image, -6, 181, 130, LIGHT, 0.45);
+        for (int i = 0; i < 3; i++) {
+            box(image, -6 + i * 4, 129, -5 + i * 4, 131, WHITE, 0.9);
+        }
+        line(image, -6, 181, 188, LIGHT, 0.25);
+        Hud.keepWidth(image, WIDTH - 1);
         return image;
     }
 
-    private static void cell(BufferedImage image, int x, int y) {
-        round(image, x, y, x + 31, y + 31, LINE, 3);
-        round(image, x + 1, y + 1, x + 30, y + 30, 0xFBF5E6, 2);
-        box(image, x + 2, y + 23, x + 29, y + 29, SHADE);
-    }
-
-    /** The sign of the company. */
-    private static void spark(BufferedImage image, int x, int y) {
-        String[] rows = {"....xx", "...xx.", "..xx..", ".xxxxx", "...xx.", "..xx..", ".xx...", ".x...."};
-        for (int r = 0; r < rows.length; r++) {
-            for (int i = 0; i < 6; i++) {
-                if (rows[r].charAt(i) == 'x') {
-                    dot(image, x + i, y + r + 2, 0xFFF3C4);
-                }
+    /** Around the cell of what is chosen, 22 pixels wide. */
+    private static BufferedImage chosen() {
+        BufferedImage image = Hud.empty(22, 22);
+        for (int i = 0; i < 22; i++) {
+            for (int[] at : new int[][] {{i, 0}, {i, 21}, {0, i}, {21, i}}) {
+                boolean near = Math.min(i, 21 - i) < 7;
+                image.setRGB(at[0], at[1], near ? 0xFFFFC06A : 0x60FFA53C);
             }
         }
+        for (int y = 1; y < 21; y++) {
+            for (int x = 1; x < 21; x++) {
+                image.setRGB(x, y, Math.min(Math.min(x, 21 - x), Math.min(y, 21 - y)) == 1 ? 0x90FFA53C : 0x38FFA53C);
+            }
+        }
+        return image;
     }
 
     // ── small pictures ───────────────────────────────────────────
-
-    private static BufferedImage arrow() {
-        BufferedImage image = Hud.empty(11, POINTER.length);
-        for (int y = 0; y < POINTER.length; y++) {
-            for (int x = 0; x < 11; x++) {
-                char c = POINTER[y].charAt(x);
-                if (c != '.') {
-                    image.setRGB(x, y, 0xFF000000 | (c == 'o' ? 0x14161D : 0xFFFFFF));
-                }
-            }
-        }
-        return image;
-    }
 
     private static BufferedImage small(BufferedImage window) {
         int height = HIGH * 2;
@@ -198,19 +203,58 @@ final class Brochure {
         }
     }
 
-    private static void dot(BufferedImage image, int x, int y, int rgb) {
-        image.setRGB(x - LEFT, y + TOP, 0xFF000000 | rgb);
+    /** Lays light over what is there already. */
+    private static void glow(BufferedImage image, int x, int y, int rgb, double alpha) {
+        int there = image.getRGB(x - LEFT, y + TOP);
+        double under = (there >>> 24) / 255.0;
+        double over = Math.clamp(alpha, 0, 1);
+        double all = over + under * (1 - over);
+        int color = all == 0 ? 0 : PackGenerator.mix(there & 0xFFFFFF, rgb, over / all);
+        image.setRGB(x - LEFT, y + TOP, (int) Math.round(all * 255) << 24 | color & 0xFFFFFF);
     }
 
-    private static void box(BufferedImage image, int x0, int y0, int x1, int y1, int rgb) {
-        plain(image, x0 - LEFT, y0 + TOP, x1 - LEFT, y1 + TOP, rgb);
+    private static void line(BufferedImage image, int x0, int x1, int y, int rgb, double alpha) {
+        box(image, x0, y, x1, y, rgb, alpha);
     }
 
-    /** A box without its corners. */
-    private static void round(BufferedImage image, int x0, int y0, int x1, int y1, int rgb, int corner) {
+    private static void box(BufferedImage image, int x0, int y0, int x1, int y1, int rgb, double alpha) {
         for (int y = y0; y <= y1; y++) {
-            int in = Math.max(0, corner - 1 - Math.min(y - y0, y1 - y));
-            box(image, x0 + in, y, x1 - in, y, rgb);
+            for (int x = x0; x <= x1; x++) {
+                glow(image, x, y, rgb, alpha);
+            }
         }
     }
+
+    private static void pane(BufferedImage image, int x, int y, int width, int height, int rgb, double inside, double edge) {
+        box(image, x + 1, y + 1, x + width - 2, y + height - 2, rgb, inside);
+        frame(image, x, y, x + width - 1, y + height - 1, 1, rgb, edge);
+    }
+
+    /** Whether a point is in one of the corners that are cut off. */
+    private static boolean corner(int x, int y, int x0, int y0, int x1, int y1, int cut) {
+        return Math.min(x - x0, x1 - x) + Math.min(y - y0, y1 - y) < cut;
+    }
+
+    private static void frame(BufferedImage image, int x0, int y0, int x1, int y1, int cut, int rgb, double alpha) {
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int in = Math.min(x - x0, x1 - x) + Math.min(y - y0, y1 - y);
+                boolean edge = x == x0 || x == x1 || y == y0 || y == y1;
+                if (in >= cut && edge || in == cut) {
+                    if (edge || Math.min(x - x0, x1 - x) < cut && Math.min(y - y0, y1 - y) < cut) {
+                        glow(image, x, y, rgb, alpha);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void brackets(BufferedImage image, int x0, int y0, int x1, int y1, int length, int rgb) {
+        for (int i = 5; i < length; i++) {
+            for (int[] at : new int[][] {{x0 + i, y0}, {x1 - i, y0}, {x0 + i, y1}, {x1 - i, y1}, {x0, y0 + i}, {x1, y0 + i}, {x0, y1 - i}, {x1, y1 - i}}) {
+                glow(image, at[0], at[1], rgb, 0.95);
+            }
+        }
+    }
+
 }

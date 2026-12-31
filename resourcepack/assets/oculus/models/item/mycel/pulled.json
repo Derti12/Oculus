@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "oculus:item/mycel/pulled",
+    "layer1": "oculus:item/mycel/pulled_detail"
+  }
+}

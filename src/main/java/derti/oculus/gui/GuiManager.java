@@ -78,13 +78,18 @@ public final class GuiManager {
         return launchGuard.test(appId, player);
     }
 
-    /** Where {@code /oculus} shows its windows, when the player can see it. */
+    /** The scene of {@code /oculus}, for whoever can see it. */
     public void projector(Projector scenes) {
         projector = scenes;
     }
 
     public void overgrowth(Overgrowth mycelium) {
         overgrowth = mycelium;
+    }
+
+    /** The mushroom on a tile hangs on the mouse now. @param off runs when it comes off */
+    void uproot(Player player, OculusMenu menu, Runnable off) {
+        Uprooting.start(plugin, this, player, menu, off);
     }
 
     @Nullable Overgrowth overgrowth() {
@@ -101,8 +106,8 @@ public final class GuiManager {
     }
 
     /**
-     * Opens the main menu the way {@code /oculus} does: if the animation is on, the player touches their temple and the
-     * window unfolds beside them; where that is not possible, it only loads.
+     * Opens the main menu the way {@code /oculus} does: the player touches their temple, and the window opens beside
+     * them; where that is not possible, it only loads.
      */
     public void startSession(Player player) {
         boolean animate = !storage.profile(player.getUniqueId()).bootOff();
@@ -115,8 +120,8 @@ public final class GuiManager {
         }
         MainMenu menu = new MainMenu(this, player, animate);
         menu.render(player);
-        if (scene && projector != null && current(player) == null && projector.possible(player)) {
-            projector.begin(player, menu); // it loads the window when it is there
+        if (scene && projector != null && !projector.playing(player) && current(player) == null && projector.possible(player)) {
+            projector.begin(player, menu); // it opens the window itself
             return;
         }
         open(player, menu);
@@ -140,10 +145,9 @@ public final class GuiManager {
         return player.isOnline() && current(player) == menu;
     }
 
-    /** The window of Oculus the player sees now, wherever it is shown. */
+    /** The window of Oculus the player sees now. */
     public @Nullable OculusMenu current(Player player) {
-        OculusMenu projected = projector == null ? null : projector.shown(player);
-        return projected != null ? projected : menuOf(player.getOpenInventory());
+        return menuOf(player.getOpenInventory());
     }
 
     /** Garbles the open Oculus menu, if any, and restores it after {@code ticks}. */
@@ -168,12 +172,7 @@ public final class GuiManager {
     /** Opens an already rendered menu on the next tick. */
     public void open(Player player, OculusMenu menu) {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (!player.isOnline() || projector != null && projector.show(player, menu)) {
-                return;
-            }
-            if (projector != null && projector.shown(player) != null) { // a window that only the client can show
-                projector.hide(player, () -> player.openInventory(menu.getInventory()));
-            } else {
+            if (player.isOnline()) {
                 player.openInventory(menu.getInventory());
             }
         });
@@ -193,7 +192,7 @@ public final class GuiManager {
             if (!player.isOnline()) {
                 return;
             }
-            if (projector != null && projector.shown(player) != null) {
+            if (projector != null && projector.playing(player)) {
                 projector.hide(player, after);
                 return;
             }

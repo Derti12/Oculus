@@ -27,6 +27,8 @@ final class Puppet {
     final Vector3f[] soles = {new Vector3f(-2, 0, 0), new Vector3f(2, 0, 0)};
     /** Where the knees go; {@code null}: to the front of the body. */
     @org.jspecify.annotations.Nullable Vector3f knees;
+    /** From 0 to 1: the elbows go out to the sides instead of down. */
+    float spread;
 
     /** In blocks. */
     Map<Part, Placed> place() {
@@ -37,7 +39,7 @@ final class Puppet {
             boolean right = i == 0;
             int side = right ? -1 : 1;
             Vector3f shoulder = body.transform(new Vector3f(side * 5, 10, 0)).add(hip);
-            Vector3f back = body.transform(new Vector3f(side * 0.55f, -0.75f, -0.45f)).normalize();
+            Vector3f back = body.transform(new Vector3f(side * 0.55f, -0.75f, -0.45f).lerp(new Vector3f(side * 0.9f, -0.55f, 0.3f), spread)).normalize();
             Vector3f hand = new Vector3f(hands[i]);
             Vector3f elbow = bend(shoulder, hand, NpcPose.ELBOW, NpcPose.HAND, back);
             Vector3f front = new Vector3f(back).negate();

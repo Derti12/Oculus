@@ -240,6 +240,9 @@ final class Npc {
         for (int i = 0; i < PANEL_LETTERS.length; i++) {
             letters("panel_" + i, PANEL_TOP + PANEL_LETTERS[i]);
         }
+        for (int i = 0; i < Brochure.LINES.length; i++) {
+            letters("holo_" + i, Brochure.LINES[i] - 6);
+        }
         for (int i = 0; i < PAPER_LETTERS.length; i++) {
             letters("paper_" + i, PAPER_LETTERS[i]);
         }

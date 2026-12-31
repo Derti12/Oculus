@@ -3,6 +3,7 @@ package derti.oculus.listeners;
 import derti.oculus.gui.GuiManager;
 import derti.oculus.gui.MenuEvents;
 import derti.oculus.gui.OculusMenu;
+import derti.oculus.gui.Uprooting;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -61,6 +62,7 @@ public final class InventoryListener implements Listener {
     public void onClose(InventoryCloseEvent event) {
         OculusMenu menu = GuiManager.menuOf(event.getView());
         if (menu != null && event.getPlayer() instanceof Player player) {
+            Uprooting.clear(event.getView());
             menus.closed(menu, player);
         }
     }

@@ -2,6 +2,7 @@ package derti.oculus.gui;
 
 import derti.oculus.app.AppContext;
 import derti.oculus.app.OculusApp;
+import derti.oculus.config.IconSpec;
 import derti.oculus.config.OculusSettings;
 import derti.oculus.config.SoundSpec;
 import derti.oculus.config.Text;
@@ -39,6 +40,8 @@ final class MainMenu extends OculusMenu {
     private int step;
     /** Slot of an application a mushroom has grown over; it has to be picked first. -1: none. */
     private int covered = -1;
+    /** It is being pulled off right now. */
+    private boolean pulled;
 
     MainMenu(GuiManager gui, Player viewer, boolean animate) {
         super(gui, viewer);
@@ -175,10 +178,19 @@ final class MainMenu extends OculusMenu {
         };
         Overgrowth mycelium = gui.overgrowth();
         if (layout.slot() == covered && mycelium != null) {
-            set(covered, gui.items().build(mycelium.settings().gui().icon("covered"), Placeholder.component("app", Text.item(layout.icon().name()))), click -> {
-                covered = -1;
-                mycelium.play(click.player(), "pick");
+            IconSpec icon = mycelium.settings().gui().icon("covered");
+            set(covered, gui.items().build(pulled ? Uprooting.rooted(icon) : icon, Placeholder.component("app", Text.item(layout.icon().name()))), click -> {
+                if (pulled) {
+                    return;
+                }
+                pulled = true;
                 render(click.player());
+                mycelium.play(click.player(), "pull");
+                gui.uproot(click.player(), this, () -> {
+                    covered = -1;
+                    mycelium.play(click.player(), "pick");
+                    render(click.player());
+                });
             });
             return state;
         }

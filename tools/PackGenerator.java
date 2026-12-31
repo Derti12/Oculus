@@ -55,9 +55,13 @@ public final class PackGenerator {
                     "description": "Oculus // нейроинтерфейс",
                     "min_format": 97,
                     "max_format": 200
+                  },
+                  "overlays": {
+                    "entries": [ { "min_format": 97, "max_format": 97, "directory": "%s" } ]
                   }
                 }
-                """);
+                """.formatted(Glass.FOLDER));
+        Glass.write();
         Map<String, BufferedImage[]> icons = Icons.draw();
         ICONS.forEach((name, drawing) -> icons.put(name, draw(name, drawing)));
         for (int filled = 0; filled <= 3; filled++) {
@@ -81,6 +85,7 @@ public final class PackGenerator {
                 }
                 """);
         Guard.solderingIron();
+        Mycel.pulled();
 
         // F001: from the title to the terminal's left edge; F002: back to the title after it. F003 and
         // F004 are the same for the bigger casing of the bank.
@@ -145,7 +150,7 @@ public final class PackGenerator {
         image("assets/minecraft/textures/gui/sprites/boss_bar/blue_background.png",
                 new BufferedImage(182, 5, BufferedImage.TYPE_INT_ARGB));
 
-        // Built from the game's own shaders, so there is no custom GLSL to break on an update.
+        // Built from the game's own shaders. The only GLSL of ours is in Glass, for one version of the game.
         write("assets/oculus/post_effect/implant_blur.json", effect(
                 blur("minecraft:main", "swap", 1, 0, 7), blur("swap", "minecraft:main", 0, 1, 7),
                 convolve("0.45, 0.35, 0.10", "0.15, 0.70, 0.20", "0.15, 0.45, 0.55"), blit()));

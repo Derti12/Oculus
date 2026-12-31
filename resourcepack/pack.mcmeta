@@ -3,5 +3,8 @@
     "description": "Oculus // нейроинтерфейс",
     "min_format": 97,
     "max_format": 200
+  },
+  "overlays": {
+    "entries": [ { "min_format": 97, "max_format": 97, "directory": "oculus_26_3" } ]
   }
 }

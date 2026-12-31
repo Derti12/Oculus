@@ -9,12 +9,10 @@ import org.jspecify.annotations.Nullable;
 public record BootSettings(boolean enabled, int intervalTicks, @Nullable SoundSpec tileSound, Plus plus) {
 
     /**
-     * @param size   of the window in the picture, percent
-     * @param cursor how fast the arrow follows the mouse, percent
-     * @param bars   black bars above and below
-     * @param touch  heard when the hand presses the temple
+     * @param bars  black bars above and below
+     * @param touch heard when the hand presses the temple
      */
-    public record Plus(boolean enabled, int size, int cursor, boolean bars, @Nullable SoundSpec touch, @Nullable SoundSpec close) {
+    public record Plus(boolean enabled, boolean bars, @Nullable SoundSpec touch, @Nullable SoundSpec close) {
     }
 
     static BootSettings parse(ConfigReader reader) {
@@ -25,8 +23,6 @@ public record BootSettings(boolean enabled, int intervalTicks, @Nullable SoundSp
                 reader.intIn(base + ".interval-ticks", 1, 1, 10),
                 reader.sound(base + ".tile-sound"),
                 new Plus(reader.config().getBoolean(plus + ".enabled", true),
-                        reader.intIn(plus + ".size", 100, 50, 130),
-                        reader.intIn(plus + ".cursor-speed", 100, 20, 400),
                         reader.config().getBoolean(plus + ".black-bars", true),
                         reader.sound(plus + ".touch-sound"),
                         reader.sound(plus + ".close-sound")));

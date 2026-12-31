@@ -32,7 +32,6 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
-import org.bukkit.event.player.PlayerInputEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
@@ -43,7 +42,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
-/** Oculus+: whoever opens Oculus by the command does it with a hand at the temple and sees the window beside themselves. */
+/** Oculus+: whoever opens Oculus by the command does it with a hand at the temple and sees themselves beside the window. */
 public final class PlusManager implements Listener, Projector {
 
     /** Ways to turn when there is no room ahead. */
@@ -63,8 +62,8 @@ public final class PlusManager implements Listener, Projector {
     /** Something has interrupted them; they end with the next tick. */
     private final Set<UUID> interrupted = new HashSet<>();
 
-    /** A place where the player fits into the picture. */
-    private record Room(float yaw, double distance) {
+    /** A way to turn, and from how far the player can be seen then. */
+    private record Room(float yaw, PlusPath.Shot shot) {
     }
 
     public PlusManager(JavaPlugin plugin, ConfigManager config, GuiManager gui, ImplantManager implants, NpcManager npcs,
@@ -105,7 +104,7 @@ public final class PlusManager implements Listener, Projector {
         if (!connected) {
             return;
         }
-        // The client thinks that it has just got off a vehicle, and that the player looks where the arrow was.
+        // The client thinks that the player looks where the mouse was moved before the window was there.
         if (!player.isDead() && player.getWorld().equals(scene.stood().getWorld()) && player.getLocation().distanceSquared(scene.stood()) < 1) {
             Location back = player.getLocation();
             back.setRotation(scene.stood().getYaw(), scene.stood().getPitch());
@@ -129,14 +128,12 @@ public final class PlusManager implements Listener, Projector {
 
     private static @Nullable Room room(Player player) {
         Location place = player.getLocation();
-        for (double distance : PlusScene.DISTANCES) {
+        for (PlusPath.Shot shot : PlusPath.Shot.values()) {
             for (float turn : TURNS) {
-                // What hangs before the camera must have exactly its angle, and the client is told angles in such steps.
-                float yaw = Math.round(Location.normalizeYaw(place.getYaw() + turn) / Riddles.ANGLE) * Riddles.ANGLE;
                 Location turned = place.clone();
-                turned.setRotation(yaw, 0);
-                if (PlusScene.fits(turned, distance)) {
-                    return new Room(yaw, distance);
+                turned.setRotation(Location.normalizeYaw(place.getYaw() + turn), 0);
+                if (PlusScene.fits(turned, shot)) {
+                    return new Room(turned.getYaw(), shot);
                 }
             }
         }
@@ -147,20 +144,13 @@ public final class PlusManager implements Listener, Projector {
     public void begin(Player player, OculusMenu menu) {
         Room room = room(player);
         if (room != null && packets != null) {
-            scenes.put(player.getUniqueId(), new PlusScene(plugin, player, menu, room.yaw(), room.distance(), gui, skins, actionBar, packets));
+            scenes.put(player.getUniqueId(), new PlusScene(plugin, player, menu, room.yaw(), room.shot(), gui, skins, actionBar, packets));
         }
     }
 
     @Override
-    public @Nullable OculusMenu shown(Player player) {
-        PlusScene scene = scenes.get(player.getUniqueId());
-        return scene == null ? null : scene.menu();
-    }
-
-    @Override
-    public boolean show(Player player, OculusMenu menu) {
-        PlusScene scene = scenes.get(player.getUniqueId());
-        return scene != null && scene.show(menu);
+    public boolean playing(Player player) {
+        return scenes.containsKey(player.getUniqueId());
     }
 
     @Override
@@ -190,14 +180,6 @@ public final class PlusManager implements Listener, Projector {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         prepare(event.getPlayer());
-    }
-
-    @EventHandler
-    public void onInput(PlayerInputEvent event) {
-        PlusScene scene = scenes.get(event.getPlayer().getUniqueId());
-        if (scene != null) {
-            scene.input(event.getInput());
-        }
     }
 
     private void deny(Cancellable event, Entity entity) {
@@ -248,7 +230,11 @@ public final class PlusManager implements Listener, Projector {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onInventory(InventoryClickEvent event) {
-        deny(event, event.getWhoClicked());
+        deny(event, event.getWhoClicked()); // windows of Oculus answer all the same
+        PlusScene scene = scenes.get(event.getWhoClicked().getUniqueId());
+        if (scene != null && GuiManager.menuOf(event.getView()) != null && event.getClickedInventory() == event.getView().getTopInventory()) {
+            scene.clicked(event.getSlot());
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -267,7 +253,7 @@ public final class PlusManager implements Listener, Projector {
     /** Somebody else has opened something: the player must see it. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent event) {
-        if (event.getPlayer() instanceof Player player) {
+        if (event.getPlayer() instanceof Player player && GuiManager.menuOf(event.getView()) == null) {
             interrupt(player);
         }
     }

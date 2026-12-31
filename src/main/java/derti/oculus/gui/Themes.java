@@ -26,24 +26,15 @@ public final class Themes {
     /** The same shifts for the casings that stick out further on both sides. */
     private static final char TO_WIDE_EDGE = '\uF005';
     private static final char WIDE_TO_TEXT = '\uF006';
+    private static final int CHOSEN = 0xE710;
+    public static final int CHOSEN_WIDTH = 22;
     /** Themes from this background on have a casing of their own shape. */
     private static final int WIDE = 10;
     private static final int CATALOG = 0xE700;
 
-    /** Edges of the pictures in pixels of the window, see tools/Terminal.java, Vault.java, Soft.java and Brochure.java. */
+    /** The left edge of the terminal in pixels of the window, see tools/Terminal.java. */
     static final int TERMINAL_LEFT = -15;
     static final int TERMINAL_WIDTH = 206;
-    private static final int BANK_LEFT = -24;
-    private static final int BANK_WIDTH = 224;
-    private static final int WIDE_LEFT = -34;
-    private static final int WIDE_WIDTH = 244;
-    private static final int CATALOG_LEFT = -32;
-    private static final int CATALOG_WIDTH = 240;
-
-    /** The mouse arrow of a projected window. */
-    static final Component ARROW = glyph(0xE800);
-    static final int ARROW_WIDTH = 11;
-    static final int ARROW_ASCENT = 7;
 
     /**
      * Kinds of window backgrounds, in the order of the font. {@code OFFICE} is the bank for players
@@ -51,12 +42,8 @@ public final class Themes {
      * main window, 1 a list.
      */
     public enum Screen { MAIN, APP, CORE, BANK, OFFICE, MYCELIUM,
-        /** What the mechanic sells. Only projected, so it has no shifts. */
+        /** What the mechanic sells: a hologram that has no themes and is as wide as the terminal. */
         CATALOG }
-
-    /** The picture of a window. @param left its left edge in pixels of the window */
-    record Casing(Component glyph, int left, int width, boolean bank) {
-    }
 
     private Themes() {
     }
@@ -81,11 +68,8 @@ public final class Themes {
      * @param growth how much of the mycelium is on it, from 0 to 3
      */
     public static Component title(Component content, ThemeSpec theme, Screen screen, int growth) {
-        if (screen == Screen.CATALOG) {
-            return content;
-        }
         boolean bank = bank(screen);
-        char window = (char) (BACKGROUNDS + 0x100 * screen.ordinal() + theme.background());
+        char window = (char) (screen == Screen.CATALOG ? CATALOG : BACKGROUNDS + 0x100 * screen.ordinal() + theme.background());
         String casing = wide(theme, screen) ? "" + TO_WIDE_EDGE + window + WIDE_TO_TEXT : layer(bank, window);
         if (grows(screen, growth)) {
             casing += layer(bank, growthCode(screen, growth));
@@ -109,18 +93,9 @@ public final class Themes {
         return (bank(screen) ? BANK_GROWTH : GROWTH) + Math.min(growth, 3) - 1;
     }
 
-    /** For a window that is drawn in the world. */
-    static Casing casing(ThemeSpec theme, Screen screen) {
-        if (screen == Screen.CATALOG) {
-            return new Casing(glyph(CATALOG), CATALOG_LEFT, CATALOG_WIDTH, false);
-        }
-        Component glyph = glyph(BACKGROUNDS + 0x100 * screen.ordinal() + theme.background());
-        return wide(theme, screen) ? new Casing(glyph, WIDE_LEFT, WIDE_WIDTH, false)
-                : bank(screen) ? new Casing(glyph, BANK_LEFT, BANK_WIDTH, true) : new Casing(glyph, TERMINAL_LEFT, TERMINAL_WIDTH, false);
-    }
-
-    static @Nullable Component growth(Screen screen, int growth) {
-        return grows(screen, growth) ? glyph(growthCode(screen, growth)) : null;
+    /** The frame around a cell of the catalogue. @param row of the window */
+    public static Component chosen(int row) {
+        return glyph(CHOSEN + row);
     }
 
     /** The terminal with this background, small. */

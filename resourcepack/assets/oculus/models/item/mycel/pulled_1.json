@@ -1,0 +1,6 @@
+{
+  "parent": "oculus:item/mycel/pulled",
+  "display": {
+    "gui": { "rotation": [0, 0, -4], "translation": [0, -3.0, 0], "scale": [0.98, 1.38, 1] }
+  }
+}

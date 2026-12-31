@@ -133,16 +133,13 @@ gui:
       interval-ticks: 1
       tile-sound: { key: "minecraft:block.note_block.hat", volume: 0.4, pitch: 1.2 }
 
-    # Окулус+: при /oculus игрок прижимает руку к виску, и окно раскрывается рядом с ним прямо в мире.
-    # Мышь двигает стрелку, ЛКМ и ПКМ нажимают, присесть и нажать — то же, что клик с Shift. Коротко присесть — закрыть.
-    # Нужны ресурспак, твёрдая земля под ногами и немного места вокруг; иначе откроется обычное окно.
+    # Окулус+: при /oculus игрок прижимает руку к виску, камера показывает его спереди, и рядом с ним открывается окно.
+    # Окно обычное, поэтому и курсор свой, а мир за окном не темнеет. Esc закрывает.
+    # Пока открыто окно грибницы, игрок держится за голову обеими руками.
+    # Нужны ресурспак, твёрдая земля под ногами и немного места вокруг; иначе откроется обычное окно без сцены.
     # Переключатель «Анимация загрузки» в CORE на неё не влияет: он только про плитки.
     plus:
       enabled: true
-      # Размер окна в процентах. 100 рассчитано на обычное поле зрения (70).
-      size: 100
-      # Скорость стрелки в процентах.
-      cursor-speed: 100
       # Чёрные полосы сверху и снизу, как в кино.
       black-bars: true
       touch-sound: { key: "minecraft:block.amethyst_block.resonate", volume: 0.7, pitch: 1.7 }
@@ -1659,6 +1656,7 @@ mycelium:
     dream-push:   { key: "minecraft:entity.player.attack.knockback", volume: 1.0, pitch: 0.6 }
     dream-heart:  { key: "minecraft:entity.warden.heartbeat",  volume: 0.7,  pitch: 0.9 }
     # Гриб сорван с приложения; корни накормили; тень пришла, говорит, исчезла.
+    pull:         { key: "minecraft:block.weeping_vines.step", volume: 0.8,  pitch: 0.7 }
     pick:         { key: "minecraft:block.fungus.break",       volume: 0.8,  pitch: 1.2 }
     feed:         { key: "minecraft:block.moss.step",          volume: 0.7,  pitch: 0.7 }
     shadow-come:  { key: "minecraft:ambient.warped_forest.mood", volume: 0.7, pitch: 1.3 }
@@ -1800,7 +1798,7 @@ mycelium:
         name: "<#9FE0FF>Здесь что-то растёт</#9FE0FF>"
         lore:
           - "<gray>Под грибами </gray><dark_gray>›</dark_gray> <app>"
-          - "<#7F9FD0>Нажми, чтобы сорвать.</#7F9FD0>"
+          - "<#7F9FD0>Нажми и потяни, чтобы оторвать.</#7F9FD0>"
       empty:
         material: LIGHT_GRAY_DYE
         item-model: "oculus:mycel/empty"
@@ -2247,7 +2245,7 @@ npc:
     worn: "Выбрано"
     installed: "Установлено"
     later: "Сначала v<level>"
-    hint: "Мышь и ЛКМ — выбрать, Shift — назад"
+    hint: "ЛКМ — выбрать, Esc — назад"
   letters-per-second: 32
   # Камера меняет ракурс: общий план, механик, крупный план, из-за плеча игрока. false — только общий план.
   camera-moves: true

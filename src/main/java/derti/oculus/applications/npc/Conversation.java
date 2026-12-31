@@ -11,6 +11,9 @@ import derti.oculus.applications.npc.TalkCamera.Shot;
 import derti.oculus.config.NpcSettings;
 import derti.oculus.config.SoundSpec;
 import derti.oculus.config.Text;
+import derti.oculus.gui.GuiManager;
+import derti.oculus.gui.OculusMenu;
+import derti.oculus.gui.applications.CatalogMenu;
 import derti.oculus.hud.ActionBar;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayDeque;
@@ -149,7 +152,10 @@ final class Conversation {
     private final boolean scorn;
     /** The catalogue is open, or will be as soon as the camera is there. */
     private boolean browsing;
-    private @Nullable Shelf shelf;
+    private @Nullable Lens lens;
+    /** The window of the catalogue that was open last, and since when. */
+    private @Nullable OculusMenu shelf;
+    private int shelfAge;
     /** The button of the catalogue was pressed; it goes away before that happens. */
     private @Nullable Runnable leafed;
     private int choice;
@@ -669,36 +675,41 @@ final class Conversation {
     }
 
     private void leaf() {
-        if (shelf == null) {
-            shelf = new Shelf(plugin, player, camera.place(), stood, workshop.catalogue(player, goods -> {
-                leafed = () -> take(goods);
-            }, () -> leafed = this::ask));
-            menuAge = 0;
-        }
-        if (menuAge++ % REFRESH == 0) { // also hides what the game says about vehicles
-            actionBar.held(player, TalkText.hint(look, name, settings.catalog().hint(), pack));
-        }
-        if (!shelf.tick()) {
+        OculusMenu open = GuiManager.menuOf(player.getOpenInventory());
+        if (lens == null) {
+            actionBar.held(player, Component.empty()); // the catalogue says itself what to do
+            lens = new Lens(plugin, player, Lens.Kind.HOLOGRAM);
+            shelf = workshop.catalogue(player, goods -> leafed = () -> take(goods), () -> leafed = this::ask);
+            shelfAge = 0;
+            player.openInventory(shelf.getInventory());
+            play(settings.confirm());
+        } else if (leafed == null && !(open instanceof CatalogMenu)) { // the player has closed it
+            leafed = this::ask;
+        } else if (open != shelf) {
+            shelf = open;
+            shelfAge = 0;
+        } else if (++shelfAge > MENU_TIMEOUT) {
             leafed = () -> answer("bye");
         }
         if (leafed != null) {
             Runnable then = leafed;
             endShelf();
             then.run();
+        } else {
+            lens.tick();
         }
     }
 
     private void endShelf() {
         browsing = false;
         leafed = null;
-        if (shelf != null) {
-            shelf.close();
-            shelf = null;
-            if (player.isOnline() && !player.isDead()) { // the client thinks that it has just got off something
-                stepping = true;
-                player.teleport(stood);
-                stepping = false;
+        shelf = null;
+        if (lens != null) {
+            if (GuiManager.menuOf(player.getOpenInventory()) instanceof CatalogMenu) {
+                player.closeInventory();
             }
+            lens.stop();
+            lens = null;
         }
     }
 

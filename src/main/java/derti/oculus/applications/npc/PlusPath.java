@@ -85,6 +85,7 @@ final class PlusPath {
     private static final int GRAB = 11;
 
     private final Shot shot;
+    private final boolean window;
     private int age;
     private int gone;
     private int tapped = -100;
@@ -95,7 +96,13 @@ final class PlusPath {
     private double looksDown;
 
     PlusPath(Shot shot) {
+        this(shot, true);
+    }
+
+    /** @param window it is beside them, and they look over it; otherwise they only listen into themselves */
+    PlusPath(Shot shot, boolean window) {
         this.shot = shot;
+        this.window = window;
     }
 
     /** @param mycelium its window is open */
@@ -160,7 +167,7 @@ final class PlusPath {
         puppet.hip.add(0, (float) (held * (-1.1 + 0.25 * breath)), (float) (-1.6 * held));
         puppet.body = MerchantPose.turn(0.6 * breath + held * (17 + 2 * breath), -14 - 8 * raised - 2 * held, -1.5 * raised * (1 - held));
         // First down, as one who listens into themselves; then over the window and to what was clicked.
-        double sees = ramp(age, OPENS, STILL + 2) * (1 - ramp(gone, 1, OVER)) * (1 - held);
+        double sees = !window ? 0 : ramp(age, OPENS, STILL + 2) * (1 - ramp(gone, 1, OVER)) * (1 - held);
         double turns = -20 - 22 * sees + 9 * sees * looksAcross + sees * 2.6 * Math.sin(age * 0.047) + held * (-5 + 5 * Math.sin(age * 0.11));
         double nods = 13 * raised * (1 - sees) * (1 - held) + sees * (1 + 8 * looksDown + 1.8 * Math.sin(age * 0.071)) + 1.5 * presses
                 + held * (39 + 3 * breath);

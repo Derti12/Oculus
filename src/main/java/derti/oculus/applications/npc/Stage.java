@@ -7,11 +7,13 @@ import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import net.kyori.adventure.text.Component;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.RayTraceResult;
@@ -33,17 +35,17 @@ final class Stage {
     private static final double WALL = 0.3;
 
     private final JavaPlugin plugin;
-    private final Player viewer;
+    private final @Nullable Player viewer;
     private final Location origin;
     final float yaw;
     private final Quaternionf root;
-    private final List<ItemDisplay> things = new ArrayList<>();
+    private final List<Display> things = new ArrayList<>();
     private final Map<Part, ItemDisplay> body = new EnumMap<>(Part.class);
 
     private final Map<Display, Transformation> sent = new IdentityHashMap<>();
 
-    /** @param origin with the yaw of what is ahead */
-    Stage(JavaPlugin plugin, Player viewer, Location origin) {
+    /** @param viewer {@code null}: nobody yet, see {@link #show} @param origin with the yaw of what is ahead */
+    Stage(JavaPlugin plugin, @Nullable Player viewer, Location origin) {
         this.plugin = plugin;
         this.viewer = viewer;
         this.origin = origin.clone();
@@ -102,9 +104,34 @@ final class Stage {
             created.setItemStack(item);
             created.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(), new Quaternionf()));
         });
-        viewer.showEntity(plugin, display);
+        if (viewer != null) {
+            viewer.showEntity(plugin, display);
+        }
         things.add(display);
         return display;
+    }
+
+    /** The name over a head, as the game writes it. */
+    void text(Location at, Component text) {
+        TextDisplay display = at.getWorld().spawn(at, TextDisplay.class, created -> {
+            created.setVisibleByDefault(false);
+            created.setPersistent(false);
+            created.setBillboard(Display.Billboard.CENTER);
+            created.text(text);
+        });
+        if (viewer != null) {
+            viewer.showEntity(plugin, display);
+        }
+        things.add(display);
+    }
+
+    /** Somebody else sees all of it too. */
+    void show(Player other) {
+        things.forEach(thing -> other.showEntity(plugin, thing));
+    }
+
+    void hide(Player other) {
+        things.forEach(thing -> other.hideEntity(plugin, thing));
     }
 
     void move(Display thing, Vector3f at, Quaternionf turn, Vector3f size, int ticks) {
@@ -145,7 +172,7 @@ final class Stage {
     }
 
     void clear() {
-        things.forEach(ItemDisplay::remove);
+        things.forEach(Display::remove);
         things.clear();
         body.clear();
         sent.clear();

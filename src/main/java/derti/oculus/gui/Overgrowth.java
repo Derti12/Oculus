@@ -6,7 +6,7 @@ import org.bukkit.entity.Player;
 /** What the windows of the implant know about the mycelium that shares the head with it. */
 public interface Overgrowth {
 
-    /** How much has grown on the windows: 0 nothing, 3 everywhere. */
+    /** How much has grown on the windows: 0 nothing, 5 everywhere. */
     int level(Player player);
 
     /** Whether there is a way from the main screen to the window of the mycelium. */

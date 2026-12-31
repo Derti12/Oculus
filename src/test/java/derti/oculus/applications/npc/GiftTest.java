@@ -175,6 +175,7 @@ class GiftTest {
 
     @Test
     void theWarningFitsItsPlate() {
-        assertTrue(Warning.fits("Еда содержит иные мутации"));
+        assertTrue(Warning.fits("Еда содержит иные мутации", false));
+        assertTrue(Warning.fits("Оно дышит. И смотрит в ответ.", true));
     }
 }

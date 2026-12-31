@@ -29,7 +29,7 @@ final class MerchantPose {
     /** Something that can be heard. */
     enum Cue { GROAN, BREATH, HOOT, RUFFLE, KNOCK, STEP, LAUGH, MUTTER, SNAP, HISS, SWING, BLOW, TOSS,
         /** Not from him, but from the scene in which he sells something, see {@link GiftScene}. */
-        CATCH, SHINE, HEART, WARNING }
+        CATCH, SHINE, HEART, WARNING, FEELING }
 
     /** What is on a spring. */
     private enum Axis {

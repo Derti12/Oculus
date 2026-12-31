@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import derti.oculus.applications.mycelium.Infection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -178,17 +177,6 @@ public final class PlayerStorage {
             }
         }
         return new Registered(place, total);
-    }
-
-    /** Everybody who carries the mycelium, online or not. */
-    public Map<UUID, Infection> mycelium() {
-        Map<UUID, Infection> infected = new HashMap<>();
-        players.forEach((id, data) -> {
-            if (data.profile().mycelium().infected()) {
-                infected.put(id, data.profile().mycelium());
-            }
-        });
-        return infected;
     }
 
     /** For reading only; an unknown player has the default profile. */

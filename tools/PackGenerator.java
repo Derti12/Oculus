@@ -119,21 +119,17 @@ public final class PackGenerator {
                     .append(".png\", \"height\": ").append(Vault.HEIGHT).append(", \"ascent\": ").append(13 + Vault.TOP)
                     .append(", \"chars\": [\"").append(Hud.code(Office.BACKGROUNDS + panel.ordinal())).append("\"] }");
         }
-        for (int i = 0; i < 2; i++) { // neither has the mycelium
-            String name = i == 0 ? "mycel_main" : "mycel_list";
-            image("assets/oculus/textures/gui/" + name + ".png", Mycel.window(i == 1));
-            font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:gui/").append(name)
-                    .append(".png\", \"height\": ").append(Terminal.HEIGHT).append(", \"ascent\": ").append(13 + Terminal.TOP)
-                    .append(", \"chars\": [\"").append(Hud.code(Mycel.BACKGROUNDS + i)).append("\"] }");
-        }
-        for (int i = 0; i < 6; i++) { // what it lets grow on the windows of an implant
-            boolean bank = i > 2;
-            String name = (bank ? "growth_bank_" : "growth_") + (i % 3 + 1);
-            image("assets/oculus/textures/gui/" + name + ".png", Mycel.growth(i % 3 + 1, bank));
+        image("assets/oculus/textures/gui/mycel_main.png", Mycel.window()); // neither has the mycelium
+        font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:gui/mycel_main.png\", \"height\": ").append(Terminal.HEIGHT)
+                .append(", \"ascent\": ").append(13 + Terminal.TOP).append(", \"chars\": [\"").append(Hud.code(Mycel.BACKGROUNDS)).append("\"] }");
+        for (int i = 0; i < 2 * Mycel.LEVELS; i++) { // what it lets grow on the windows of an implant
+            boolean bank = i >= Mycel.LEVELS;
+            String name = (bank ? "growth_bank_" : "growth_") + (i % Mycel.LEVELS + 1);
+            image("assets/oculus/textures/gui/" + name + ".png", Mycel.growth(i % Mycel.LEVELS + 1, bank));
             font.append(",\n    { \"type\": \"bitmap\", \"file\": \"oculus:gui/").append(name)
                     .append(".png\", \"height\": ").append(bank ? Vault.HEIGHT : Terminal.HEIGHT)
                     .append(", \"ascent\": ").append(13 + (bank ? Vault.TOP : Terminal.TOP))
-                    .append(", \"chars\": [\"").append(Hud.code((bank ? 0xE610 : 0xE600) + i % 3)).append("\"] }");
+                    .append(", \"chars\": [\"").append(Hud.code((bank ? 0xE610 : 0xE600) + i % Mycel.LEVELS)).append("\"] }");
         }
         Brochure.write(font, THEMES);
         write("assets/oculus/font/gui.json", font.append("\n  ]\n}\n").toString());
@@ -430,19 +426,11 @@ public final class PackGenerator {
             g.dispose();
             ImageIO.write(windows, "png", folder.resolve(vault ? "bank.png" : "windows.png").toFile());
         }
-        List<Map<Integer, String>> grown = List.of(
-                Map.of(4, "mycel/status", 20, "mycel/sense", 22, "mycel/whisper", 24, "mycel/mark", 38, "mycel/cough", 40, "mycel/memory",
-                        42, "mycel/network", 49, "mycel/close"),
-                Map.of(3, "mycel/memory", 4, "mycel/mark", 5, "mycel/network", 19, "mycel/whisper", 20, "mycel/death", 21, "mycel/joined",
-                        22, "mycel/mark_own", 23, "mycel/away", 49, "gui/back", 50, "gui/next"));
-        BufferedImage mycel = new BufferedImage(Terminal.WIDTH * scale * 2, Terminal.HEIGHT * scale, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage mycel = new BufferedImage(Terminal.WIDTH * scale, Terminal.HEIGHT * scale, BufferedImage.TYPE_INT_ARGB);
         Graphics2D m = mycel.createGraphics();
-        for (int i = 0; i < 2; i++) {
-            int left = i * Terminal.WIDTH * scale;
-            m.drawImage(Mycel.window(i == 1), left, 0, Terminal.WIDTH * scale, Terminal.HEIGHT * scale, null);
-            grown.get(i).forEach((slot, icon) -> icon(m, icons.get(icon), left + (Terminal.SIDE + 8 + slot % 9 * 18) * scale,
-                    (Terminal.TOP + 18 + slot / 9 * 18) * scale, 16 * scale, 0x9FE0FF));
-        }
+        m.drawImage(Mycel.window(), 0, 0, Terminal.WIDTH * scale, Terminal.HEIGHT * scale, null);
+        Map.of(20, "mycel/cough", 22, "mycel/whisper", 24, "mycel/sense", 49, "mycel/close").forEach((slot, icon) -> icon(m, icons.get(icon),
+                (Terminal.SIDE + 8 + slot % 9 * 18) * scale, (Terminal.TOP + 18 + slot / 9 * 18) * scale, 16 * scale, 0x9FE0FF));
         m.dispose();
         ImageIO.write(mycel, "png", folder.resolve("mycel.png").toFile());
         BufferedImage shared = new BufferedImage(Vault.WIDTH * scale * 2, Vault.HEIGHT * scale * 2, BufferedImage.TYPE_INT_ARGB);
@@ -452,7 +440,7 @@ public final class PackGenerator {
             int left = i % 2 * Vault.WIDTH * scale;
             int above = i / 2 * Vault.HEIGHT * scale;
             BufferedImage[] both = {vault ? Vault.window(THEMES[1]) : Terminal.window(THEMES[i == 0 ? 7 : 6], Terminal.Screen.MAIN),
-                    Mycel.growth(vault ? 3 : i + 1, vault)};
+                    Mycel.growth(vault ? Mycel.LEVELS : new int[] {1, 3, Mycel.LEVELS}[i], vault)};
             for (BufferedImage layer : both) {
                 o.drawImage(layer, left, above, layer.getWidth() * scale, layer.getHeight() * scale, null);
             }

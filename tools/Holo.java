@@ -115,6 +115,9 @@ final class Holo {
         }
         centered(font, "warning", warning(false), 0xE060);
         centered(font, "warning_hot", warning(true), 0xE061);
+        for (int i = 0; i < Gut.STEPS; i++) {
+            centered(font, "feeling_" + i, Gut.feeling(i), 0xE062 + i);
+        }
         BufferedImage letters = Hud.empty(Bank.CAPTION.length() * 5, 7);
         for (int i = 0; i < Bank.CAPTION.length(); i++) {
             Hud.mask(letters, i * 5, Hud.LETTERS.get(Bank.CAPTION.charAt(i)), 5);

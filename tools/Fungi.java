@@ -1,0 +1,230 @@
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Mushrooms for the edges of windows, all of the same kin and none like another: what grows on one window is taken from
+ * here only once. In the letters of {@link Mycel}; the light comes from the upper left.
+ */
+final class Fungi {
+
+    /** They stand on their last row. */
+    static final Map<String, String[]> ALL = Map.ofEntries(
+            Map.entry("parasol", new String[] {
+                    "......ooo......",
+                    "....oohsloo....",
+                    "..oohhllllmoo..",
+                    ".ohsslllllmmdo.",
+                    "ohlssllhsslmmdo",
+                    "olllllllsslmddo",
+                    "oGgGgGgGgGgGGoo",
+                    ".oo.oGkwkGo.oo.",
+                    "......kwfk.....",
+                    ".....kewfkk....",
+                    "......kwfk.....",
+                    ".....kwwfk.....",
+                    ".....kwefk.....",
+                    ".....kkkkk....."}),
+            Map.entry("bell", new String[] {
+                    "...oo.....",
+                    "..ohlo....",
+                    "..ohlmo...",
+                    ".ohsllmo..",
+                    ".ohsllmo..",
+                    ".ohlllmdo.",
+                    ".ohllsmdo.",
+                    "ohhlllmmdo",
+                    "ohlsllmmdo",
+                    "ohlllmmddo",
+                    "oGoGgGoGoo",
+                    ".o.kwfk.o.",
+                    "...kwfk...",
+                    "...kwfk...",
+                    "..kwwfk...",
+                    "..kkkkk..."}),
+            Map.entry("cup", new String[] {
+                    ".oooooooo...",
+                    "ohtttttthoo.",
+                    "ohGGttttGhmo",
+                    "olhhGGGhhmdo",
+                    ".olllhhlmdo.",
+                    ".oollllmmdo.",
+                    "..oolmmddo..",
+                    "....oddo....",
+                    "....kwfk....",
+                    "...kwwfk....",
+                    "...kwefk....",
+                    "...kkkkkk..."}),
+            Map.entry("morel", new String[] {
+                    "....ooo...",
+                    "...ohldo..",
+                    "..ohdlhmo.",
+                    "..oldhldo.",
+                    ".ohlldmldo",
+                    ".oldhllmdo",
+                    ".ohlldhmdo",
+                    ".oldhldmo.",
+                    "..ohldmdo.",
+                    "..oodmdo..",
+                    "...kwek...",
+                    "..kwwfk...",
+                    "..kwefk...",
+                    ".kwwefk...",
+                    ".kkkkkk..."}),
+            Map.entry("veiled", new String[] {
+                    "....ooooo....",
+                    "..oohhllmoo..",
+                    ".ohsslllmmdo.",
+                    ".ohslllsmmdo.",
+                    ".oGGGGGGGGGo.",
+                    "..oekwwfkeo..",
+                    "..e.ewwfe.e..",
+                    ".e.eewwfee.e.",
+                    ".ee.ewwfe.ee.",
+                    "e..eewwfee..e",
+                    "e.e.ewwfe.e.e",
+                    "....kwwfk....",
+                    "...kwwefk....",
+                    "...kkkkkk...."}),
+            Map.entry("twins", new String[] {
+                    "..ooo.........",
+                    ".ohslo........",
+                    "ohsllmo..ooo..",
+                    "ohlllmdoohslo.",
+                    "oGGgGGoohslmdo",
+                    "..kwk..ohllmdo",
+                    "..kwfk.oGgGGoo",
+                    "...kwfk..kwk..",
+                    "...kwfk.kwfk..",
+                    "....kwfkwfk...",
+                    "....kwwwwfk...",
+                    ".....kwwfk....",
+                    "....kwwefk....",
+                    "....kkkkkk...."}),
+            // small ones
+            Map.entry("dome", new String[] {
+                    "..ooo..",
+                    ".ohslo.",
+                    "ohsllmo",
+                    "ohllmdo",
+                    "oGgGGoo",
+                    "..kwfk.",
+                    "..kwfk.",
+                    "..kkkk."}),
+            Map.entry("pin", new String[] {
+                    ".ooo.",
+                    "ohlmo",
+                    "oGgGo",
+                    "..kwk",
+                    "..kwk",
+                    ".kwk.",
+                    ".kwk.",
+                    "kwfk.",
+                    "kkkk."}),
+            Map.entry("puff", new String[] {
+                    "..oooo..",
+                    ".ohslmo.",
+                    "ohslllmo",
+                    "ohllsmdo",
+                    "olslmmdo",
+                    ".olmmdo.",
+                    "..kkkk.."}),
+            Map.entry("cone", new String[] {
+                    "...oo.",
+                    "..ohmo",
+                    "..ohmo",
+                    ".ohlmo",
+                    ".ohsdo",
+                    "ohllmo",
+                    "oGgGGo",
+                    ".kwfk.",
+                    ".kwfk.",
+                    ".kkkk."}),
+            Map.entry("tilted", new String[] {
+                    "......oo.",
+                    "...ooohmo",
+                    ".oohhllmo",
+                    "ohsllsmdo",
+                    "olllmmdGo",
+                    ".oooGGko.",
+                    "...kwfk..",
+                    "..kwfk...",
+                    "..kkkk..."}),
+            Map.entry("sprouts", new String[] {
+                    "..oo......",
+                    ".ohmo..oo.",
+                    ".oGGo.ohmo",
+                    "..wk..oGGo",
+                    "o.wfk..wk.",
+                    "hmowfk.wk.",
+                    "GGo.kwkwk.",
+                    ".wkkkwwfk.",
+                    "..kkkkkk.."}),
+            Map.entry("coral", new String[] {
+                    "..o...o..",
+                    ".oho.oho.",
+                    ".ohooolmo",
+                    "ooholohmo",
+                    "ohohllmo.",
+                    "olhllmdo.",
+                    ".ollmdo..",
+                    "..olmo...",
+                    "..kkkk..."}),
+            Map.entry("saucer", new String[] {
+                    "oo.....oo",
+                    "ohttttthm",
+                    ".ohlslmdo",
+                    "..oollo..",
+                    "...kwk...",
+                    "...kwfk..",
+                    "...kkkk.."}),
+            // these stick out of a side: their first column is where they are rooted
+            Map.entry("tiers", new String[] {
+                    "oooo....",
+                    "hhllmo..",
+                    "lsllmdo.",
+                    "GgGgGGoo",
+                    "ooGGoo..",
+                    "hhlmmo..",
+                    "lslmdo..",
+                    "GgGGo...",
+                    "Goo....."}),
+            Map.entry("fan", new String[] {
+                    "..oo..",
+                    "oohhlo",
+                    "hlslmo",
+                    "lldmdo",
+                    "gGgGo.",
+                    "Goo..."}),
+            Map.entry("droop", new String[] {
+                    "ooo..",
+                    "hhlo.",
+                    "lslmo",
+                    "hlmdo",
+                    "slmdo",
+                    "GgGo.",
+                    "GGo..",
+                    "o...."}),
+            Map.entry("ribbed", new String[] {
+                    "ooooo..",
+                    "hthlmo.",
+                    "mdmdmdo",
+                    "hthlmdo",
+                    "gGgGoo.",
+                    "ooo...."}),
+            Map.entry("crumb", new String[] {
+                    "oo..",
+                    "hlo.",
+                    "lmdo",
+                    "GGo."}));
+
+    static {
+        ALL.forEach((name, rows) -> {
+            if (!List.of(rows).stream().allMatch(row -> row.length() == rows[0].length())) {
+                throw new IllegalStateException("rows of " + name + " are not of the same length");
+            }
+        });
+    }
+
+    private Fungi() {
+    }
+}

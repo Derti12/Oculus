@@ -830,7 +830,7 @@ final class Conversation {
         silence = this::spurn;
         choice = 0;
         scene = new GiftScene(plugin, player, figure, camera, skins, skins.ready(models) ? models : SkinLibrary.USUAL,
-                Memory.item(terms.gives().item()), stood, settings);
+                Memory.item(terms.gives().item()), stood, settings, workshop.hasImplant(player));
     }
 
     private void take(String id, Terms terms, Runnable then) {

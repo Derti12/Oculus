@@ -82,7 +82,7 @@ public record CoreSettings(
         }
 
         Map<String, Double> chances = new LinkedHashMap<>();
-        for (String cause : List.of("low-health", "storm", "nether")) {
+        for (String cause : List.of("low-health", "storm", "nether", "rain")) {
             chances.put(cause, reader.doubleIn(base + ".glitches.chance." + cause, 0.0, 0.0, 1.0));
         }
         Glitch glitch = new Glitch(

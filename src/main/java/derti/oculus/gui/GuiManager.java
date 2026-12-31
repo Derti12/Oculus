@@ -120,13 +120,33 @@ public final class GuiManager {
         }
         MainMenu menu = new MainMenu(this, player, animate);
         menu.render(player);
-        if (scene && projector != null && !projector.playing(player) && current(player) == null && projector.possible(player)) {
-            projector.begin(player, menu); // it opens the window itself
+        if (scene && beginScene(player, menu)) {
             return;
         }
         open(player, menu);
         play(player, settings().gui().openSound());
         load(player, menu);
+    }
+
+    /** @return false when the scene cannot be played now, or the player has a window already */
+    private boolean beginScene(Player player, OculusMenu menu) {
+        if (projector == null || projector.playing(player) || current(player) != null || !projector.possible(player)) {
+            return false;
+        }
+        projector.begin(player, menu); // it opens the window itself
+        return true;
+    }
+
+    /** Opens an already rendered menu beside the player where that is possible, otherwise like {@link #open}. */
+    public void openScene(Player player, OculusMenu menu) {
+        if (!beginScene(player, menu)) {
+            open(player, menu);
+        }
+    }
+
+    /** Whether the player can open the window of the mycelium. */
+    public boolean hasMycelium(Player player) {
+        return overgrowth != null && overgrowth.hasInterface(player);
     }
 
     /** The loading animation, for a menu that was made with one. Starts next tick; ends itself when it is done or closed. */

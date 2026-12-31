@@ -5,9 +5,11 @@ import derti.oculus.config.SoundSpec;
 import derti.oculus.gui.GuiManager;
 import derti.oculus.gui.OculusMenu;
 import derti.oculus.hud.ActionBar;
+import derti.oculus.hud.ResourcePackTracker;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Display;
@@ -27,6 +29,7 @@ final class PlusScene {
     private static final int WARM_UP = 3;
     /** The window lights the player. */
     private static final int GLOW = 11;
+    private static final Particle.DustOptions SPORES = new Particle.DustOptions(Color.fromRGB(0x7FE3FF), 0.5f);
 
     private final Player player;
     private final GuiManager gui;
@@ -39,6 +42,7 @@ final class PlusScene {
     private final FilmCamera camera;
     private final @Nullable Letterbox bars;
     private final PlusPath path;
+    private final @Nullable Onlookers onlookers;
     private final List<Runnable> afterwards = new ArrayList<>();
     /** The window that is opened first. */
     private final OculusMenu menu;
@@ -47,7 +51,7 @@ final class PlusScene {
 
     /** @param yaw where the player turns to */
     PlusScene(JavaPlugin plugin, Player player, OculusMenu menu, float yaw, PlusPath.Shot shot, GuiManager gui, SkinLibrary skins,
-              ActionBar actionBar, CameraPackets packets) {
+              ActionBar actionBar, CameraPackets packets, ResourcePackTracker packs, @Nullable PosePackets poses) {
         this.player = player;
         this.menu = menu;
         this.gui = gui;
@@ -68,9 +72,13 @@ final class PlusScene {
         place.setRotation(yaw, 0);
         stage = new Stage(plugin, player, place);
         String models = skins.wear(Conversation.skin(player));
-        stage.body(skins, skins.ready(models) ? models : SkinLibrary.USUAL);
-        int light = Math.max(GLOW, stood.getBlock().getLightFromBlocks());
-        stage.brightness(new Display.Brightness(Math.min(15, light), stood.getBlock().getLightFromSky()));
+        String worn = skins.ready(models) ? models : SkinLibrary.USUAL;
+        stage.body(skins, worn);
+        int near = stood.getBlock().getLightFromBlocks();
+        int sky = stood.getBlock().getLightFromSky();
+        stage.brightness(new Display.Brightness(Math.min(15, Math.max(GLOW, near)), sky));
+        onlookers = settings.others() && poses != null
+                ? new Onlookers(plugin, player, stood, skins, worn, packs, poses, new Display.Brightness(near, sky)) : null;
         camera = new FilmCamera(player, packets);
         bars = settings.bars() ? new Letterbox(player, actionBar) : null;
     }
@@ -116,7 +124,12 @@ final class PlusScene {
         afterwards.add(after);
         if (!leaving()) {
             path.go();
-            play(settings.close());
+            if (onlookers != null) {
+                onlookers.leave();
+            }
+            if (!menu.ofMycelium()) {
+                play(settings.close());
+            }
             shut();
         }
     }
@@ -139,6 +152,9 @@ final class PlusScene {
     boolean tick() {
         OculusMenu window = window();
         path.tick(window != null && window.ofMycelium());
+        if (onlookers != null) {
+            onlookers.tick();
+        }
         int age = path.age();
         if (age >= WARM_UP && age <= PlusPath.STILL + 1) {
             camera.move(stage.world(path.view()), age == WARM_UP);
@@ -157,13 +173,19 @@ final class PlusScene {
             actionBar.held(player, Component.empty());
         }
         if (age == PlusPath.TOUCHES) {
-            play(settings.touch());
-            player.spawnParticle(Particle.ELECTRIC_SPARK, stage.world(PlusPath.temple()), 7, 0.03, 0.03, 0.03, 0.12);
+            if (menu.ofMycelium()) { // no machine: its own sound was there already
+                player.spawnParticle(Particle.DUST, stage.world(PlusPath.temple()), 6, 0.04, 0.04, 0.04, 0, SPORES);
+            } else {
+                play(settings.touch());
+                player.spawnParticle(Particle.ELECTRIC_SPARK, stage.world(PlusPath.temple()), 7, 0.03, 0.03, 0.03, 0.12);
+            }
         }
         if (age == PlusPath.OPENS && !leaving()) {
             opened = true;
             player.openInventory(menu.getInventory());
-            play(gui.settings().gui().openSound());
+            if (!menu.ofMycelium()) {
+                play(gui.settings().gui().openSound());
+            }
             gui.load(player, menu);
         } else if (opened && window == null && !leaving()) { // the player has closed it
             leave(() -> { });
@@ -211,5 +233,8 @@ final class PlusScene {
             player.sendActionBar(Component.empty());
         }
         stage.clear();
+        if (onlookers != null) {
+            onlookers.close(); // after the hand has got back what it held
+        }
     }
 }

@@ -142,6 +142,8 @@ gui:
       enabled: true
       # Чёрные полосы сверху и снизу, как в кино.
       black-bars: true
+      # Игроки рядом видят, что он стоит с рукой у виска. Окно видит только он сам, ударить его можно как обычно.
+      others-see-pose: true
       touch-sound: { key: "minecraft:block.amethyst_block.resonate", volume: 0.7, pitch: 1.7 }
       close-sound: { key: "minecraft:block.beacon.deactivate", volume: 0.25, pitch: 1.9 }
 
@@ -1133,6 +1135,8 @@ core:
       low-health: 0.5
       storm: 0.12
       nether: 0.06
+      # Обычный дождь: только под открытым небом, не в снегу и не в пустыне.
+      rain: 0.03
     duration-ticks: 8
     # Эффект из ресурспака Oculus; игроки без пака его не получают.
     post-effect: "oculus:glitch"
@@ -1365,7 +1369,7 @@ mycelium:
     signs-minutes: 60
     # Открывается интерфейс (6 часов).
     bloom-minutes: 360
-    # Чутьё дальше, меток вдвое больше (3 дня).
+    # Чутьё вдвое дальше (3 дня).
     deep-minutes: 4320
   # Если у заразившегося стоит имплант, тот борется.
   implant:
@@ -1427,8 +1431,16 @@ mycelium:
     # Раз в сколько секунд мицелий напоминает о себе.
     min-interval-seconds: 240
     max-interval-seconds: 900
-    # Минус мицелия: если симптом застал игрока под открытым солнцем, он кашляет, и это слышно рядом. Никого не заражает.
+    # Минус мицелия: на солнце заражённый кашляет и чихает. Это видят и слышат все рядом. Никого не заражает.
+    # Работает со стадии signs, под открытым небом в ясный день; тень, дождь и настойка помогают.
     sun-cough: true
+    sun:
+      # Через сколько секунд на солнце в первый раз и раз в сколько секунд потом.
+      after-seconds: 12
+      min-interval-seconds: 35
+      max-interval-seconds: 90
+      # В скольких случаях из ста это чих, а не кашель.
+      sneeze-chance: 40
     # Строка над панелью быстрого доступа, её видит только сам игрок.
     whispers:
       - "<#7F9FD0><i>…ты слышишь?..</i></#7F9FD0>"
@@ -1438,12 +1450,18 @@ mycelium:
       - "<#7F9FD0><i>…мы помним твоё имя…</i></#7F9FD0>"
       - "<#7F9FD0><i>…это была не твоя мысль…</i></#7F9FD0>"
       - "<#7F9FD0><i>…поделись едой…</i></#7F9FD0>"
+  # Плюс мицелия: в пещерах и ночью заражённый бодрее (со стадии signs, без настойки).
+  dark:
+    enabled: true
+    # На сколько процентов быстрее ходит и на сколько медленнее голодает.
+    speed-percent: 6
+    hunger-percent: 25
   # Нити к другим заражённым. range — блоков, на последней стадии вдвое дальше.
   sense: { food: 3, range: 300, seconds: 12, cooldown-seconds: 45 }
   # Слова, которые слышат все заражённые. length — сколько знаков, от 10 до 250.
   whisper: { food: 1, length: 100, cooldown-seconds: 10 }
-  # Слова, которые остаются на месте. limit — сколько у одного игрока, days — сколько дней живут, range — откуда видны.
-  marks: { food: 2, limit: 3, length: 40, days: 7, range: 32 }
+  # Слова, оставленные в мире. С версии 1.25.0 новых сделать нельзя, старые видны, пока не увянут (days), с range блоков.
+  marks: { days: 7, range: 32 }
   # Кашель на еду в руке: Shift + клавиша смены рук (F) или кнопка. Рядом его слышно, но на что — не видно.
   cough: { food: 4, cooldown-seconds: 600 }
   # Сколько событий помнит общая память.
@@ -1645,8 +1663,8 @@ mycelium:
     bloom:   { key: "minecraft:block.sculk_catalyst.bloom",    volume: 1.0,  pitch: 0.6 }
     sense:   { key: "minecraft:block.sculk_sensor.clicking_stop", volume: 0.8, pitch: 0.6 }
     whisper: { key: "minecraft:block.sculk.spread",            volume: 0.7,  pitch: 1.4 }
-    mark:    { key: "minecraft:block.nylium.place",            volume: 0.8,  pitch: 0.8 }
     cough:   { key: "minecraft:entity.panda.sneeze",           volume: 0.7,  pitch: 0.7 }
+    sneeze:  { key: "minecraft:entity.panda.sneeze",           volume: 1.0,  pitch: 1.05 }
     calm:    { key: "minecraft:block.amethyst_block.chime",    volume: 0.8,  pitch: 0.7 }
     # Сон: темнота, огонёк вдали, пролёт, остановка у лица, голос, выбор вопроса, гриб трясётся, тень толкает, сердце.
     dream-fall:   { key: "minecraft:ambient.warped_forest.mood", volume: 1.0, pitch: 0.5 }
@@ -1672,21 +1690,9 @@ mycelium:
       primary: "#9FE0FF"
       secondary: "#7F9FD0"
       muted: "#50629A"
-    titles:
-      # Цвет даёт сам плагин: с паком colors.primary, без пака обычный тёмный.
-      main: "ГРИБНИЦА"
-      memory: "Общая память"
-      marks: "Метки"
-      network: "Мы"
+    # Цвет даёт сам плагин: с паком colors.primary, без пака обычный тёмный. <percent> — сколько тела занял мицелий.
+    title: "ГРИБНИЦА <percent>%"
     icons:
-      status:
-        material: WARPED_FUNGUS
-        item-model: "oculus:mycel/status"
-        name: "<white><stage></white>"
-        lore:
-          - "<white><full></white><dark_gray><rest></dark_gray> <gray><percent>%</gray>"
-          - "<gray>Проросло через тебя </gray><dark_gray>›</dark_gray> <white><spread></white>"
-          - "<light>"
       sense:
         material: SCULK_SENSOR
         item-model: "oculus:mycel/sense"
@@ -1701,93 +1707,19 @@ mycelium:
         lore:
           - "<gray>Слова, которые услышат все мы.</gray>"
           - "<gray>Сытость </gray><dark_gray>›</dark_gray> <white><food></white>"
-      mark:
-        material: SPORE_BLOSSOM
-        item-model: "oculus:mycel/mark"
-        name: "<white>Метка</white>"
-        lore:
-          - "<gray>Слова останутся там, где ты стоишь.</gray>"
-          - "<gray>Увидят только свои.</gray>"
-          - "<gray>Сытость </gray><dark_gray>›</dark_gray> <white><food></white>"
       cough:
         material: COOKED_BEEF
         item-model: "oculus:mycel/cough"
-        name: "<white>Кашель</white>"
+        name: "<white>Заражение еды</white>"
         lore:
-          - "<gray>На еду, что у тебя в руке.</gray>"
+          - "<gray>Кашлянуть на еду, что у тебя в руке.</gray>"
           - "<gray>Кто её съест, ничего не заметит.</gray>"
           - "<gray>Без окна </gray><dark_gray>›</dark_gray> <white>Shift + F</white>"
           - "<gray>Сытость </gray><dark_gray>›</dark_gray> <white><food></white>"
-      memory:
-        material: WARPED_NYLIUM
-        item-model: "oculus:mycel/memory"
-        name: "<white>Общая память</white>"
-        lore:
-          - "<gray>Воспоминаний </gray><dark_gray>›</dark_gray> <white><count></white>"
-          - "<gray>Меток </gray><dark_gray>›</dark_gray> <white><marks></white>"
-      network:
-        material: WARPED_ROOTS
-        item-model: "oculus:mycel/network"
-        name: "<white>Мы</white>"
-        lore:
-          - "<gray>Нас </gray><dark_gray>›</dark_gray> <white><count></white>"
-          - "<gray>Не спят сейчас </gray><dark_gray>›</dark_gray> <white><online></white>"
       close:
         material: GRAY_DYE
         item-model: "oculus:mycel/close"
         name: "<gray>Замолчать</gray>"
-      entry-whisper:
-        material: GLOW_INK_SAC
-        item-model: "oculus:mycel/whisper"
-        name: "<white><player></white>"
-        lore:
-          - "<gray>«<text>»</gray>"
-          - "<dark_gray><ago></dark_gray>"
-      entry-death:
-        material: BONE
-        item-model: "oculus:mycel/death"
-        name: "<white><player></white> <gray>умолкает</gray>"
-        lore:
-          - "<gray><text></gray>"
-          - "<dark_gray><ago></dark_gray>"
-      entry-joined:
-        material: WARPED_ROOTS
-        item-model: "oculus:mycel/joined"
-        name: "<white><player></white> <gray>теперь с нами</gray>"
-        lore:
-          - "<dark_gray><ago></dark_gray>"
-      entry-mark:
-        material: SPORE_BLOSSOM
-        item-model: "oculus:mycel/mark"
-        name: "<white>«<text>»</white>"
-        lore:
-          - "<gray><player></gray>"
-          - "<gray><place></gray>"
-          - "<dark_gray><ago></dark_gray>"
-      entry-mark-own:
-        material: SPORE_BLOSSOM
-        glint: true
-        item-model: "oculus:mycel/mark_own"
-        name: "<white>«<text>»</white>"
-        lore:
-          - "<gray>Твоя метка</gray>"
-          - "<gray><place></gray>"
-          - "<dark_gray><ago> ⁄⁄ нажми, чтобы стереть</dark_gray>"
-      # Тот, кто в сети: его голова.
-      member:
-        material: PLAYER_HEAD
-        name: "<white><player></white>"
-        lore:
-          - "<gray>Проросло через него </gray><dark_gray>›</dark_gray> <white><spread></white>"
-          - "<dark_gray>носит в себе: <ago></dark_gray>"
-      member-away:
-        material: BROWN_MUSHROOM
-        item-model: "oculus:mycel/away"
-        name: "<gray><player></gray>"
-        lore:
-          - "<dark_gray>спит</dark_gray>"
-          - "<gray>Проросло через него </gray><dark_gray>›</dark_gray> <white><spread></white>"
-          - "<dark_gray>носит в себе: <ago></dark_gray>"
       # В главном меню Oculus у того, в ком живут и имплант, и мицелий: вход в грибницу и приложение, закрытое грибами.
       tile:
         material: WARPED_FUNGUS
@@ -1803,10 +1735,6 @@ mycelium:
         lore:
           - "<gray>Под грибами </gray><dark_gray>›</dark_gray> <app>"
           - "<#7F9FD0>Нажми и потяни, чтобы оторвать.</#7F9FD0>"
-      empty:
-        material: LIGHT_GRAY_DYE
-        item-model: "oculus:mycel/empty"
-        name: "<gray>Здесь пока тихо</gray>"
 
 # ── Досье-голограмма ─────────────────────────────────────────────
 # Присев (Shift), игрок нажимает ПКМ по владельцу импланта — из того вылетает голограмма с досье.
@@ -2471,11 +2399,16 @@ npc:
       title: "МИЦЕЛИЙ УДАЛЁН"
       lines:
         - "В теле снова только вы. Со счёта списано <price>."
-    # Висит перед глазами, когда торговец протягивает синий гриб. Одна строка. Пустой title — без предупреждения.
+    # Имплант показывает это перед глазами, когда торговец протягивает синий гриб. Одна строка. Пустой title — без предупреждения.
     mutation:
       title: "ВНИМАНИЕ"
       lines:
         - "Еда содержит иные мутации"
+    # То же для игрока без импланта: никакой техники, только дурное предчувствие.
+    instinct:
+      title: "Что-то не так…"
+      lines:
+        - "Оно дышит. И смотрит в ответ."
   sounds:
     # Щелчки, пока появляются буквы.
     voice:     { key: "minecraft:block.note_block.hat",       volume: 0.25, pitch: 0.7 }
@@ -2510,6 +2443,8 @@ npc:
       shine:   { key: "minecraft:block.amethyst_block.chime",  volume: 0.8,  pitch: 0.6 }
       heart:   { key: "minecraft:entity.warden.heartbeat",     volume: 0.5,  pitch: 0.8 }
       warning: { key: "minecraft:block.note_block.bit",        volume: 0.7,  pitch: 0.6 }
+      # Вместо warning у игрока без импланта.
+      feeling: { key: "minecraft:entity.warden.nearby_closer", volume: 0.7,  pitch: 0.7 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы
@@ -2785,15 +2720,13 @@ messages:
   # Над панелью быстрого доступа: корни накормили; кашель на солнце.
   mycelium-fed: "<#7F9FD0>Корни делятся с тобой.</#7F9FD0>"
   mycelium-sun-cough: "<#FFC46B>Солнце жжёт. Ты кашляешь.</#FFC46B>"
+  mycelium-sun-sneeze: "<#FFC46B>Солнце щекочет в носу. Ты чихаешь.</#FFC46B>"
+  mycelium-brisk: "<#7F9FD0>Темно. Дышится легко.</#7F9FD0>"
   mycelium-gone: "<#7F9FD0><i>Стало очень тихо. В тебе снова только ты.</i></#7F9FD0>"
   # Стадии
   mycelium-signs: "<#63B5EC>❀</#63B5EC> <#7F9FD0><i>Во рту привкус земли, а в голове чей-то шёпот. Откуда-то ты знаешь, как сварить настойку, чтобы он замолчал.</i></#7F9FD0>"
   mycelium-bloom: "<#63B5EC>❀</#63B5EC> <#9FE0FF>Мы проросли.</#9FE0FF> <#7F9FD0>Теперь ты слышишь нас, а мы тебя:</#7F9FD0> <#9FE0FF><click:run_command:'/mycelium'><hover:show_text:'<#7F9FD0>Прислушаться'>/mycelium</hover></click></#9FE0FF>"
-  mycelium-deep: "<#63B5EC>❀</#63B5EC> <#9FE0FF>Корни ушли глубоко.</#9FE0FF> <#7F9FD0>Ты чувствуешь своих вдвое дальше и можешь оставить больше меток.</#7F9FD0>"
-  mycelium-stage-bloom: "Цветение"
-  mycelium-stage-deep: "Глубокие корни"
-  mycelium-light-shade: "<gray>Здесь тень, и нам хорошо.</gray>"
-  mycelium-light-sun: "<#FFC46B>Солнце жжёт: всё стоит дороже.</#FFC46B>"
+  mycelium-deep: "<#63B5EC>❀</#63B5EC> <#9FE0FF>Корни ушли глубоко.</#9FE0FF> <#7F9FD0>Ты чувствуешь своих вдвое дальше.</#7F9FD0>"
   # Настойка
   mycelium-calmed: "<#FFC46B>Шёпот стихает.</#FFC46B> <#7F9FD0>Тишина продлится</#7F9FD0> <#9FE0FF><left></#9FE0FF><#7F9FD0>.</#7F9FD0>"
   mycelium-calm-nothing: "<gray>Сладко и горько. Больше ничего не происходит.</gray>"
@@ -2810,10 +2743,6 @@ messages:
   mycelium-whisper-unclear: "<#7F9FD0><i>…кто-то шепчет, но слов не разобрать…</i></#7F9FD0>"
   mycelium-joined: "<#63B5EC>❀</#63B5EC> <#9FE0FF><player></#9FE0FF> <#7F9FD0>теперь с нами.</#7F9FD0>"
   mycelium-died: "<#63B5EC>❀</#63B5EC> <#9FE0FF><player></#9FE0FF> <#7F9FD0>умолкает</#7F9FD0> <#50629A>⁄⁄ <place></#50629A>"
-  # Метки
-  mycelium-ask-mark: "<#63B5EC>❀</#63B5EC> <#9FE0FF>Что здесь оставить?</#9FE0FF> <#7F9FD0>Напиши в чат, до <max> знаков.</#7F9FD0>"
-  mycelium-marked: "<#63B5EC>❀</#63B5EC> <#9FE0FF>Метка проросла.</#9FE0FF> <#7F9FD0>Дней до увядания: <days>.</#7F9FD0>"
-  mycelium-marks-full: "<#7F9FD0>Больше меток тебе не удержать, их уже <max>. Старую можно стереть в грибнице.</#7F9FD0>"
   mycelium-too-long: "<#7F9FD0>Нужно от 1 до <max> знаков. Попробуй ещё раз.</#7F9FD0>"
   # Кашель. Второе и третье — над панелью быстрого доступа.
   mycelium-cough-food: "<#7F9FD0>Возьми в руку обычную еду.</#7F9FD0>"

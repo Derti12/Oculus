@@ -3,6 +3,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
@@ -22,6 +23,11 @@ final class Mycel {
     /** From the darkest to the light of a thread. */
     private static final int[] RAMP = {0x050818, 0x0A1030, 0x101A45, 0x17275C, 0x1F3A7C, 0x2A57A6, 0x3C82CF, 0x63B5EC, 0xA6E6FF, 0xE9FBFF};
 
+    /** Letters of a cap in place of the usual ones: they are all blue, but not the same blue. */
+    private static final String BLUE = "ohlmdst";
+    private static final String TEAL = "EHLMDST";
+    private static final String INDIGO = "FRNUOYT";
+
     /** Drawings of 16x16 the vanilla way: few flat shades, a dark outline of the same color, light from the upper left. */
     private static final Map<Character, Integer> COLORS = new HashMap<>();
 
@@ -34,6 +40,8 @@ final class Mycel {
         colors("1234", 0x0E4A55, 0x17808C, 0x2FC4C4, 0x9CF5E8);
         colors("5678", 0x3A1A66, 0x6A36B8, 0xA066F0, 0xDCC2FF);
         colors("jirqp", 0x2C3142, 0x525A70, 0x747C92, 0x9AA2B5, 0xC9CED9); // a cap that is far away
+        colors("EHLMDST", 0x0D3548, 0x9AF0EC, 0x4CD0D2, 0x259DAE, 0x176C82, 0xEAFFFB, 0xB4F4EE); // caps that are a little green
+        colors("FRNUOY", 0x1D1550, 0xBDB2FF, 0x8A7DF7, 0x6250D6, 0x43359E, 0xF0ECFF); // and a little violet
         colors("PQn9", 0xF2E6C4, 0xD6C294, 0x0A1030, 0x3C82CF);
     }
 
@@ -210,12 +218,13 @@ final class Mycel {
     private static final int DOWN = 220;
 
     static {
-        // A big one and two small ones on one tile.
+        // A big one and two small ones of another kind on one tile.
         char[][] grid = Arrays.stream(MUSHROOM).map(String::toCharArray).toArray(char[][]::new);
-        int[][] places = {{16 - SMALL[0].length(), 8}, {0, 8}};
+        String[][] beside = {Fungi.ALL.get("puff"), Fungi.ALL.get("cone")};
+        int[][] places = {{8, 9}, {0, 6}};
         for (int which = 0; which < places.length; which++) {
-            for (int y = 0; y < SMALL.length; y++) {
-                String row = which == 1 ? new StringBuilder(other(SMALL[y], "hldmwf", "dmhlfw")).reverse().toString() : SMALL[y];
+            for (int y = 0; y < beside[which].length; y++) {
+                String row = which == 1 ? new StringBuilder(other(beside[which][y], "hldmwf", "dmhlfw")).reverse().toString() : other(beside[which][y], BLUE, TEAL);
                 for (int x = 0; x < row.length(); x++) {
                     if (row.charAt(x) != '.') {
                         grid[places[which][1] + y][places[which][0] + x] = row.charAt(x);
@@ -289,80 +298,212 @@ final class Mycel {
         image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
     }
 
+    /** How far it can have grown on the windows of an implant. */
+    static final int LEVELS = 5;
+
+    /** Of a root: its seed, where it begins, ends and passes, how thick it is there and from which level to which it grows. */
+    private record Root(int seed, double thick, int from, int until, double... way) {
+    }
+
+    /** One of {@link Fungi}. @param x,y the middle of its foot; for those of a side where it is rooted */
+    private record Sprout(String name, int x, int y, boolean mirrored, int from, String hue) {
+    }
+
     /**
-     * What has grown on the casing of a terminal or of the bank when an implant and the mycelium share a head. It keeps
-     * off the slots, the title and the numbers of the bank.
+     * What has grown on the casing of a terminal or of the bank when an implant and the mycelium share a head. Every level
+     * goes on where the one before it has ended. It keeps off the title, the numbers of the bank and most of the slots.
      *
-     * @param level 1 a little, 3 everywhere
+     * @param level 1 a little, {@link #LEVELS} everywhere
      */
     static BufferedImage growth(int level, boolean bank) {
         Mycel m = bank ? new Mycel(63, Vault.SIDE, Vault.TOP, Vault.WIDTH, Vault.HEIGHT) : new Mycel(29);
-        int west = -m.side + 3;
-        int east = 172 + m.side;
-        int north = -m.top + 3;
-        int foot = 130; // the casing; under it is only the narrow tray of the inventory
-        m.thread(west, foot, west + 3, 62, 6, true, west, -1);
-        m.thread(west + 3, 118, west + 1, 84, 5, false, west, -1);
-        m.thread(east, foot, east - 3, 92, 6, true, 178, east);
-        m.grow(SHELF, west - 3, 72, true);
-        m.grow(SHELF, west - 3, 81, true);
-        m.grow(SHELF, east - 4, 108, false);
-        m.grow(SMALL, east - 16, north - 3, false);
-        if (level > 1) {
-            m.thread(west + 3, 62, west + 4, north + 2, 6, true, west, -1);
-            m.thread(west + 4, north + 2, 50, north + 1, 5, false, west, 80);
-            m.thread(east - 3, 92, east - 2, 24, 6, false, 178, east);
-            m.thread(west, foot, 40, 122, 5, false, west, 2);
-            m.grow(SMALL, west - 2, north - 3, true);
-            m.grow(SMALL, west + 7, north, false);
-            m.grow(SMALL, west - 1, 122, true);
-            m.grow(SHELF, east - 4, 60, false);
-            m.grow(SHELF, east - 4, 68, false);
+        int west = -m.side + 5;
+        int east = 170 + m.side;
+        int north = -m.top + 4;
+        int glass = bank ? Vault.GLASS_TOP + 1 : 16;
+        int foot = 133;
+        List<Root> roots = List.of(
+                // Up from the lower corners.
+                new Root(3, 3.1, 1, 4, west - 2, foot, west + 2, 96, west - 1, 58, west + 2, 22, west + 1, north + 3),
+                new Root(8, 2.1, 1, 3, west + 3, foot + 2, west + 6, 112, west + 3, 84, west + 7, 60),
+                new Root(5, 2.7, 1, 4, east + 2, foot, east - 2, 104, east + 1, 70, east - 1, 34, east, north + 6),
+                new Root(9, 1.8, 2, 4, east - 4, foot + 1, east - 7, 118, east - 4, 96),
+                // Along the upper edge, up to the name.
+                new Root(12, 2.3, 3, 5, west + 1, north + 3, west + 26, north, west + 52, north + 3, 62, north),
+                new Root(15, 2.2, 4, 5, east, north + 5, east - 24, north, 124, north + 3),
+                // Along the lower one.
+                new Root(18, 2.4, 2, 4, west, foot, west + 18, foot - 7, west + 34, foot - 9, 44, foot - 10),
+                new Root(21, 2.0, 4, 5, east, foot, east - 16, foot - 9, 150, foot - 10),
+                // Down into the picture, and around the tray.
+                new Root(26, 1.5, 4, 5, west + 22, north, 8, glass - 5, 6, glass + 12, 4, glass + 30),
+                new Root(27, 1.2, 5, 5, 30, north + 1, 33, glass - 3, 31, glass + 12),
+                new Root(31, 2.2, 4, 5, 0, foot, 3, 160, 1, 190, 4, 218),
+                new Root(33, 1.9, 5, 5, 2, 214, 24, 219, 60, 217, 84, 220),
+                new Root(36, 2.0, 5, 5, 174, foot, 172, 164, 174, 196, 170, 219));
+        for (Root root : roots) {
+            if (level >= root.from()) {
+                double part = root.until() == root.from() ? 1 : 0.42 + 0.58 * (level - root.from()) / (root.until() - root.from());
+                new Branch(root.seed()).grow(m, root.way(), root.thick(), Math.min(1, part));
+            }
         }
-        if (level > 2) {
-            m.thread(122, north + 1, east - 8, north + 2, 6, false, west, east);
-            m.thread(3, 4, 3, 60, 5, false, 2, 5);
-            m.thread(3, 138, 3, 214, 6, false, 2, 5);
-            m.thread(3, 214, 60, 219, 5, false, 2, 70);
-            m.thread(172, 150, 172, 216, 5, false, 170, 174);
-            m.grow(MUSHROOM, east - 26, north - 3, true);
-            m.grow(MUSHROOM, west - 1, 118, true);
-            m.grow(SMALL, west + 18, north - 2, true);
-            m.grow(SMALL, -1, 206, true);
-            m.grow(SMALL, 169, 208, false);
-            m.grow(SHELF, 0, 160, true);
-            m.grow(SHELF, 172, 178, false);
-            m.grow(SHELF, west - 3, 34, true);
-            m.grow(SHELF, west - 3, 104, true);
-            m.grow(SHELF, east - 4, 34, false);
-            m.grow(SMALL, east - 10, 122, false);
+        List<Sprout> sprouts = List.of(
+                new Sprout("dome", west + 4, foot + 3, false, 1, BLUE), new Sprout("crumb", west - 5, 104, true, 1, TEAL), new Sprout("pin", east - 2, foot + 3, false, 1, INDIGO),
+                new Sprout("fan", west - 5, 80, true, 2, BLUE), new Sprout("droop", east + 1, 92, false, 2, BLUE), new Sprout("cone", east - 11, foot + 3, false, 2, TEAL),
+                new Sprout("bell", west + 13, foot + 3, false, 3, INDIGO), new Sprout("tiers", east + 1, 56, false, 3, TEAL), new Sprout("saucer", west + 18, north + 4, false, 3, BLUE),
+                new Sprout("veiled", west + 4, north + 11, false, 4, BLUE), new Sprout("sprouts", east - 21, foot + 3, true, 4, BLUE), new Sprout("ribbed", west - 5, 42, true, 4, INDIGO),
+                new Sprout("tilted", east - 18, north + 5, true, 4, INDIGO),
+                new Sprout("parasol", east - 3, north + 12, true, 5, BLUE), new Sprout("coral", west + 34, north + 5, false, 5, TEAL), new Sprout("morel", 1, 214, false, 5, INDIGO),
+                new Sprout("puff", 173, 186, false, 5, TEAL), new Sprout("cup", 171, 223, true, 5, BLUE));
+        for (Sprout each : sprouts) {
+            if (level >= each.from()) {
+                m.sprout(each);
+            }
         }
         Hud.keepWidth(m.image, m.image.getWidth() - 1);
         return m.image;
     }
 
-    static BufferedImage window(boolean list) {
-        Mycel m = new Mycel(list ? 41 : 17);
+    private void sprout(Sprout each) {
+        String[] drawing = Arrays.stream(Fungi.ALL.get(each.name())).map(row -> other(row, BLUE, each.hue())).toArray(String[]::new);
+        boolean side = List.of("tiers", "fan", "droop", "ribbed", "crumb").contains(each.name());
+        int wide = drawing[0].length();
+        int x = side ? each.mirrored() ? each.x() : each.x() - 1 : each.x() - wide / 2;
+        int y = side ? each.y() : each.y() - drawing.length;
+        // Not over the edge of the picture.
+        x = Math.clamp(x, -this.side, image.getWidth() - this.side - wide);
+        y = Math.clamp(y, -top, image.getHeight() - top - drawing.length);
+        grow(drawing, x, y, each.mirrored());
+    }
+
+    /** A root with bark: it becomes thinner, bends, throws out side roots and hairs. The same seed grows the same way. */
+    private static final class Branch {
+
+        private record Dot(double x, double y, double radius, int step) {
+        }
+
+        private final Random random;
+        private final List<Dot> dots = new java.util.ArrayList<>();
+        private final List<double[]> hairs = new java.util.ArrayList<>();
+
+        private Branch(int seed) {
+            random = new Random(seed * 7919L);
+        }
+
+        /** @param way x and y in turn @param part how much of its length is there, from 0 to 1 */
+        private void grow(Mycel m, double[] way, double thick, double part) {
+            double length = 0;
+            for (int i = 2; i < way.length; i += 2) {
+                length += Math.hypot(way[i] - way[i - 2], way[i + 1] - way[i - 1]);
+            }
+            double a = random.nextDouble() * 6;
+            double b = random.nextDouble() * 6;
+            double gone = 0;
+            double nextFork = 9 + random.nextInt(8);
+            int fork = random.nextInt(2);
+            for (int i = 2; i < way.length; i += 2) {
+                double piece = Math.hypot(way[i] - way[i - 2], way[i + 1] - way[i - 1]);
+                for (double t = 0; t < piece; t += 0.5) {
+                    double here = gone + t;
+                    double u = t / piece;
+                    double smooth = u * u * (3 - 2 * u);
+                    double x = way[i - 2] + (way[i] - way[i - 2]) * (Math.abs(way[i] - way[i - 2]) > piece * 0.7 ? u : smooth);
+                    double y = way[i - 1] + (way[i + 1] - way[i - 1]) * (Math.abs(way[i + 1] - way[i - 1]) > piece * 0.7 ? u : smooth);
+                    double sway = 1.5 * Math.sin(here / 7.5 + a) + 0.7 * Math.sin(here / 3.1 + b);
+                    double angle = Math.atan2(way[i + 1] - way[i - 1], way[i] - way[i - 2]);
+                    x -= Math.sin(angle) * sway;
+                    y += Math.cos(angle) * sway;
+                    double left = 1 - here / Math.max(1, length * part); // the tip is always thin
+                    if (left <= 0) {
+                        paint(m);
+                        return;
+                    }
+                    double radius = thick * Math.min(1, 0.32 + 1.5 * left) * (1 - 0.35 * here / length) * (1 + 0.12 * Math.sin(here / 2.3 + b)) / 2;
+                    dots.add(new Dot(x, y, radius, dots.size()));
+                    if (here > nextFork) {
+                        nextFork += 9 + random.nextInt(11);
+                        fork++;
+                        double side = angle + (fork % 2 == 0 ? 1 : -1) * (0.5 + random.nextDouble() * 0.6);
+                        aside(x, y, side, Math.max(0.7, radius * 1.25), 6 + random.nextInt(9), left);
+                    }
+                }
+                gone += piece;
+            }
+            paint(m);
+        }
+
+        /** A side root that curls. */
+        private void aside(double x, double y, double angle, double thick, double length, double left) {
+            double curl = (random.nextDouble() - 0.5) * 0.24;
+            double hair = random.nextDouble();
+            double real = length * Math.min(1, 0.4 + 2 * left);
+            for (double gone = 0; gone < real; gone += 0.5) {
+                angle += curl + 0.05 * Math.sin(gone);
+                x += Math.cos(angle) * 0.5;
+                y += Math.sin(angle) * 0.5;
+                dots.add(new Dot(x, y, thick * (1 - 0.8 * gone / real) / 2, dots.size()));
+                if (hair < 0.6 && Math.abs(gone - real * 0.5) < 0.3) {
+                    double off = angle + (hair < 0.3 ? 0.9 : -0.9);
+                    hairs.add(new double[] {x, y, x + Math.cos(off) * 4, y + Math.sin(off) * 4});
+                }
+            }
+        }
+
+        private void paint(Mycel m) {
+            for (double[] hair : hairs) {
+                for (double t = 0; t <= 1; t += 0.2) {
+                    m.tone((int) Math.round(hair[0] + (hair[2] - hair[0]) * t), (int) Math.round(hair[1] + (hair[3] - hair[1]) * t), t < 0.7 ? 3 : 2);
+                }
+            }
+            for (Dot dot : dots) { // the dark line around all of it, and then all of it: where roots meet there is no line
+                stamp(dot, dot.radius() + 1.05, (x, y) -> m.tone(x, y, 0));
+            }
+            Map<Long, double[]> nearest = new HashMap<>(); // of every pixel: how far, and which dot
+            for (int i = 0; i < dots.size(); i++) {
+                Dot dot = dots.get(i);
+                int which = i;
+                stamp(dot, dot.radius(), (x, y) -> nearest.merge((long) x << 32 | y & 0xFFFFFFFFL,
+                        new double[] {Math.hypot(x - dot.x(), y - dot.y()) - dot.radius(), which}, (a, b) -> a[0] <= b[0] ? a : b));
+            }
+            nearest.forEach((place, best) -> {
+                Dot dot = dots.get((int) best[1]);
+                int x = (int) (place >> 32);
+                int y = place.intValue();
+                double lit = dot.x() - x + dot.y() - y;
+                int ring = dot.step() % 13 == 0 ? -1 : 0;
+                m.tone(x, y, dot.radius() < 0.6 ? 4 + (dot.step() % 9 == 0 ? 2 : 0) : (lit > 0.45 ? 7 : lit > -0.55 ? 5 : 3) + ring);
+            });
+        }
+
+        private static void stamp(Dot dot, double radius, java.util.function.BiConsumer<Integer, Integer> paint) {
+            int middleX = (int) Math.round(dot.x());
+            int middleY = (int) Math.round(dot.y());
+            int reach = (int) Math.ceil(radius);
+            for (int y = middleY - reach; y <= middleY + reach; y++) {
+                for (int x = middleX - reach; x <= middleX + reach; x++) {
+                    if (x == middleX && y == middleY || Math.hypot(x - dot.x(), y - dot.y()) <= radius) {
+                        paint.accept(x, y);
+                    }
+                }
+            }
+        }
+    }
+
+    static BufferedImage window() {
+        Mycel m = new Mycel(17);
         m.body();
         m.chamber();
-        m.grow(SMALL, 135, 2, true);
-        m.grow(SMALL, 165, 1, false);
-        m.grow(MUSHROOM, 145, -9, false);
-        m.grow(SMALL, 174, 4, false);
-        m.grow(SMALL, -7, -2, true);
-        m.grow(SMALL, -13, 4, true);
-        if (list) {
-            m.list();
-        } else {
-            m.main();
-        }
+        m.main();
         m.inventory();
-        m.grow(SHELF, LEFT - 3, 58, true);
-        m.grow(SHELF, LEFT - 3, 66, true);
-        m.grow(SHELF, RIGHT - 1, 84, false);
-        m.grow(SHELF, RIGHT - 1, 92, false);
-        m.grow(SHELF, LEFT - 3, 168, true);
-        m.grow(SHELF, RIGHT - 1, 40, false);
+        // Another one in every place.
+        for (Sprout each : List.of(new Sprout("parasol", 152, 5, false, 0, BLUE), new Sprout("cone", 136, 4, true, 0, TEAL), new Sprout("dome", 169, 4, false, 0, INDIGO),
+                new Sprout("bell", 2, 6, false, 0, INDIGO), new Sprout("pin", -8, 9, true, 0, BLUE), new Sprout("sprouts", 14, 4, false, 0, TEAL),
+                new Sprout("fan", LEFT + 1, 56, true, 0, BLUE), new Sprout("crumb", LEFT + 1, 68, true, 0, TEAL), new Sprout("tiers", RIGHT, 82, false, 0, INDIGO),
+                new Sprout("droop", RIGHT, 40, false, 0, BLUE), new Sprout("ribbed", LEFT, 166, true, 0, BLUE),
+                // And on the floor of the hollow.
+                new Sprout("veiled", 16, 123, false, 0, BLUE), new Sprout("morel", 34, 123, false, 0, INDIGO), new Sprout("puff", 47, 123, false, 0, TEAL),
+                new Sprout("cup", 159, 123, true, 0, BLUE), new Sprout("tilted", 143, 123, false, 0, INDIGO), new Sprout("saucer", 129, 123, false, 0, TEAL))) {
+            m.sprout(each);
+        }
         m.spores();
         Hud.keepWidth(m.image, Terminal.WIDTH - 1); // its uneven edge must not move the title
         return m.image;
@@ -659,44 +800,22 @@ final class Mycel {
         }
     }
 
-    /** Slots 4, 20, 22, 24, 38, 40, 42 and 49, as in MyceliumMenu.java. */
+    /** Slots 20, 22, 24 and 49, as in MyceliumMenu.java. */
     private void main() {
-        int[] columns = {51, 87, 123};
-        for (int x : columns) {
-            thread(87, 34, x, 61, 7, true);
-            thread(x, 61, x, 97, 6, true);
-        }
-        thread(51, 97, 87, 115, 5, true);
-        thread(87, 97, 87, 115, 6, false);
-        thread(123, 97, 87, 115, 5, true);
-        for (int[] way : new int[][] {{51, 61, 4, 40}, {51, 97, 4, 110}, {123, 61, 171, 44}, {123, 97, 171, 106}, {80, 25, 10, 20}, {95, 25, 165, 20},
-                {51, 61, 6, 78}, {123, 97, 170, 78}, {87, 115, 30, 121}, {87, 115, 146, 121}}) {
+        for (int[] way : new int[][] {{51, 61, 4, 34}, {51, 61, 5, 84}, {123, 61, 171, 34}, {123, 61, 170, 84}, {87, 61, 60, 22}, {87, 61, 116, 22},
+                {51, 61, 34, 21}, {123, 61, 142, 21}, {51, 70, 24, 108}, {123, 70, 150, 108}}) {
             thread(way[0], way[1], way[2], way[3], 4, true);
         }
-        pore(4, 10.6, 7);
-        for (int slot : new int[] {20, 22, 24, 38, 40, 42}) {
-            pore(slot, 11.4, 6);
+        // One root from below that parts into three.
+        new Branch(4).grow(this, new double[] {86, 124, 80, 104, 62, 92, 52, 74}, 3.0, 1);
+        new Branch(6).grow(this, new double[] {88, 124, 95, 104, 112, 92, 122, 74}, 3.0, 1);
+        new Branch(11).grow(this, new double[] {87, 124, 88, 100, 86, 74}, 3.6, 1);
+        new Branch(14).grow(this, new double[] {63, 60, 75, 63}, 1.8, 1);
+        new Branch(16).grow(this, new double[] {111, 60, 99, 63}, 1.8, 1);
+        for (int slot : new int[] {20, 22, 24}) {
+            pore(slot, 13.2, 7);
         }
         pore(49, 9.6, 4);
-    }
-
-    /** Tabs 3 to 5, rows 2 to 4 without their edges and the buttons 48 to 50, as in MyceliumListMenu.java. */
-    private void list() {
-        for (int[] way : new int[][] {{69, 26, 6, 30}, {105, 26, 169, 30}, {15, 40, 6, 112}, {160, 40, 169, 112}, {69, 115, 14, 119}, {105, 115, 162, 119},
-                {69, 26, 20, 46}, {87, 26, 87, 50}, {105, 26, 154, 46}, {20, 46, 154, 46}}) {
-            thread(way[0], way[1], way[2], way[3], 5, true);
-        }
-        for (int row = 2; row <= 4; row++) {
-            for (int column = 1; column <= 7; column++) {
-                well(7 + column * 18, 17 + row * 18, 1, 4, 5);
-            }
-        }
-        for (int slot = 3; slot <= 5; slot++) {
-            pore(slot, 8.8, 6);
-        }
-        for (int slot = 48; slot <= 50; slot++) {
-            pore(slot, 8.8, 4);
-        }
     }
 
     /** A soft square hole of 18x18. */
@@ -737,7 +856,7 @@ final class Mycel {
     /** @param x,y of the upper left corner @param mirrored leans to the left; the light still comes from there */
     private void grow(String[] drawing, int x, int y, boolean mirrored) {
         for (int j = 0; j < drawing.length; j++) {
-            String row = mirrored ? new StringBuilder(other(drawing[j], "hldmwf", "dmhlfw")).reverse().toString() : drawing[j];
+            String row = mirrored ? new StringBuilder(other(drawing[j], "hldmwfHLDMRNOU", "dmhlfwDMHLOURN")).reverse().toString() : drawing[j];
             for (int i = 0; i < row.length(); i++) {
                 if (row.charAt(i) != '.') {
                     dot(x + i, y + j, COLORS.get(row.charAt(i)));

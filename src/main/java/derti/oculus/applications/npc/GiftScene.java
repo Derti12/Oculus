@@ -41,12 +41,14 @@ final class GiftScene {
     private final ItemDisplay thing;
     /** The blue mushroom glows, drops spores and is warned of; anything else does not. */
     private final boolean spores;
+    private final boolean implant;
     private @Nullable Warning warning;
     private int shot = -1;
 
     /** @param models of the player's skin, see {@link SkinLibrary#item} */
     GiftScene(JavaPlugin plugin, Player viewer, NpcFigure merchant, TalkCamera camera, SkinLibrary skins, String models,
-              ItemStack bought, Location stood, NpcSettings settings) {
+              ItemStack bought, Location stood, NpcSettings settings, boolean implant) {
+        this.implant = implant;
         this.plugin = plugin;
         this.viewer = viewer;
         this.merchant = merchant;
@@ -126,6 +128,9 @@ final class GiftScene {
         }
         if (age > Gift.OWN && (age - Gift.OWN) % 22 == 8 && (gift.since() == 0 || gift.taken() && gift.since() < Gift.GLAD)) {
             sound("heart", 1);
+            if (warning != null) {
+                warning.beat();
+            }
         }
         View view = gift.view();
         boolean cut = view.shot() != shot;
@@ -156,11 +161,12 @@ final class GiftScene {
         }
     }
 
+    /** An implant knows what it is; without one there is only a feeling. */
     private void warn() {
-        NpcSettings.Toast text = settings.toasts().get(NpcSettings.MUTATION);
+        NpcSettings.Toast text = settings.toasts().get(implant ? NpcSettings.MUTATION : NpcSettings.INSTINCT);
         if (spores && text != null && !text.title().isEmpty()) {
-            warning = new Warning(plugin, viewer, place(), text.title(), text.lines());
-            sound("warning", 1);
+            warning = new Warning(plugin, viewer, place(), text.title(), text.lines(), !implant);
+            sound(implant ? "warning" : "feeling", 1);
         }
     }
 

@@ -20,8 +20,9 @@ public final class Themes {
     private static final char BANK_TO_TEXT = '\uF004';
     /** The first theme of the first screen; every kind of screen has 256 code points. */
     private static final int BACKGROUNDS = 0xE000;
-    /** What the mycelium lets grow on a casing: three pictures for the terminal, three for the bank. */
+    /** What the mycelium lets grow on a casing: a picture for every level for the terminal, and the same for the bank. */
     private static final int GROWTH = 0xE600;
+    static final int GROWTH_LEVELS = 5;
     private static final int BANK_GROWTH = 0xE610;
     /** The same shifts for the casings that stick out further on both sides. */
     private static final char TO_WIDE_EDGE = '\uF005';
@@ -38,8 +39,7 @@ public final class Themes {
 
     /**
      * Kinds of window backgrounds, in the order of the font. {@code OFFICE} is the bank for players
-     * without an implant: it has no themes, its number is the kind of the panel. {@code MYCELIUM} has none either: 0 is its
-     * main window, 1 a list.
+     * without an implant: it has no themes, its number is the kind of the panel. {@code MYCELIUM} has none either.
      */
     public enum Screen { MAIN, APP, CORE, BANK, OFFICE, MYCELIUM,
         /** What the mechanic sells: a hologram that has no themes and is as wide as the terminal. */
@@ -65,7 +65,7 @@ public final class Themes {
     /**
      * Puts the window background of the theme under the content; only for clients with the pack.
      *
-     * @param growth how much of the mycelium is on it, from 0 to 3
+     * @param growth how much of the mycelium is on it, from 0 to 5
      */
     public static Component title(Component content, ThemeSpec theme, Screen screen, int growth) {
         boolean bank = bank(screen);
@@ -90,7 +90,7 @@ public final class Themes {
     }
 
     private static int growthCode(Screen screen, int growth) {
-        return (bank(screen) ? BANK_GROWTH : GROWTH) + Math.min(growth, 3) - 1;
+        return (bank(screen) ? BANK_GROWTH : GROWTH) + Math.min(growth, GROWTH_LEVELS) - 1;
     }
 
     /** The frame around a cell of the catalogue. @param row of the window */

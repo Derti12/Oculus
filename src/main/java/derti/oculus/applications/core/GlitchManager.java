@@ -29,7 +29,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Implant glitches: with low health, under a thunderstorm or in the Nether the interface garbles
+ * Implant glitches: with low health, in the rain, under a thunderstorm or in the Nether the interface garbles
  * for a moment. Purely visual. Better firmware makes them rarer, and a player can switch them off.
  */
 public final class GlitchManager implements Listener {
@@ -119,7 +119,10 @@ public final class GlitchManager implements Listener {
         if (world.getEnvironment() == World.Environment.NETHER) {
             return "nether";
         }
-        return world.isThundering() && player.getEyeLocation().getBlock().getLightFromSky() == 15 ? "storm" : null;
+        if (world.isThundering() && player.getEyeLocation().getBlock().getLightFromSky() == 15) {
+            return "storm";
+        }
+        return player.isInRain() ? "rain" : null; // under a roof, in snow and in a desert it is dry
     }
 
     /**

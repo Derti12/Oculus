@@ -1,6 +1,5 @@
 package derti.oculus.applications.mycelium;
 
-import java.util.UUID;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jspecify.annotations.Nullable;
 
@@ -137,9 +136,5 @@ public record Infection(long since, long paused, long calmUntil, long fightFrom,
 
     private static void put(ConfigurationSection root, String path, long value) {
         root.set(path, value == 0 ? null : value);
-    }
-
-    /** One of those who belong to the network. */
-    public record Member(UUID id, Infection infection) {
     }
 }

@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
  * @param calmHours      how long one tincture holds it
  * @param recipe         what a tincture is made of; empty: it cannot be crafted
  * @param sunFactor      everything costs this many times as much in the sun
+ * @param sun            how often they cough and sneeze there
+ * @param dark           what caves and nights give them
  */
 public record MyceliumSettings(
         boolean enabled,
@@ -47,7 +49,8 @@ public record MyceliumSettings(
         Shadow shadow,
         Symbiosis symbiosis,
         Soil soil,
-        boolean sunCough,
+        Sun sun,
+        Dark dark,
         @Nullable Key postEffect,
         Gui gui,
         Map<String, SoundSpec> sounds
@@ -60,8 +63,16 @@ public record MyceliumSettings(
     public record Whisper(int food, int length, int cooldownSeconds) {
     }
 
-    /** @param limit marks of one player at the same time; twice as many at the last stage */
-    public record Marks(int food, int limit, int length, int days, int range) {
+    /** Words that were left in the world before 1.25.0; new ones cannot be made now. @param days how long they live */
+    public record Marks(int days, int range) {
+    }
+
+    /** Everybody near sees and hears it. @param afterSeconds in the sun, for the first time @param sneezes of a hundred */
+    public record Sun(boolean enabled, int afterSeconds, int minSeconds, int maxSeconds, int sneezes) {
+    }
+
+    /** @param speed percent faster @param hunger percent slower */
+    public record Dark(boolean enabled, int speed, int hunger) {
     }
 
     public record Cough(int food, int cooldownSeconds) {
@@ -128,21 +139,15 @@ public record MyceliumSettings(
     private static final int QUESTIONS = 5;
 
     /** @param icons by what they stand for, see {@link #ICONS}; their slots are drawn on the background */
-    public record Gui(Map<String, String> titles, Map<String, IconSpec> icons, TextColor primary, TextColor secondary, TextColor muted) {
+    public record Gui(String title, Map<String, IconSpec> icons, TextColor primary, TextColor secondary, TextColor muted) {
 
         public IconSpec icon(String id) {
             return icons.get(id);
         }
-
-        public String title(String id) {
-            return titles.getOrDefault(id, id);
-        }
     }
 
-    public static final List<String> ICONS = List.of("status", "sense", "whisper", "mark", "cough", "memory", "network", "close",
-            "entry-whisper", "entry-death", "entry-joined", "entry-mark", "entry-mark-own", "member", "member-away", "empty", "tile", "covered");
-    public static final List<String> TITLES = List.of("main", "memory", "marks", "network");
-    public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "mark", "cough", "calm",
+    public static final List<String> ICONS = List.of("cough", "whisper", "sense", "close", "tile", "covered");
+    public static final List<String> SOUNDS = List.of("open", "click", "deny", "symptom", "bloom", "sense", "whisper", "cough", "sneeze", "calm",
             "dream-fall", "dream-light", "dream-fly", "dream-arrive", "dream-voice", "dream-select", "dream-choose", "dream-rush", "dream-push", "dream-heart",
             "pull", "pick", "feed", "shadow-come", "shadow-voice", "shadow-leave");
 
@@ -183,11 +188,10 @@ public record MyceliumSettings(
             reader.warn(b + ".symptoms.max-interval-seconds", "is smaller than min-interval-seconds, using " + min);
             max = min;
         }
+        int sunMin = reader.intIn(b + ".symptoms.sun.min-interval-seconds", 35, 5, 86_400);
         int often = reader.intIn(b + ".shadow.min-minutes", 25, 1, 100_000);
         Map<String, IconSpec> icons = new LinkedHashMap<>();
         ICONS.forEach(id -> icons.put(id, reader.requireIcon(b + ".gui.icons." + id, Material.PAPER)));
-        Map<String, String> titles = new LinkedHashMap<>();
-        TITLES.forEach(id -> titles.put(id, reader.string(b + ".gui.titles." + id, id)));
         Map<String, SoundSpec> sounds = new LinkedHashMap<>();
         for (String id : SOUNDS) {
             SoundSpec sound = reader.sound(b + ".sounds." + id);
@@ -216,8 +220,7 @@ public record MyceliumSettings(
                         reader.intIn(b + ".sense.seconds", 12, 1, 600), reader.intIn(b + ".sense.cooldown-seconds", 45, 0, 86_400)),
                 new Whisper(food(reader, "whisper", 1), reader.intIn(b + ".whisper.length", 100, 10, 250),
                         reader.intIn(b + ".whisper.cooldown-seconds", 10, 0, 86_400)),
-                new Marks(food(reader, "marks", 2), reader.intIn(b + ".marks.limit", 3, 1, 50), reader.intIn(b + ".marks.length", 40, 5, 100),
-                        reader.intIn(b + ".marks.days", 7, 1, 3650), reader.intIn(b + ".marks.range", 32, 4, 128)),
+                new Marks(reader.intIn(b + ".marks.days", 7, 1, 3650), reader.intIn(b + ".marks.range", 32, 4, 128)),
                 new Cough(food(reader, "cough", 4), reader.intIn(b + ".cough.cooldown-seconds", 600, 0, 1_000_000)),
                 reader.intIn(b + ".memory-size", 100, 1, 1000),
                 new Dream(reader.config().getBoolean(b + ".dream.enabled", true), reader.intIn(b + ".dream.rare-chance", 10, 0, 100),
@@ -228,9 +231,13 @@ public record MyceliumSettings(
                 new Symbiosis(reader.doubleIn(b + ".symbiosis.sense-factor", 1.5, 1, 10), reader.config().getBoolean(b + ".symbiosis.implant-shade", true),
                         reader.doubleIn(b + ".symbiosis.glitch-factor", 1.5, 0, 20), reader.intIn(b + ".symbiosis.covered-chance", 25, 0, 100)),
                 new Soil(materials(reader, b + ".soil.blocks"), reader.intIn(b + ".soil.seconds", 20, 1, 3600), reader.intIn(b + ".soil.up-to", 14, 0, 20)),
-                reader.config().getBoolean(b + ".symptoms.sun-cough", true),
+                new Sun(reader.config().getBoolean(b + ".symptoms.sun-cough", true), reader.intIn(b + ".symptoms.sun.after-seconds", 12, 1, 3600),
+                        sunMin, Math.max(sunMin, reader.intIn(b + ".symptoms.sun.max-interval-seconds", 90, 5, 86_400)),
+                        reader.intIn(b + ".symptoms.sun.sneeze-chance", 40, 0, 100)),
+                new Dark(reader.config().getBoolean(b + ".dark.enabled", true), reader.intIn(b + ".dark.speed-percent", 6, 0, 50),
+                        reader.intIn(b + ".dark.hunger-percent", 25, 0, 100)),
                 effect.isBlank() ? null : reader.key(effect, b + ".post-effect"),
-                new Gui(titles, icons, reader.color(b + ".gui.colors.primary", TextColor.color(0x9FE0FF)),
+                new Gui(reader.string(b + ".gui.title", "ГРИБНИЦА"), icons, reader.color(b + ".gui.colors.primary", TextColor.color(0x9FE0FF)),
                         reader.color(b + ".gui.colors.secondary", TextColor.color(0x7F9FD0)),
                         reader.color(b + ".gui.colors.muted", TextColor.color(0x50629A))),
                 sounds);

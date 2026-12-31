@@ -201,12 +201,12 @@ class HudPlatesTest {
                 continue; // it only hangs in the world
             }
             boolean office = screen == Themes.Screen.OFFICE; // one background for every kind of panel, no themes
-            boolean mycelium = screen == Themes.Screen.MYCELIUM; // a main window and a list
-            for (int theme = 0; theme < (office ? BankPanel.Kind.values().length : mycelium ? 2 : 13); theme++) {
+            boolean mycelium = screen == Themes.Screen.MYCELIUM; // one window, no themes
+            for (int theme = 0; theme < (office ? BankPanel.Kind.values().length : mycelium ? 1 : 13); theme++) {
                 int moves = screen == Themes.Screen.BANK || office ? 0xF003 : theme > 9 && !mycelium ? 0xF005 : 0xF001;
                 assertEquals(0, advances.get(moves) + advances.get(0xE000 + 0x100 * screen.ordinal() + theme) + advances.get(moves + 1));
             }
-            for (int growth = 0; growth <= 3; growth++) { // what grows on a window must not move its title
+            for (int growth = 0; growth <= 5; growth++) { // what grows on a window must not move its title
                 assertEquals(0, width(Themes.title(Component.empty(), THEME, screen, growth), advances));
                 if (!office && !mycelium) {
                     assertEquals(0, width(Themes.title(Component.empty(), PLUSH, screen, growth), advances));

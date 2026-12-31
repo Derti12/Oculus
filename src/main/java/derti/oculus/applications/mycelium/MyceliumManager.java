@@ -32,12 +32,16 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -46,7 +50,6 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The mycelium: whoever eats the blue mushroom, or food an infected player has coughed on, carries it for good. It
@@ -90,6 +93,11 @@ public final class MyceliumManager implements Listener, Overgrowth {
     private final List<Memory.Mark> marks = new ArrayList<>();
 
     private final Map<UUID, Long> nextSymptom = new HashMap<>();
+    /** When the sun makes somebody cough again. Only those who stand in it. */
+    private final Map<UUID, Long> nextCough = new HashMap<>();
+    /** Whom the dark cheers up just now. */
+    private final Set<UUID> brisk = new HashSet<>();
+    private final NamespacedKey briskKey;
     private final Map<UUID, Long> nextReminder = new HashMap<>();
     /** Who is held by a tincture now, to notice when it ends. */
     private final Set<UUID> calm = new HashSet<>();
@@ -124,6 +132,7 @@ public final class MyceliumManager implements Listener, Overgrowth {
         this.items = items;
         this.shared = shared;
         displays = new MarkDisplays(plugin, items);
+        briskKey = new NamespacedKey(plugin, "mycelium_dark");
     }
 
     /** Plugin shutdown cancels the tasks. */
@@ -140,12 +149,14 @@ public final class MyceliumManager implements Listener, Overgrowth {
     public void reloaded() {
         items.registerRecipe();
         displays.clear();
+        plugin.getServer().getOnlinePlayers().forEach(this::tire); // the numbers may be others now
         plugin.getServer().getOnlinePlayers().forEach(Player::updateCommands);
     }
 
     public void shutdown() {
         displays.clear();
         plugin.getServer().getOnlinePlayers().forEach(this::removeEffect);
+        plugin.getServer().getOnlinePlayers().forEach(this::tire);
     }
 
     /** Lets somebody else comment on it. */
@@ -207,11 +218,15 @@ public final class MyceliumManager implements Listener, Overgrowth {
         return settings().enabled() && implants.hasImplant(playerId) && stage(playerId).atLeast(Stage.SIGNS);
     }
 
-    /** While it is calm only a little of it is left on the windows. */
+    /** Two levels in each of the first two stages, one in the last. While it is calm only a little of it is left on the windows. */
     @Override
     public int level(Player player) {
         UUID id = player.getUniqueId();
-        return !shares(id) ? 0 : infection(id).calm(now()) ? 1 : stage(id).ordinal() - Stage.SIGNS.ordinal() + 1;
+        if (!shares(id)) {
+            return 0;
+        }
+        Stage stage = stage(id);
+        return infection(id).calm(now()) ? 1 : (stage.ordinal() - Stage.SIGNS.ordinal()) * 2 + (stage != Stage.DEEP && progress(id) >= 0.5 ? 2 : 1);
     }
 
     /** How many times more often the implant has glitches. */
@@ -259,25 +274,6 @@ public final class MyceliumManager implements Listener, Overgrowth {
         return result;
     }
 
-    /** Everybody whom the network knows, those who are here first. */
-    public List<Infection.Member> members() {
-        return storage.mycelium().entrySet().stream()
-                .filter(each -> each.getValue().stage(now(), settings().growth()).atLeast(Stage.BLOOM))
-                .map(each -> new Infection.Member(each.getKey(), each.getValue()))
-                .sorted(Comparator.comparing((Infection.Member member) -> plugin.getServer().getPlayer(member.id()) == null)
-                        .thenComparing(member -> member.infection().since()))
-                .toList();
-    }
-
-    public List<Memory.Entry> memory() {
-        return List.copyOf(memory);
-    }
-
-    /** The newest first. */
-    public List<Memory.Mark> marks() {
-        return List.copyOf(marks.reversed());
-    }
-
     public MyceliumItems items() {
         return items;
     }
@@ -288,7 +284,7 @@ public final class MyceliumManager implements Listener, Overgrowth {
         if (ensure(player)) {
             MyceliumMenu menu = new MyceliumMenu(gui, player, this);
             menu.render(player);
-            gui.open(player, menu);
+            gui.openScene(player, menu);
             play(player, "open");
         }
     }
@@ -441,10 +437,12 @@ public final class MyceliumManager implements Listener, Overgrowth {
         if (!settings().enabled()) {
             displays.clear();
             sensing.clear();
+            plugin.getServer().getOnlinePlayers().forEach(this::tire);
             return;
         }
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             Infection infection = infection(player.getUniqueId());
+            daylight(player);
             if (player.isDead() || !infection.infected() && !infection.fighting()) {
                 continue;
             }
@@ -547,14 +545,97 @@ public final class MyceliumManager implements Listener, Overgrowth {
         }
     }
 
-    /** Only the player sees and hears it, unless the sun makes them cough. */
+    // ── light and dark ───────────────────────────────────────────
+
+    /** The sun makes them cough and sneeze, caves and nights cheer them up. A tincture stops both. */
+    private void daylight(Player player) {
+        UUID id = player.getUniqueId();
+        boolean feels = !player.isDead() && player.getGameMode() != GameMode.SPECTATOR && listens(player, Stage.SIGNS);
+        MyceliumSettings.Sun sun = settings().sun();
+        if (!feels || !sun.enabled() || !sunlit(player)) {
+            nextCough.remove(id);
+        } else {
+            Long next = nextCough.putIfAbsent(id, now() + sun.afterSeconds() * 1000L);
+            if (next != null && now() >= next) {
+                nextCough.put(id, now() + 1000L * ThreadLocalRandom.current().nextInt(sun.minSeconds(), sun.maxSeconds() + 1));
+                boolean sneezes = ThreadLocalRandom.current().nextInt(100) < sun.sneezes();
+                fit(player, sneezes);
+                messages.actionBar(player, sneezes ? "mycelium-sun-sneeze" : "mycelium-sun-cough");
+            }
+        }
+        if (feels && settings().dark().enabled() && dark(player)) {
+            if (brisk.add(id)) {
+                var speed = player.getAttribute(Attribute.MOVEMENT_SPEED);
+                if (speed != null && settings().dark().speed() > 0) {
+                    speed.removeModifier(briskKey);
+                    speed.addTransientModifier(new AttributeModifier(briskKey, settings().dark().speed() / 100.0, AttributeModifier.Operation.ADD_SCALAR));
+                }
+                messages.actionBar(player, "mycelium-brisk");
+            }
+        } else {
+            tire(player);
+        }
+    }
+
+    /** Takes away what the dark has given. */
+    private void tire(Player player) {
+        if (brisk.remove(player.getUniqueId())) {
+            var speed = player.getAttribute(Attribute.MOVEMENT_SPEED);
+            if (speed != null) {
+                speed.removeModifier(briskKey);
+            }
+        }
+    }
+
+    /** A cave, or the night. */
+    private static boolean dark(Player player) {
+        World world = player.getWorld();
+        Location at = player.getLocation();
+        return world.getEnvironment() == World.Environment.NORMAL && (world.getTime() >= 13_000 && world.getTime() < 23_000
+                || at.getY() < world.getSeaLevel() && at.getBlock().getLightFromSky() == 0);
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onExhaustion(EntityExhaustionEvent event) {
+        if (brisk.contains(event.getEntity().getUniqueId())) {
+            event.setExhaustion(event.getExhaustion() * (1 - settings().dark().hunger() / 100f));
+        }
+    }
+
+    /** What everybody near sees and hears: some coughs in a row, or one sneeze. It infects nobody. */
+    private void fit(Player player, boolean sneezes) {
+        int times = sneezes ? 1 : ThreadLocalRandom.current().nextInt(2, 4);
+        for (int i = 0; i < times; i++) {
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                if (!player.isOnline() || player.isDead()) {
+                    return;
+                }
+                heard(player, sneezes ? "sneeze" : "cough");
+                Vector ahead = player.getLocation().getDirection();
+                Location mouth = player.getEyeLocation().subtract(0, 0.12, 0).add(ahead.clone().multiply(0.35));
+                for (Player near : watching(player)) {
+                    if (sneezes) {
+                        for (int drop = 0; drop < 5; drop++) { // without a number the three after it are the way they fly
+                            Vector way = ahead.clone().multiply(0.12).add(Vector.getRandom().subtract(new Vector(0.5, 0.5, 0.5)).multiply(0.06));
+                            near.spawnParticle(Particle.SNEEZE, mouth, 0, way.getX(), way.getY(), way.getZ(), 1);
+                        }
+                    }
+                    near.spawnParticle(Particle.DUST, mouth, sneezes ? 7 : 4, 0.09, 0.07, 0.09, 0, BRIGHT);
+                }
+            }, 1L + i * 9L);
+        }
+    }
+
+    /** The player and whoever is near enough and can see them. */
+    private static List<Player> watching(Player player) {
+        return player.getWorld().getPlayers().stream()
+                .filter(near -> near.getLocation().distanceSquared(player.getLocation()) <= 24 * 24 && near.canSee(player)).toList();
+    }
+
+    /** Only the player sees and hears it. */
     private void symptom(Player player) {
-        boolean coughs = settings().sunCough() && sunlit(player);
         List<String> whispers = settings().whispers();
-        if (coughs) {
-            coughs(player);
-            messages.actionBar(player, "mycelium-sun-cough");
-        } else if (!whispers.isEmpty()) {
+        if (!whispers.isEmpty()) {
             actionBar.send(player, Text.parse(whispers.get(ThreadLocalRandom.current().nextInt(whispers.size()))));
         }
         play(player, "symptom");
@@ -567,11 +648,11 @@ public final class MyceliumManager implements Listener, Overgrowth {
     }
 
     /** Others hear it. */
-    private void coughs(Player player) {
-        var sound = settings().sound("cough");
+    private void heard(Player player, String id) {
+        var sound = settings().sound(id);
         if (sound != null) {
-            for (Player near : player.getLocation().getNearbyPlayers(10)) {
-                sound.play(near, player.getEyeLocation(), sound.pitch());
+            for (Player near : player.getLocation().getNearbyPlayers(16)) {
+                sound.play(near, player.getEyeLocation(), sound.pitch() * ThreadLocalRandom.current().nextFloat(0.94f, 1.06f));
             }
         }
     }
@@ -697,59 +778,12 @@ public final class MyceliumManager implements Listener, Overgrowth {
         }, Placeholder.unparsed("max", Integer.toString(length)));
     }
 
-    /** Asks for words that stay where the player stood then. */
-    public void mark(Player player) {
-        MyceliumSettings.Marks limits = settings().marks();
-        if (!ensure(player) || full(player)) {
-            return;
-        }
-        Location at = player.getLocation();
-        prompt.ask(player, "mycelium-ask-mark", text -> {
-            if (tooLong(player, text, limits.length())) {
-                return false;
-            }
-            if (ensure(player) && !full(player) && pay(player, limits.food())) {
-                marks.add(new Memory.Mark(UUID.randomUUID(), at.getWorld().getName(), at.getX(), at.getY(), at.getZ(),
-                        player.getUniqueId(), player.getName(), text, now()));
-                save();
-                plugin.getLogger().info("[mycelium] mark of " + player.getName() + " at " + at.getWorld().getName() + " "
-                        + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ() + ": " + text);
-                messages.send(player, "mycelium-marked", Placeholder.unparsed("days", Integer.toString(limits.days())));
-                play(player, "mark");
-            }
-            return true;
-        }, Placeholder.unparsed("max", Integer.toString(limits.length())));
-    }
-
-    private boolean full(Player player) {
-        int limit = markLimit(player);
-        if (marks.stream().filter(mark -> mark.author().equals(player.getUniqueId())).count() < limit) {
-            return false;
-        }
-        messages.send(player, "mycelium-marks-full", Placeholder.unparsed("max", Integer.toString(limit)));
-        play(player, "deny");
-        return true;
-    }
-
-    public int markLimit(Player player) {
-        return settings().marks().limit() * (stage(player.getUniqueId()) == Stage.DEEP ? 2 : 1);
-    }
-
     private boolean tooLong(Player player, String text, int length) {
         if (!text.isBlank() && text.length() <= length) {
             return false;
         }
         messages.send(player, "mycelium-too-long", Placeholder.unparsed("max", Integer.toString(length)));
         return true;
-    }
-
-    /** @param author whose marks may be removed by this; {@code null}: anybody's */
-    public boolean removeMark(UUID id, @Nullable UUID author) {
-        boolean removed = marks.removeIf(mark -> mark.id().equals(id) && (author == null || mark.author().equals(author)));
-        if (removed) {
-            save();
-        }
-        return removed;
     }
 
     /** @return how many there were */
@@ -793,7 +827,7 @@ public final class MyceliumManager implements Listener, Overgrowth {
         wait(player, Wait.COUGH, settings().cough().cooldownSeconds());
         items.infect(food, player.getUniqueId());
         player.getInventory().setItemInMainHand(food);
-        coughs(player); // others hear it, but not on what
+        heard(player, "cough"); // others hear it, but not on what
         player.spawnParticle(Particle.DUST, player.getEyeLocation().add(player.getLocation().getDirection().multiply(0.6)), 12, 0.12, 0.1, 0.12, 0, BRIGHT);
         messages.actionBar(player, "mycelium-coughed", Placeholder.unparsed("count", Integer.toString(food.getAmount())));
     }
@@ -913,6 +947,8 @@ public final class MyceliumManager implements Listener, Overgrowth {
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         nextSymptom.remove(id);
+        nextCough.remove(id);
+        tire(event.getPlayer());
         nextReminder.remove(id);
         nextWarning.remove(id);
         early.remove(id);

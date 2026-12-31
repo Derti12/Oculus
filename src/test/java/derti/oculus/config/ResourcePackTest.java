@@ -83,9 +83,7 @@ class ResourcePackTest {
         for (BankPanel.Kind kind : BankPanel.Kind.values()) {
             assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * Themes.Screen.OFFICE.ordinal() + kind.ordinal())), kind.name());
         }
-        for (int i = 0; i < 2; i++) {
-            assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * Themes.Screen.MYCELIUM.ordinal() + i)), "mycelium " + i);
-        }
+        assertTrue(font.contains("\\u" + "%04X".formatted(0xE000 + 0x100 * Themes.Screen.MYCELIUM.ordinal())), "mycelium");
         Matcher files = Pattern.compile("oculus:(gui/(?!small|chip|chosen)\\w+\\.png)").matcher(font);
         while (files.find()) {
             var image = ImageIO.read(ASSETS.resolve("textures/" + files.group(1)).toFile());
@@ -110,7 +108,7 @@ class ResourcePackTest {
                 }
             }
         }
-        assertEquals(Set.of("BankScreen.java", "MyceliumScreen.java", "NoteViewMenu.java", "RepairMenu.java"), open);
+        assertEquals(Set.of("BankScreen.java", "MyceliumMenu.java", "NoteViewMenu.java", "RepairMenu.java"), open);
         String menu = Files.readString(Path.of("src/main/java/derti/oculus/gui/OculusMenu.java"));
         assertTrue(menu.contains("hasSideButtons() && rows() == 6 && gui.access().check(viewer) == null"));
         for (String entry : List.of("applications/radar/RadarApp", "commands/RadarCommand")) {
@@ -403,7 +401,7 @@ class ResourcePackTest {
     void myceliumIsComplete() throws Exception {
         YamlConfiguration yaml = config();
         MyceliumSettings.ICONS.forEach(id -> assertTrue(yaml.isConfigurationSection("mycelium.gui.icons." + id), id));
-        MyceliumSettings.TITLES.forEach(id -> assertTrue(yaml.isString("mycelium.gui.titles." + id), id));
+        assertTrue(yaml.getString("mycelium.gui.title").contains("<percent>"));
         MyceliumSettings.SOUNDS.forEach(id -> assertTrue(yaml.isString("mycelium.sounds." + id + ".key"), id));
         NightmareSettings.SOUNDS.forEach(id -> assertTrue(yaml.isString("implant-dream.sounds." + id + ".key"), id));
         for (String thoughts : List.of("mycelium.dream.thoughts", "implant-dream.thoughts")) {

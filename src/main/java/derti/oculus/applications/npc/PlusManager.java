@@ -42,7 +42,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
-/** Oculus+: whoever opens Oculus by the command does it with a hand at the temple and sees themselves beside the window. */
+/** Oculus+: whoever opens Oculus or the window of the mycelium by the command does it with a hand at the temple and sees themselves beside the window. */
 public final class PlusManager implements Listener, Projector {
 
     /** Ways to turn when there is no room ahead. */
@@ -58,6 +58,7 @@ public final class PlusManager implements Listener, Projector {
     private final ActionBar actionBar;
     private final GuardManager guards;
     private final @Nullable CameraPackets packets = CameraPackets.create();
+    private final @Nullable PosePackets poses = PosePackets.create();
     private final Map<UUID, PlusScene> scenes = new HashMap<>();
     /** Something has interrupted them; they end with the next tick. */
     private final Set<UUID> interrupted = new HashSet<>();
@@ -144,7 +145,7 @@ public final class PlusManager implements Listener, Projector {
     public void begin(Player player, OculusMenu menu) {
         Room room = room(player);
         if (room != null && packets != null) {
-            scenes.put(player.getUniqueId(), new PlusScene(plugin, player, menu, room.yaw(), room.shot(), gui, skins, actionBar, packets));
+            scenes.put(player.getUniqueId(), new PlusScene(plugin, player, menu, room.yaw(), room.shot(), gui, skins, actionBar, packets, packs, poses));
         }
     }
 
@@ -172,7 +173,7 @@ public final class PlusManager implements Listener, Projector {
 
     /** The picture of the skin may have to be downloaded, and nobody wants to wait for that later. */
     private void prepare(Player player) {
-        if (config.settings().boot().plus().enabled() && implants.hasImplant(player.getUniqueId())) {
+        if (config.settings().boot().plus().enabled() && (implants.hasImplant(player.getUniqueId()) || gui.hasMycelium(player))) {
             skins.wear(Conversation.skin(player));
         }
     }

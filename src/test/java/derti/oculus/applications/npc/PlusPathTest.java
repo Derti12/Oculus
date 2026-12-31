@@ -85,4 +85,24 @@ class PlusPathTest {
             assertTrue(tangent < Math.tan(Math.toRadians(35)) * 0.86, height + ": " + tangent); // the black bars take the rest
         }
     }
+
+    /** Others see no window, so the player does not look at one: they stand there with the hand at the temple. */
+    @Test
+    void whoLooksOnSeesOnlyThePose() {
+        PlusPath path = new PlusPath(PlusPath.Shot.WHOLE, false);
+        for (int i = 0; i < 200; i++) {
+            path.tick(false);
+            Vector3f hand = end(path, Part.RIGHT_FOREARM, NpcPose.HAND);
+            if (i > PlusPath.TOUCHES + 8) {
+                assertTrue(hand.distance(onHead(path, -6, 5.6f, 2.7f)) < 0.05, i + ": " + hand);
+                Vector3f ahead = path.body().get(Part.HEAD).turn().transform(new Vector3f(0, 0, 1));
+                assertTrue(Math.toDegrees(Math.abs(Math.atan2(ahead.x, ahead.z))) < 25, "looks aside: " + ahead);
+            }
+        }
+        path.go();
+        for (int i = 0; i < PlusPath.OVER; i++) {
+            path.tick(false);
+        }
+        assertEquals(0, path.raised(), 1e-6);
+    }
 }

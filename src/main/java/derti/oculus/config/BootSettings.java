@@ -9,10 +9,11 @@ import org.jspecify.annotations.Nullable;
 public record BootSettings(boolean enabled, int intervalTicks, @Nullable SoundSpec tileSound, Plus plus) {
 
     /**
-     * @param bars  black bars above and below
-     * @param touch heard when the hand presses the temple
+     * @param bars   black bars above and below
+     * @param others see the player with a hand at the temple
+     * @param touch  heard when the hand presses the temple
      */
-    public record Plus(boolean enabled, boolean bars, @Nullable SoundSpec touch, @Nullable SoundSpec close) {
+    public record Plus(boolean enabled, boolean bars, boolean others, @Nullable SoundSpec touch, @Nullable SoundSpec close) {
     }
 
     static BootSettings parse(ConfigReader reader) {
@@ -24,6 +25,7 @@ public record BootSettings(boolean enabled, int intervalTicks, @Nullable SoundSp
                 reader.sound(base + ".tile-sound"),
                 new Plus(reader.config().getBoolean(plus + ".enabled", true),
                         reader.config().getBoolean(plus + ".black-bars", true),
+                        reader.config().getBoolean(plus + ".others-see-pose", true),
                         reader.sound(plus + ".touch-sound"),
                         reader.sound(plus + ".close-sound")));
     }

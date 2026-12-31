@@ -48,7 +48,7 @@ final class MainMenu extends OculusMenu {
         step = animate ? 0 : DONE;
         Overgrowth mycelium = gui.overgrowth();
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        if (mycelium != null && mycelium.level(viewer) > 1 && random.nextInt(100) < mycelium.settings().symbiosis().coveredChance()) {
+        if (mycelium != null && mycelium.level(viewer) > 2 && random.nextInt(100) < mycelium.settings().symbiosis().coveredChance()) {
             List<Integer> tiles = gui.settings().apps().values().stream().filter(OculusSettings.App::enabled).map(OculusSettings.App::slot).toList();
             covered = tiles.isEmpty() ? -1 : tiles.get(random.nextInt(tiles.size()));
         }

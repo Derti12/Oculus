@@ -50,10 +50,12 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");
     /** Sounds of the merchant: names of MerchantPose.Cue. */
     public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter",
-            "snap", "hiss", "swing", "blow", "toss", "catch", "shine", "heart", "warning");
-    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged", "mutation");
+            "snap", "hiss", "swing", "blow", "toss", "catch", "shine", "heart", "warning", "feeling");
+    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged", "mutation", "instinct");
     /** The one of {@link #TOASTS} that hangs before the eyes when the merchant holds out his mushroom. */
     public static final String MUTATION = "mutation";
+    /** The same for those without an implant: only a feeling. */
+    public static final String INSTINCT = "instinct";
     /** What he says when the player does not want it after all; one of its lines. */
     public static final String REFUSED = "deal-refused";
     /** Letters of a line that fit between the edges of a small screen without a panel. */

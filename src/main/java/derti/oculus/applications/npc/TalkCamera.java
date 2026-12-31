@@ -37,6 +37,8 @@ final class TalkCamera {
     record Frame(double near, double head, double lean, double middle, double both, double look, double distance, double face, double close, double rise) {
 
         static final Frame HUMAN = new Frame(1.8, EYES, 0, 1.25, 2.5, 1.4, 1.6, 1.6, 0.98, 0.06);
+        /** He sits on the shoulder of the player, so all cameras look at the player. */
+        static final Frame PERCHED = new Frame(0.9, EYES, 0, 1.2, 2.5, 1.6, 1.6, 1.6, 1.2, 0);
     }
 
     /** The client learns about the display first and looks through it then. */
@@ -102,6 +104,7 @@ final class TalkCamera {
         this.feet = feet;
         this.frame = frame;
         this.packets = packets;
+        boolean perched = frame == Frame.PERCHED;
         start = viewer.getEyeLocation();
         eyes = feet.clone().add(0, viewer.getEyeHeight(), 0);
         Vector way = base.toVector().subtract(feet.toVector()).setY(0);
@@ -111,15 +114,27 @@ final class TalkCamera {
         npcFeet = npc;
         Vector side = new Vector(0, 1, 0).crossProduct(way).multiply(-1); // from here the mechanic is on the right
         boolean[] mirrored = {false};
-        wide = wide(feet, npc, frame, side, mirrored);
+        if (perched) {
+            Location chest = feet.clone().add(0, 1.4, 0);
+            mirrored[0] = room(chest, turned(way, side, -35), 2.4) > room(chest, turned(way, side, 35), 2.4) + 0.3;
+        }
+        wide = perched ? perched(feet, way, mirrored[0] ? side.clone().multiply(-1) : side, 26, 2.5, 1.12, 0.1, 0)
+                : wide(feet, npc, frame, side, mirrored);
         double apart = Math.hypot(npc.getX() - feet.getX(), npc.getZ() - feet.getZ());
         Vector open = mirrored[0] ? side.clone().multiply(-1) : side;
-        face = face(feet, way, open, apart);
-        this.npc = mechanic(npc, way, open, 30, frame.distance, frame.look, frame.rise, wide);
-        close = mechanic(npc, way, open, 20, frame.close, frame.face, frame.rise, wide);
-        shoulder = shoulder(feet, npc.clone().add(0, frame.look, 0), way, open, this.npc);
         this.way = way;
         this.open = open;
+        if (perched) {
+            face = perched(feet, way, open, 14, 1.65, 1.52, 0, 17);
+            this.npc = perched(feet, way, open, -12, 1.75, 1.5, 0, 0);
+            close = perched(feet, way, open, 9, 1.2, 1.7, -0.05, 0);
+            shoulder = perched(feet, way, open, 50, 1.75, 1.58, 0.06, 0);
+        } else {
+            face = face(feet, way, open, apart);
+            this.npc = mechanic(npc, way, open, 30, frame.distance, frame.look, frame.rise, wide);
+            close = mechanic(npc, way, open, 20, frame.close, frame.face, frame.rise, wide);
+            shoulder = shoulder(feet, npc.clone().add(0, frame.look, 0), way, open, this.npc);
+        }
         scene = eyes;
         from = start;
         to = start;
@@ -176,6 +191,25 @@ final class TalkCamera {
         Location place = head.clone().add(out.clone().multiply(room(head, out, 1.12)));
         place.setDirection(out.multiply(-1));
         place.setYaw(place.getYaw() + 11.5f);
+        return exact(place);
+    }
+
+    private static Vector turned(Vector way, Vector side, double angle) {
+        return way.clone().rotateAroundY(Math.toRadians(side.clone().crossProduct(way).getY() > 0 ? -angle : angle));
+    }
+
+    /**
+     * The player with somebody on the shoulder, from the front.
+     *
+     * @param angle   degrees to the open side @param look height of the middle of the picture
+     * @param aside   degrees the camera looks past them, so there is room on the right
+     */
+    private static Location perched(Location feet, Vector way, Vector side, double angle, double distance, double look, double rise, float aside) {
+        Location middle = feet.clone().add(0, look, 0);
+        Vector out = turned(way, side, angle).add(new Vector(0, rise, 0)).normalize();
+        Location place = middle.add(out.clone().multiply(room(middle, out, distance)));
+        place.setDirection(out.multiply(-1));
+        place.setYaw(place.getYaw() + aside);
         return exact(place);
     }
 
@@ -243,7 +277,7 @@ final class TalkCamera {
             case SHOULDER -> shoulder;
             case SCENE -> scene;
         };
-        if (percent == NpcCard.ZOOM_USUAL || from == Shot.EYES || from == Shot.FACE || from == Shot.SCENE) { // the menu fits only one place
+        if (percent == NpcCard.ZOOM_USUAL || from == Shot.EYES || from == Shot.FACE || from == Shot.SCENE || frame == Frame.PERCHED) { // the menu fits only one place
             return place;
         }
         boolean both = place == wide;

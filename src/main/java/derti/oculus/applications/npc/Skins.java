@@ -28,6 +28,7 @@ public final class Skins {
     public static final String MECHANIC = "механик";
     public static final String USUAL = "алекс";
     public static final String MERCHANT = "торговец";
+    public static final String STUMP = "пенёк";
 
     private static final String IDS = "https://api.mojang.com/users/profiles/minecraft/";
     private static final String PROFILES = "https://sessionserver.mojang.com/session/minecraft/profile/";
@@ -52,10 +53,10 @@ public final class Skins {
     /** @param then on the main thread */
     public void find(String typed, Consumer<Found> then) {
         String nick = typed.strip();
-        String known = nick.toLowerCase(Locale.ROOT);
+        String known = nick.toLowerCase(Locale.ROOT).replace("пенек", STUMP);
         if (nick.isEmpty() || known.equals(MECHANIC)) {
             then.accept(new Found(null, null));
-        } else if (known.equals(USUAL) || known.equals(MERCHANT)) {
+        } else if (known.equals(USUAL) || known.equals(MERCHANT) || known.equals(STUMP)) {
             then.accept(new Found(new NpcCard.Look(known, null, null, known.equals(USUAL)), null));
         } else if (SkinLink.is(nick.split("\\s+")[0])) {
             String[] words = nick.split("\\s+");

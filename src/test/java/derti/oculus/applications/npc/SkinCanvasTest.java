@@ -174,8 +174,8 @@ class SkinCanvasTest {
                     pose.tick(over ? Gesture.STAND : gesture, over ? age - gesture.ticks : age, true, 20, 10, kneels);
                     java.util.Map<Part, NpcPose.Placed> now = pose.place(0);
                     String when = gesture + " " + kneels + " " + age;
-                    assertEquals(Part.values().length, now.size());
-                    for (Part part : Part.values()) {
+                    assertEquals(Part.MERCHANT.size(), now.size());
+                    for (Part part : Part.MERCHANT) {
                         assertTrue(now.get(part).at().isFinite() && now.get(part).turn().isFinite(), when + " " + part);
                         assertTrue(now.get(part).at().distance(before.get(part).at()) < (gesture == Gesture.KNOCK ? 0.7 : gesture == Gesture.STRIKE ? 3 : gesture == Gesture.TOSS ? 0.8 : 0.45), when + " jumps: " + part + now.get(part).at().distance(before.get(part).at()));
                         assertTrue(now.get(part).at().y > -0.02, when + " under the ground: " + part);

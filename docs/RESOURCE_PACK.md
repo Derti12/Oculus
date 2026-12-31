@@ -45,7 +45,7 @@ resource-pack:
 `Terminal` — корпус и экран, `Vault` и `Bank` — корпус и экран банка, `Office` — отделение
 банка для игроков без импланта, `Hud` —
 таблички, буквы и лица Люми, `Heat` — шкала нагрева и пот, `Holo` — голограммы: досье, уведомления, доска
-контрактов, `Guard` — дубинка, наручники и паяльник механика, `Npc` — механик и шрифт разговора с ним, `Mycel` — окно мицелия, корни и грибы на окнах Oculus (сами грибы – в `Fungi`, на одном окне каждый только один раз), `Gut` — предчувствие игрока без импланта, темнота сна и тень. Запуск из папки проекта:
+контрактов, `Guard` — дубинка, наручники и паяльник механика, `Npc` — механик и шрифт разговора с ним, `Mycel` — окно мицелия, корни и грибы на окнах Oculus (сами грибы – в `Fungi`, на одном окне каждый только один раз), темнота сна и тень. Запуск из папки проекта:
 
 ```
 java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java resourcepack <папка для превью>
@@ -65,6 +65,7 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Инструмент механика | `items/tool/repair.json`, `models/item/tool/held.json`, `textures/item/tool/repair.png` |
 | Дубинка и наручники | `textures/item/guard/`, `models/item/guard/` |
 | Торговец | `items/npc/merchant/`, `models/item/npc/merchant/`, `textures/item/npc/merchant.png` (рисует `tools/Merchant.java`) |
+| Герби, пенёк | `items/npc/stump/`, `models/item/npc/stump/`, `textures/item/npc/stump.png` (рисует `tools/Stump.java`) |
 | Тело для любого скина | `items/npc/any/`, `models/item/npc/any/`, карта пикселей `skin_map.json` (делает `tools/Canvas.java`) |
 | Механик | `items/npc/`, `models/item/npc/`, скин `textures/item/npc/mechanic.png` (исходник — `tools/npc/mechanic.png`) |
 | Разговор с NPC | `textures/talk/`, шрифты `font/talk.json` и `font/talk/`; ответы — `textures/holo/option_*.png`; вид «Грибница» (сон заражённых) — `mycel_*.png` и `option_mycel_*.png` |
@@ -138,8 +139,8 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 раскладки (сам файл не меняется, в консоли будет строка об этом). Чтобы расставить
 кнопки по-своему, поправьте слоты в файле и поставьте `config-version: 4`.
 
-**Голограммы** — не окна, а тексты в мире (text display) шрифтом `oculus:holo`. `U+E060` и `U+E061` – предупреждение перед глазами и его вспышка,
-`U+E062` … `U+E065` – то же для игрока без импланта: глаз, который открывается.
+**Голограммы** — не окна, а тексты в мире (text display) шрифтом `oculus:holo`. `U+E060` и `U+E061` – предупреждение перед глазами и его вспышка.
+У игрока без импланта вместо него просто слова, картинок для них нет.
 Досье и уведомление об импланте видит только один игрок, доску контрактов — все,
 кто рядом.
 

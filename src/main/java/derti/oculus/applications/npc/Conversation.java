@@ -48,6 +48,8 @@ final class Conversation {
     private static final int TO_WIDE = 26;
     private static final int BETWEEN = 16;
     private static final int BACK = 14;
+    /** The client looks through the first camera by then, so another one can take over. */
+    private static final int SCENE_AT = 6;
     /** While the button is held, the client repeats the click every four ticks. */
     private static final int CLICK_GAP = 6;
     private static final int REFRESH = 10;
@@ -105,6 +107,7 @@ final class Conversation {
     private final Location came;
     private final boolean flew;
     private final int slot;
+    private final Location stands;
     private final TalkCamera camera;
     private final Interaction clicks;
     private final Mannequin twin;
@@ -175,6 +178,13 @@ final class Conversation {
     /** The player's skin for {@link GiftScene}, asked for in time; empty: nobody here holds out anything. */
     private final String models;
     private @Nullable GiftScene scene;
+    private @Nullable CheckupScene checkup;
+    /** Gerbi on the shoulders of the player; {@code null}: somebody else, or the player has no pack. */
+    private @Nullable PerchScene perch;
+    /** He jumps off, and only then it is over. */
+    private boolean parting;
+    /** The merchant does not feel the mycelium of the player, because of a tincture. */
+    private final boolean silent;
     /** What he says in the scene when the player does not want it, and ticks since he began with the first of it. */
     private final Deque<String> remarks = new ArrayDeque<>();
     private int remarkAge;
@@ -190,7 +200,8 @@ final class Conversation {
                  Workshop workshop, ActionBar actionBar, CameraPackets packets, boolean pack, SkinLibrary skins, Consumer<Terms> dealt) {
         this.dealt = dealt;
         this.skins = skins;
-        models = pack && figure.build() == NpcPose.Build.MERCHANT ? skins.wear(skin(player)) : "";
+        models = pack ? skins.wear(skin(player)) : "";
+        silent = card.isMerchant() && workshop.silenced(player);
         this.plugin = plugin;
         this.player = player;
         this.figure = figure;
@@ -204,8 +215,11 @@ final class Conversation {
         this.pack = pack;
         look = TalkLook.of(card.style(), workshop.theme(player));
         plate = new TalkPlate(player, look, pack);
+        stands = npcFeet.clone();
         came = player.getLocation();
-        Location back = StepBack.find(player, npcFeet, figure.build().frame);
+        boolean climbs = pack && settings.cameraMoves() && figure.build() == NpcPose.Build.STUMP;
+        TalkCamera.Frame frame = climbs ? TalkCamera.Frame.PERCHED : figure.build().frame;
+        Location back = StepBack.find(player, npcFeet, frame);
         stood = back == null ? came : back;
         flew = player.isFlying();
         slot = player.getInventory().getHeldItemSlot();
@@ -219,12 +233,19 @@ final class Conversation {
         player.clearActiveItem();
         player.getInventory().setHeldItemSlot(NEUTRAL_SLOT);
         actionBar.hold(player);
-        camera = new TalkCamera(plugin, player, stood, npcFeet, figure.build().frame, packets);
+        camera = new TalkCamera(plugin, player, stood, npcFeet, frame, packets);
         clicks = catchClicks();
         twin = twin(npcFeet);
         woken = figure.asleep();
         figure.attend(player);
+        if (climbs) {
+            perch = new PerchScene(plugin, player, figure, camera, skins, worn(), stood, npcFeet, settings);
+        }
         quiet();
+    }
+
+    private String worn() {
+        return skins.ready(models) ? models : SkinLibrary.USUAL;
     }
 
     /** The dialogue an admin has written, or the one from the config. */
@@ -233,7 +254,11 @@ final class Conversation {
         met = workshop.memory().met(player, figure.npc().id());
         workshop.memory().meet(player, figure.npc().id());
         if (card.speaks()) {
-            topic(NpcCard.START);
+            if (silent) { // he does not wait as he does for others: he looks who that is
+                play(written(workshop.variant("silent")), () -> choose(NpcCard.START));
+            } else {
+                topic(NpcCard.START);
+            }
             return;
         }
         Workshop.Greeting greeting = workshop.greet(player);
@@ -242,6 +267,15 @@ final class Conversation {
             add("wake", null);
         }
         say(scorn ? "greeting" : greeting.id(), this::ask);
+    }
+
+    /** Lines of the config, as somebody says them whose gestures are in the text. */
+    private List<NpcCard.Line> written(String id) {
+        List<String> texts = settings.speech().getOrDefault(id, List.of());
+        if (NpcSettings.ONE_OF.contains(id) && !texts.isEmpty()) {
+            texts = List.of(texts.get(ThreadLocalRandom.current().nextInt(texts.size())));
+        }
+        return texts.stream().map(NpcCard.Line::of).toList();
     }
 
     /** Goes on where it stopped when he went away. */
@@ -375,7 +409,7 @@ final class Conversation {
         doneAge = 0;
         aside = 0;
         if (line == null) {
-            figure.perform(player, Gesture.STAND);
+            act(Gesture.STAND);
             Runnable then = afterwards;
             afterwards = () -> { };
             then.run();
@@ -412,7 +446,10 @@ final class Conversation {
     private void speak(Line now) {
         Gesture gesture = now.acting().gesture();
         if (lineAge == 0) {
-            figure.perform(player, gesture);
+            act(gesture);
+            if (perch != null) {
+                perch.speaker(now.speaker().equals(player.getName()));
+            }
             if (!now.text().isEmpty()) {
                 figure.mutter(settings);
             }
@@ -422,7 +459,7 @@ final class Conversation {
         }
         lineAge++;
         if (aside > 0 && --aside == 0) {
-            figure.perform(player, gesture);
+            act(gesture);
         }
         int before = spoken;
         int length = now.text().length();
@@ -462,8 +499,15 @@ final class Conversation {
 
     private void gesture(Markup.Cue now) {
         if (now.gesture() != null) {
-            figure.perform(player, now.gesture());
+            act(now.gesture());
             aside = now.gesture().ticks;
+        }
+    }
+
+    private void act(Gesture gesture) {
+        figure.perform(player, gesture);
+        if (perch != null) {
+            perch.act(gesture);
         }
     }
 
@@ -596,9 +640,18 @@ final class Conversation {
             case "cure" -> say("cure-offer", () -> ask(List.of("cure-yes", "refuse")));
             case "cure-yes" -> pay(() -> work("cure-work", this::cure));
             case "upgrade" -> say("upgrade-offer", this::browse);
+            case "diagnose" -> say("diagnose", this::examine);
+            case "tincture-yes" -> pay(() -> {
+                String result = workshop.sellTincture(player);
+                if (result.equals("tincture-sold")) {
+                    say(result, () -> done("tincture"), this::ask);
+                } else {
+                    refuse(result);
+                }
+            });
             case "purge" -> {
                 if (workshop.late(player)) {
-                    say("purge-late", this::ask);
+                    say("purge-late", this::tincture);
                 } else {
                     price = settings.purge().price();
                     say("purge-offer", () -> ask(List.of("purge-yes", "refuse")));
@@ -621,6 +674,53 @@ final class Conversation {
             default -> say("bye", this::leave);
         }
         choice = 0;
+    }
+
+    // ── what is in the head of the player ────────────────────────
+
+    /** He comes up to them; without the pack he only looks from where he is. */
+    private void examine() {
+        CheckupScene.Finding finding = workshop.examine(player);
+        if (pack && settings.cameraMoves() && figure.build() == NpcPose.Build.HUMAN && figure.minds(player)) {
+            clearScreen();
+            actionBar.held(player, Component.empty());
+            remarks.clear();
+            remarkAge = 0;
+            written("diagnose-look").forEach(line -> pieces(Markup.parse(fill(line.text()))).forEach(piece -> remarks.add(piece.text())));
+            checkup = new CheckupScene(plugin, player, figure, camera, skins, worn(), stood, stands, settings, finding, workshop.mushroom());
+            afterScene = () -> tell(finding);
+        } else {
+            say("diagnose-look", () -> tell(finding));
+        }
+    }
+
+    private void endCheckup() {
+        if (checkup != null) {
+            remarks.clear();
+            checkup.remove();
+            checkup = null;
+        }
+    }
+
+    private void tell(CheckupScene.Finding finding) {
+        Runnable then = switch (finding) {
+            case CLEAN, IMPLANT, CALM -> this::ask;
+            case VIRUS, FIGHT -> settings.cure() ? () -> ask(List.of("cure-yes", "refuse")) : this::ask;
+            case EARLY -> () -> ask(List.of("purge-yes", "refuse"));
+            case LATE -> this::tincture;
+        };
+        price = finding == CheckupScene.Finding.EARLY ? settings.purge().price() : settings.curePrice();
+        say("diagnose-" + finding.name().toLowerCase(java.util.Locale.ROOT), then);
+    }
+
+    /** What he has for those whom he cannot help any more. */
+    private void tincture() {
+        if (!settings.tincture().enabled()) {
+            ask();
+            return;
+        }
+        price = settings.tincture().price();
+        say("tincture-offer", () -> ask(List.of("tincture-yes", "refuse")));
     }
 
     /** He looks whether they could pay his price, and begins. */
@@ -772,9 +872,19 @@ final class Conversation {
             return;
         }
         List<String> texts = answers.stream().map(answer -> Markup.parse(fill(answer.text())).text()).toList();
-        ask("", texts.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), index -> {
-            NpcCard.Answer answer = answers.get(index);
+        List<String> shown = new ArrayList<>(texts);
+        int wonders = silent && id.equals(NpcCard.START) && answers.size() < NpcCard.MAX_ANSWERS ? answers.size() - 1 : -1;
+        if (wonders >= 0) { // before the last one, with which they go
+            shown.add(wonders, label("silent-ask"));
+        }
+        ask("", shown.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), picked -> {
             choice = 0;
+            if (picked == wonders) {
+                aloud(shown.get(picked), () -> play(written("silent-why"), () -> choose(id)));
+                return;
+            }
+            int index = wonders >= 0 && picked > wonders ? picked - 1 : picked;
+            NpcCard.Answer answer = answers.get(index);
             aloud(texts.get(index), () -> deal(id, answer));
         }, () -> leave(CloseReason.TIMEOUT));
     }
@@ -788,6 +898,7 @@ final class Conversation {
             refuse(problem, id);
             return;
         }
+        onward();
         Runnable then = () -> play(said(answer.reply()), id, answer);
         if (shown) {
             offer(id, terms, then);
@@ -801,6 +912,13 @@ final class Conversation {
         then.run();
     }
 
+    /** Gerbi goes somewhere else before he answers. */
+    private void onward() {
+        if (perch != null) {
+            perch.onward();
+        }
+    }
+
     private void refuse(String problem, String id) {
         director.away();
         say(problem, () -> choose(id));
@@ -809,7 +927,7 @@ final class Conversation {
     // ── the merchant holds out what is to be bought ──────────────
 
     private boolean offers(Terms terms) {
-        return !models.isEmpty() && settings.cameraMoves() && !terms.gives().item().isEmpty() && figure.minds(player) && figure.fist() != null;
+        return figure.build() == NpcPose.Build.MERCHANT && !models.isEmpty() && settings.cameraMoves() && !terms.gives().item().isEmpty() && figure.minds(player) && figure.fist() != null;
     }
 
     /** They exchange when the player has taken it. */
@@ -829,7 +947,7 @@ final class Conversation {
         };
         silence = this::spurn;
         choice = 0;
-        scene = new GiftScene(plugin, player, figure, camera, skins, skins.ready(models) ? models : SkinLibrary.USUAL,
+        scene = new GiftScene(plugin, player, figure, camera, skins, worn(),
                 Memory.item(terms.gives().item()), stood, settings, workshop.hasImplant(player));
     }
 
@@ -933,7 +1051,13 @@ final class Conversation {
                 switch (answer.then()) {
                     case NpcCard.AGAIN -> choose(id);
                     case NpcCard.BACK -> choose(trail.isEmpty() ? id : trail.removeLast());
-                    case NpcCard.END -> leave(CloseReason.FINISHED);
+                    case NpcCard.END -> {
+                        if (silent) {
+                            play(written("silent-bye"), () -> leave(CloseReason.FINISHED));
+                        } else {
+                            leave(CloseReason.FINISHED);
+                        }
+                    }
                     default -> {
                         int before = trail.indexOf(answer.then());
                         if (before >= 0) { // it goes round
@@ -1064,15 +1188,19 @@ final class Conversation {
     /** What does not fit on the panel is said before the answers appear. */
     void question(String text, List<String> answers, IntConsumer then) {
         choice = 0;
+        IntConsumer chosen = index -> {
+            onward();
+            then.accept(index);
+        };
         List<String> labels = answers.stream().map(answer -> Text.fit(Markup.parse(OculusNpcApi.escape(answer)).text(), ANSWER_WIDTH)).toList();
         List<String> pieces = pieces(text);
         if (pieces.size() < 2) {
-            ask(text, labels, then, () -> leave(CloseReason.TIMEOUT));
+            ask(text, labels, chosen, () -> leave(CloseReason.TIMEOUT));
             return;
         }
         String last = pieces.getLast();
         tell(new Markup(String.join(" ", pieces.subList(0, pieces.size() - 1)), List.of()), null, null, null,
-                () -> ask(last, labels, then, () -> leave(CloseReason.TIMEOUT)));
+                () -> ask(last, labels, chosen, () -> leave(CloseReason.TIMEOUT)));
     }
 
     ActionResult check(String action) {
@@ -1124,7 +1252,7 @@ final class Conversation {
 
     /** Whether the camera goes back already: nothing is said or asked any more. */
     boolean leaving() {
-        return leaving;
+        return leaving || parting;
     }
 
     CloseReason reason(boolean connected) {
@@ -1132,7 +1260,11 @@ final class Conversation {
     }
 
     void leave(CloseReason why) {
+        if (parting) {
+            return;
+        }
         endScene();
+        endCheckup();
         endShelf();
         reason = why;
         lines.clear();
@@ -1143,16 +1275,60 @@ final class Conversation {
     }
 
     private void leave() {
+        if (perch != null) { // he jumps off first
+            if (!perch.films()) {
+                parting = true;
+                clearScreen();
+                plate.hide();
+                actionBar.held(player, Component.empty());
+                perch.part();
+                return;
+            }
+            endPerch();
+        }
         leaving = true;
         clearScreen();
         plate.hide();
-        if (pack) {
+        if (pack && !parting) {
             fold();
         } else {
             actionBar.held(player, Component.empty());
         }
         figure.dismiss(player, settings);
         camera.go(Shot.EYES, BACK, NpcCard.ZOOM_USUAL);
+    }
+
+    private void endPerch() {
+        if (perch != null) {
+            perch.remove();
+            perch = null;
+        }
+    }
+
+    /** One tick of Gerbi. @return whether everything else waits for him */
+    private boolean climb(PerchScene now) {
+        if (age < SCENE_AT) {
+            return true;
+        }
+        boolean before = now.films();
+        now.tick();
+        if (parting) {
+            if (now.over()) {
+                leave();
+            }
+            return true;
+        }
+        if (now.films()) {
+            if (age % REFRESH == 0) {
+                quiet();
+            }
+            return true;
+        }
+        if (before) { // from here on the conversation chooses what is seen
+            Shot first = line != null && !choosing ? line.acting().shot() : Shot.FACE;
+            camera.go(first, BETWEEN, NpcCard.ZOOM_USUAL);
+        }
+        return false;
     }
 
     // ── time ─────────────────────────────────────────────────────
@@ -1164,7 +1340,7 @@ final class Conversation {
         if (stood != came && age >= STEP_AT && age <= STEP_AT + STEP_TICKS) {
             stepBack();
         }
-        boolean inside = scene != null || camera.insideHead(twin.getLocation());
+        boolean inside = scene != null || checkup != null || perch != null && age >= SCENE_AT || camera.insideHead(twin.getLocation());
         if (inside == twinShown) { // a head right in front of the camera is no good sight
             twinShown = !inside;
             if (twinShown) {
@@ -1177,13 +1353,26 @@ final class Conversation {
             screen.tick();
         }
         plate.tick();
-        if (leaving) {
+        if (leaving && !parting) {
             fold();
         } else if (age <= TalkText.OPEN * UNFOLD && age % UNFOLD == 0) {
             quiet(); // the camera is still on its way, nobody has begun to speak
         }
+        if (perch != null && climb(perch)) {
+            return true;
+        }
         if (guide != null && !leaving) {
             lead();
+        }
+        if (checkup != null) {
+            if (checkup.looks()) {
+                remark();
+            }
+            if (!checkup.tick()) {
+                endCheckup();
+                afterScene.run();
+            }
+            return true;
         }
         if (scene != null) {
             if (!perform(scene)) {
@@ -1246,6 +1435,8 @@ final class Conversation {
     /** Gives the player everything back. @param connected false when they have just left the server */
     void close(boolean connected) {
         endScene();
+        endCheckup();
+        endPerch();
         endShelf();
         clearScreen();
         figure.dismiss(player, settings);
@@ -1281,7 +1472,7 @@ final class Conversation {
     }
 
     private void confirm() {
-        if (leaving || (scene != null ? !choosing : !figure.risen() || (choosing ? !camera.arrived() : !camera.ready()))) {
+        if (leaving || parting || checkup != null || perch != null && perch.films() || (scene != null ? !choosing : !figure.risen() || (choosing ? !camera.arrived() : !camera.ready()))) {
             return;
         }
         if (choosing) {
@@ -1330,7 +1521,14 @@ final class Conversation {
         backward = input.isBackward();
         jump = input.isJump();
         sneak = input.isSneak();
-        if (jumped && scene != null && !choosing) {
+        if (parting) {
+            if (!leaving && (jumped || ducked)) { // enough of it
+                leave();
+            }
+        } else if (jumped && checkup != null) {
+            endCheckup();
+            afterScene.run();
+        } else if (jumped && scene != null && !choosing) {
             if (!scene.decided()) {
                 return; // the player has to see what they are asked
             }

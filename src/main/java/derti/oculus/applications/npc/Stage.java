@@ -154,7 +154,21 @@ final class Stage {
 
     /** The player as others see them. @param models of their skin, see {@link SkinLibrary#item} */
     void body(SkinLibrary skins, String models) {
-        Part.USUAL.forEach(part -> body.put(part, thing(skins.item(models, part))));
+        body.putAll(actor(skins, models, Part.USUAL));
+    }
+
+    /** Somebody else in the scene, for {@link #pose(Map, Map, NpcPose.Build, int)}. Invisible until then. */
+    Map<Part, ItemDisplay> actor(SkinLibrary skins, String models, List<Part> parts) {
+        Map<Part, ItemDisplay> actor = new EnumMap<>(Part.class);
+        parts.forEach(part -> actor.put(part, thing(skins.item(models, part))));
+        return actor;
+    }
+
+    void pose(Map<Part, ItemDisplay> actor, Map<Part, Placed> places, NpcPose.Build build, int ticks) {
+        actor.forEach((part, display) -> {
+            Placed placed = places.get(part);
+            put(display, placed.at(), placed.turn(), new Vector3f(build.scale(part)), ticks);
+        });
     }
 
     /** @param places turned to {@link #yaw} already */

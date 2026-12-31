@@ -110,6 +110,10 @@ final class NpcFigure {
     private NpcPose pose = new NpcPose();
     /** Instead of {@link #pose} for the one who moves in his own way. */
     private @Nullable MerchantPose owl;
+    /** The same for Gerbi. */
+    private @Nullable StumpPose stump;
+    /** Who sees him somewhere else now, in a scene of their own. */
+    private final Set<UUID> elsewhere = new HashSet<>();
     private int glide = GLIDE;
     /** What the clients have; tiny changes are not worth a packet. */
     private final Map<Display, Sent> sent = new HashMap<>();
@@ -226,9 +230,10 @@ final class NpcFigure {
     }
 
     private void build(String models) {
-        build = models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : Build.HUMAN;
+        build = models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : models.equals(SkinLibrary.STUMP) ? Build.STUMP : Build.HUMAN;
         pose = new NpcPose();
         owl = build == Build.MERCHANT ? new MerchantPose(ThreadLocalRandom.current().nextLong()) : null;
+        stump = build == Build.STUMP ? new StumpPose(ThreadLocalRandom.current().nextLong()) : null;
         grudge.forget();
     }
 
@@ -343,9 +348,9 @@ final class NpcFigure {
         manner = wanted;
     }
 
-    /** Whether he has no stance but the usual one: the merchant and bodies of other plugins. */
+    /** Whether he has no stance but the usual one: those who are no humans, and bodies of other plugins. */
     private boolean plainly() {
-        return owl != null || host != null;
+        return build != Build.HUMAN || host != null;
     }
 
     /** Whether he sits, leans or is on his way there or back. */
@@ -729,6 +734,10 @@ final class NpcFigure {
                 created.setInvulnerable(true);
                 created.setCollidable(false);
                 created.setSilent(true);
+                var scale = build == Build.STUMP ? created.getAttribute(org.bukkit.attribute.Attribute.SCALE) : null;
+                if (scale != null) { // without the pack he is at least as small
+                    scale.setBaseValue(build.height / Build.HUMAN.height);
+                }
             });
             entities.add(plain);
         }
@@ -792,6 +801,9 @@ final class NpcFigure {
         Set<UUID> present = new HashSet<>();
         for (Player player : near) {
             present.add(player.getUniqueId());
+            if (elsewhere.contains(player.getUniqueId())) {
+                continue;
+            }
             boolean pack = skins.seenBy(player, models, packs);
             for (ItemDisplay display : parts.values()) {
                 see(player, display, pack);
@@ -808,6 +820,24 @@ final class NpcFigure {
         }
         watchers.retainAll(present);
         watchers.addAll(present);
+    }
+
+    /**
+     * For a scene in which the player sees another body of his.
+     *
+     * @param gone  false: he is here again
+     */
+    void vanish(Player player, boolean gone) {
+        if (gone ? !elsewhere.add(player.getUniqueId()) : !elsewhere.remove(player.getUniqueId())) {
+            return;
+        }
+        if (!plugin.isEnabled() || !player.isOnline()) {
+            return;
+        }
+        parts.values().forEach(part -> see(player, part, !gone));
+        see(player, tool, !gone);
+        see(player, thing, !gone);
+        see(player, plain, false); // scenes are only for those who have the pack
     }
 
     private void see(Player player, @Nullable Entity entity, boolean visible) {
@@ -1057,7 +1087,9 @@ final class NpcFigure {
         } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down() && used < 0 && !grudge.sore()) {
             patience--;
             if (patience <= 0) {
-                Gesture[] bored = owl != null
+                Gesture[] bored = stump != null
+                        ? new Gesture[] {Gesture.STRETCH, Gesture.STRETCH, Gesture.LOOK_AROUND, Gesture.SCRATCH, Gesture.PONDER, Gesture.HANDS, Gesture.SHRUG}
+                        : owl != null
                         ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.SWIVEL, Gesture.SWIVEL, Gesture.RUFFLE, Gesture.BOB, Gesture.GROAN, Gesture.GROAN,
                                 Gesture.VIAL, Gesture.TILT, Gesture.WRAP, Gesture.KNOCK, Gesture.HANDS, Gesture.STRETCH}
                         : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
@@ -1066,6 +1098,9 @@ final class NpcFigure {
                     bored = new Gesture[] {Gesture.LOOK_AROUND}; // his hands are full
                 }
                 perform(bored[random.nextInt(bored.length)]);
+                if (gesture.ticks == 0) {
+                    preview = 2 * SECOND; // he alone does it without an end
+                }
                 patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4) * (owl != null ? RESTLESS : manner.temper().pause));
             }
         }
@@ -1080,7 +1115,7 @@ final class NpcFigure {
         boolean kneels = build == Build.MERCHANT && partner != null && !walks();
         kneeling += ((kneels ? 1 : 0) - kneeling) * 0.14;
         sees = seen != null;
-        look(seen, partner != null && host == null && ready || partner == null && faces);
+        look(seen, partner != null && host == null && ready || partner == null && faces || stump != null && seen != null && !walks());
         draw(GLIDE);
         if (owl != null) {
             glide = owl.sharp() ? 1 : GLIDE;
@@ -1098,16 +1133,22 @@ final class NpcFigure {
     void mutter(NpcSettings settings) {
         if (owl != null) {
             sound(settings, MerchantPose.Cue.MUTTER);
+        } else if (stump != null) {
+            sound(settings.stump().get("mutter"), build.talking);
         }
     }
 
     /** For everybody who sees him; never twice at the same pitch. */
     private void sound(NpcSettings settings, MerchantPose.Cue cue) {
-        SoundSpec sound = settings.merchant().get(cue.name().toLowerCase(java.util.Locale.ROOT));
+        sound(settings.merchant().get(cue.name().toLowerCase(java.util.Locale.ROOT)),
+                cue == MerchantPose.Cue.STEP || cue == MerchantPose.Cue.KNOCK ? 0 : build.talking);
+    }
+
+    private void sound(@Nullable SoundSpec sound, double high) {
         if (sound == null || !present()) {
             return;
         }
-        Location mouth = parts.get(Part.BODY).getLocation().add(0, cue == MerchantPose.Cue.STEP || cue == MerchantPose.Cue.KNOCK ? 0 : build.talking, 0);
+        Location mouth = parts.get(Part.BODY).getLocation().add(0, high, 0);
         float pitch = sound.pitch() * (float) ThreadLocalRandom.current().nextDouble(0.92, 1.08);
         for (UUID id : watchers) {
             Player player = plugin.getServer().getPlayer(id);
@@ -1161,7 +1202,7 @@ final class NpcFigure {
         float wantedPitch = 0;
         Location feet = parts.get(Part.BODY).getLocation();
         if (at != null && at.getWorld().equals(feet.getWorld())) {
-            Location eyes = owl != null ? feet.clone().add(0, build.eyes + (build.talking - build.eyes) * kneeling, 0) : eyes(feet);
+            Location eyes = stump != null ? feet.clone().add(0, build.eyes, 0) : owl != null ? feet.clone().add(0, build.eyes + (build.talking - build.eyes) * kneeling, 0) : eyes(feet);
             Location way = eyes.clone().setDirection(at.getEyeLocation().toVector().subtract(eyes.toVector()));
             if (talking) {
                 wantedBody = way.getYaw();
@@ -1207,6 +1248,14 @@ final class NpcFigure {
             drawn = owl.place(yaw);
             int smooth = ticks > 0 && owl.sharp() ? 1 : ticks; // a blow that is smoothed is a stroke
             parts.forEach((part, display) -> put(display, drawn.get(part), build.scale(part), smooth));
+            turnPlain();
+            return;
+        }
+        if (stump != null) {
+            stump.walk(stride, walking);
+            stump.tick(gesture, age, sees, headYaw, headPitch);
+            drawn = stump.place(yaw);
+            parts.forEach((part, display) -> put(display, drawn.get(part), build.scale(part), walks() && ticks > 0 ? STEP_GLIDE : ticks));
             turnPlain();
             return;
         }

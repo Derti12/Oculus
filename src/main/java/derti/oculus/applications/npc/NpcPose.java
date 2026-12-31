@@ -17,10 +17,14 @@ final class NpcPose {
     enum Part {
         BODY, HEAD, RIGHT_ARM, LEFT_ARM, RIGHT_FOREARM, LEFT_FOREARM, RIGHT_LEG, LEFT_LEG, RIGHT_SHIN, LEFT_SHIN,
         /** Only the merchant has them, see {@link MerchantPose}. */
-        CLOAK, RIGHT_WING, LEFT_WING, CROOK, VIAL_TIP, VIAL_RING, RIGHT_FIST, LEFT_FIST, RIGHT_FOOT, LEFT_FOOT, LIDS;
+        CLOAK, RIGHT_WING, LEFT_WING, CROOK, VIAL_TIP, VIAL_RING, RIGHT_FIST, LEFT_FIST, RIGHT_FOOT, LEFT_FOOT, LIDS,
+        /** Only Gerbi has them, see {@link StumpPose}. */
+        PUPILS, LEAF;
 
         /** Everybody has these. */
         static final List<Part> USUAL = List.of(values()).subList(0, 10);
+        static final List<Part> MERCHANT = List.of(values()).subList(0, 21);
+        static final List<Part> STUMP = List.of(BODY, RIGHT_ARM, LEFT_ARM, RIGHT_LEG, LEFT_LEG, LIDS, PUPILS, LEAF);
 
         /** Name of the item model in the folder of a skin. */
         String model() {
@@ -33,8 +37,10 @@ final class NpcPose {
         /** A player is drawn a little smaller than 16 pixels per block. */
         HUMAN(SCALE, 6, 1.62, 1.62, 0.9f, 1.95f, Part.USUAL, TalkCamera.Frame.HUMAN),
         /** Four blocks up to the tips of his horns. */
-        MERCHANT(1.38f * SCALE, 10, 3.3, 2.5, 1.4f, 3.8f, List.of(Part.values()),
-                new TalkCamera.Frame(2.8, 2.5, 0.75, 1.6, 3.4, 2.1, 2.7, 2.5, 1.75, -0.16));
+        MERCHANT(1.38f * SCALE, 10, 3.3, 2.5, 1.4f, 3.8f, Part.MERCHANT,
+                new TalkCamera.Frame(2.8, 2.5, 0.75, 1.6, 3.4, 2.1, 2.7, 2.5, 1.75, -0.16)),
+        /** Half a block of bark and a leaf on top of it. */
+        STUMP(0.55f, 2, 0.21, 0.21, 0.6f, 0.9f, Part.STUMP, new TalkCamera.Frame(0.9, 0.4, 0, 0.9, 2.2, 0.35, 1.15, 0.3, 0.8, 0.35));
 
         /** The cloak, the wings and the crook are longer than a model may be, so their models are smaller by this. */
         private static final float CLOAK = 1.5f;
@@ -128,7 +134,7 @@ final class NpcPose {
         }
 
         Gesture by(Build build) {
-            return human == null || build == Build.MERCHANT ? this : human;
+            return human == null || build != Build.HUMAN ? this : human;
         }
     }
 

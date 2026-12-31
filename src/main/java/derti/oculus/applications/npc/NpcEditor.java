@@ -356,7 +356,7 @@ public final class NpcEditor {
         String skin = Skins.label(card.look());
         Window window = new Window(player, "Внешность");
         window.field(NAME, "Имя", name(id), NpcCard.NAME_LENGTH);
-        window.field(SKIN, "Скин: ник, ссылка на PNG, «" + Skins.MECHANIC + "», «" + Skins.USUAL + "» или «" + Skins.MERCHANT + "»", skin, LINK_LENGTH);
+        window.field(SKIN, "Скин: ник, ссылка на PNG, «" + Skins.MECHANIC + "», «" + Skins.USUAL + "», «" + Skins.MERCHANT + "» или «" + Skins.STUMP + "»", skin, LINK_LENGTH);
         window.input(styles(card.style()));
         window.range(ZOOM, "Зум камеры, %", NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX, 10, card.zoom());
         window.text("Плашки: «Окулус» – голограммы в цветах темы игрока, «Бумага» – старые листы, будто импланта нет.\nЗум: больше 100 – камера ближе к NPC, меньше – дальше. Ракурсы плагин выбирает сам.");

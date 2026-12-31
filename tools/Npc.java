@@ -68,6 +68,7 @@ final class Npc {
         }
         Canvas.finish();
         Merchant.write();
+        Stump.write();
         PackGenerator.write("assets/minecraft/atlases/items.json", """
                 {
                   "sources": [ { "type": "minecraft:single", "resource": "%s" } ]

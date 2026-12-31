@@ -139,6 +139,10 @@ public final class OwnNpcCommand {
                     return "Торговец на месте и выбран. Поговорить – ПКМ, настроить – присядь и ПКМ.";
                 }))
                         .then(Commands.literal("goods").executes(context -> withPlayer(context, this::goods))))
+                .then(Commands.literal("gerbi").executes(context -> withPlayer(context, player -> {
+                    select(player, npcs.create(player.getLocation(), NpcCard.gerbi()));
+                    return "Герби на месте и выбран. Поговорить – ПКМ, настроить – присядь и ПКМ.";
+                })))
                 .then(Commands.literal("list").executes(context -> withPlayer(context, this::list)))
                 .then(Commands.literal("select")
                         .executes(context -> withPlayer(context, player -> select(player, npcs.nearest(player.getLocation(), REACH))))
@@ -164,7 +168,7 @@ public final class OwnNpcCommand {
                     npcs.update(job.npc(), card -> card.withName(name));
                     return "Теперь его зовут " + name + ".";
                 }))))
-                .then(Commands.literal("skin").then(words("nick").suggests(suggest(context -> Stream.of(Skins.MECHANIC, Skins.USUAL, Skins.MERCHANT)))
+                .then(Commands.literal("skin").then(words("nick").suggests(suggest(context -> Stream.of(Skins.MECHANIC, Skins.USUAL, Skins.MERCHANT, Skins.STUMP)))
                         .executes(run(this::skin))))
                 .then(Commands.literal("zoom").then(Commands.argument("percent", IntegerArgumentType.integer(NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX))
                         .executes(run((context, job) -> {

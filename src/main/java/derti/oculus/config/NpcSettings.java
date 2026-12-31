@@ -34,10 +34,11 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
                           @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper,
-                          @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Anger anger) {
+                          @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Map<String, SoundSpec> stump, Anger anger,
+                          List<List<String>> thoughts, Tincture tincture) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
-            "purge", "purge-yes", "refuse", "bye", "take", "leave");
+            "purge", "purge-yes", "refuse", "bye", "take", "leave", "diagnose", "tincture-yes", "silent-ask");
     /** Whoever is full of mycelium hears another line instead of the one with this id, if there is one. */
     public static final String SCORN = "-scorn";
     /** What must be there; an empty one is skipped. */
@@ -45,17 +46,21 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
             "greeting-again", "greeting-long", "greeting-patient", "greeting-infected", "wake", "who", "harm", "install",
             "installed", "already", "overgrown", "cure-offer", "cure-work", "cured", "healthy", "poor", "fined", "no-bank", "upgrade-offer",
             "upgrade-work", "upgraded", "designed", "upgrade-poor", "purge-offer", "purge-work", "purged", "purge-late", "declined", "bye",
-            "greeting-scorn", "who-scorn", "harm-scorn", "purge-late-scorn", "declined-scorn", "bye-scorn");
+            "greeting-scorn", "who-scorn", "harm-scorn", "purge-late-scorn", "declined-scorn", "bye-scorn",
+            "diagnose", "diagnose-look", "diagnose-clean", "diagnose-implant", "diagnose-virus", "diagnose-fight", "diagnose-early",
+            "diagnose-late", "diagnose-calm", "tincture-offer", "tincture-sold", "silent", "silent-why", "silent-bye");
     /** He says only one line of these. */
-    public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake");
+    public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake", "diagnose-look", "silent-bye");
     /** Sounds of the merchant: names of MerchantPose.Cue. */
     public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter",
-            "snap", "hiss", "swing", "blow", "toss", "catch", "shine", "heart", "warning", "feeling");
-    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged", "mutation", "instinct");
+            "snap", "hiss", "swing", "blow", "toss", "catch", "shine", "heart", "warning", "thought");
+    /** Sounds of Gerbi: what he says and names of Perch.Cue. */
+    public static final List<String> STUMP = List.of("mutter", "step", "jump", "land");
+    /** Thoughts that are before the eyes at the same time. */
+    public static final int THOUGHTS = 3;
+    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged", "mutation", "tincture");
     /** The one of {@link #TOASTS} that hangs before the eyes when the merchant holds out his mushroom. */
     public static final String MUTATION = "mutation";
-    /** The same for those without an implant: only a feeling. */
-    public static final String INSTINCT = "instinct";
     /** What he says when the player does not want it after all; one of its lines. */
     public static final String REFUSED = "deal-refused";
     /** Letters of a line that fit between the edges of a small screen without a panel. */
@@ -70,6 +75,10 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
      * @param disdain percent from which on he despises the player
      */
     public record Purge(boolean enabled, int price, int until, int disdain) {
+    }
+
+    /** What the mechanic sells to those whom he cannot help any more. */
+    public record Tincture(boolean enabled, int price) {
     }
 
     /** Texts of the catalogue. Placeholders: {@code <price>} in the balance, {@code <level>} in {@code later}. */
@@ -100,13 +109,6 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                     List.copyOf(reader.config().getStringList(base + ".toasts." + id + ".lines"))));
         }
         String catalog = base + ".catalog";
-        Map<String, SoundSpec> merchant = new LinkedHashMap<>();
-        for (String id : MERCHANT) {
-            SoundSpec sound = reader.sound(base + ".sounds.merchant." + id);
-            if (sound != null) {
-                merchant.put(id, sound);
-            }
-        }
         return new NpcSettings(
                 reader.config().getBoolean(base + ".enabled", true),
                 reader.string(base + ".name", "Механик"),
@@ -144,12 +146,38 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 reader.sound(base + ".sounds.installed"),
                 reader.sound(base + ".sounds.plate"),
                 reader.sound(base + ".sounds.paper"),
-                reader.sound(base + ".sounds.grim"), merchant,
+                reader.sound(base + ".sounds.grim"), sounds(reader, base + ".sounds.merchant.", MERCHANT), sounds(reader, base + ".sounds.stump.", STUMP),
                 new Anger(reader.config().getBoolean(base + ".anger.enabled", true),
                         reader.intIn(base + ".anger.endures", 2, 0, 100),
                         reader.intIn(base + ".anger.calm-seconds", 30, 1, 3600),
                         reader.doubleIn(base + ".anger.damage", 5, 0, 1000),
-                        reader.doubleIn(base + ".anger.push", 1.1, 0, 4)));
+                        reader.doubleIn(base + ".anger.push", 1.1, 0, 4)),
+                thoughts(reader.config().getList(base + ".thoughts")),
+                new Tincture(reader.config().getBoolean(base + ".tincture.enabled", true), reader.intIn(base + ".tincture.price", 12, 0, 1_000_000)));
+    }
+
+    private static Map<String, SoundSpec> sounds(ConfigReader reader, String path, List<String> ids) {
+        Map<String, SoundSpec> sounds = new LinkedHashMap<>();
+        for (String id : ids) {
+            SoundSpec sound = reader.sound(path + id);
+            if (sound != null) {
+                sounds.put(id, sound);
+            }
+        }
+        return sounds;
+    }
+
+    /** Lists of thoughts that belong together; a single text is one thought. */
+    private static List<List<String>> thoughts(@Nullable List<?> written) {
+        List<List<String>> all = new ArrayList<>();
+        for (Object each : written == null ? List.of() : written) {
+            List<String> some = (each instanceof List<?> list ? list : List.of(String.valueOf(each))).stream()
+                    .map(String::valueOf).filter(text -> !text.isBlank()).limit(THOUGHTS).toList();
+            if (!some.isEmpty()) {
+                all.add(some);
+            }
+        }
+        return List.copyOf(all);
     }
 
     /**

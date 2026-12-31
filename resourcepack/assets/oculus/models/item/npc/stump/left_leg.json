@@ -1,0 +1,6 @@
+{
+  "textures": { "m": "oculus:item/npc/stump", "particle": "oculus:item/npc/stump" },
+  "elements": [
+    { "from": [6.500, 5.600, 6.400], "to": [9.500, 8.400, 9.400], "faces": { "north": { "uv": [3.0, 10.0, 3.75, 10.7], "texture": "#m" }, "south": { "uv": [3.0, 10.0, 3.75, 10.7], "texture": "#m" }, "east": { "uv": [3.0, 10.0, 3.75, 10.7], "texture": "#m" }, "west": { "uv": [3.0, 10.0, 3.75, 10.7], "texture": "#m" }, "up": { "uv": [3.0, 11.75, 3.5, 12.25], "texture": "#m" }, "down": { "uv": [3.0, 11.75, 3.5, 12.25], "texture": "#m" } } }
+  ]
+}

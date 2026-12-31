@@ -4,6 +4,8 @@ import derti.oculus.applications.npc.NpcPose.Gesture;
 import derti.oculus.config.NpcSettings;
 import derti.oculus.config.SoundSpec;
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -43,6 +45,7 @@ final class GiftScene {
     private final boolean spores;
     private final boolean implant;
     private @Nullable Warning warning;
+    private @Nullable Thoughts thoughts;
     private int shot = -1;
 
     /** @param models of the player's skin, see {@link SkinLibrary#item} */
@@ -97,6 +100,9 @@ final class GiftScene {
         if (warning != null) {
             warning.fold();
         }
+        if (thoughts != null) {
+            thoughts.fade();
+        }
     }
 
     boolean decided() {
@@ -126,11 +132,8 @@ final class GiftScene {
         if (decided()) {
             decided(gift.since());
         }
-        if (age > Gift.OWN && (age - Gift.OWN) % 22 == 8 && (gift.since() == 0 || gift.taken() && gift.since() < Gift.GLAD)) {
+        if (implant && age > Gift.OWN && (age - Gift.OWN) % 22 == 8 && (gift.since() == 0 || gift.taken() && gift.since() < Gift.GLAD)) {
             sound("heart", 1);
-            if (warning != null) {
-                warning.beat();
-            }
         }
         View view = gift.view();
         boolean cut = view.shot() != shot;
@@ -138,6 +141,9 @@ final class GiftScene {
         camera.film(gift.still() ? place() : stage.world(view), cut);
         if (warning != null) {
             warning.tick();
+        }
+        if (thoughts != null) {
+            thoughts.tick();
         }
         draw(age == Gift.OWN ? 0 : 2, cut);
         if (spores && gift.shown()) {
@@ -161,12 +167,23 @@ final class GiftScene {
         }
     }
 
-    /** An implant knows what it is; without one there is only a feeling. */
+    /** An implant knows what it is; whoever has none only has their own thoughts about it. */
     private void warn() {
-        NpcSettings.Toast text = settings.toasts().get(implant ? NpcSettings.MUTATION : NpcSettings.INSTINCT);
-        if (spores && text != null && !text.title().isEmpty()) {
-            warning = new Warning(plugin, viewer, place(), text.title(), text.lines(), !implant);
-            sound(implant ? "warning" : "feeling", 1);
+        if (!spores) {
+            return;
+        }
+        if (!implant) {
+            List<List<String>> all = settings.thoughts();
+            if (!all.isEmpty()) {
+                thoughts = new Thoughts(plugin, viewer, place(), all.get(ThreadLocalRandom.current().nextInt(all.size())));
+                sound("thought", 1);
+            }
+            return;
+        }
+        NpcSettings.Toast text = settings.toasts().get(NpcSettings.MUTATION);
+        if (text != null && !text.title().isEmpty()) {
+            warning = new Warning(plugin, viewer, place(), text.title(), text.lines());
+            sound("warning", 1);
         }
     }
 
@@ -198,6 +215,9 @@ final class GiftScene {
     void remove() {
         if (warning != null) {
             warning.remove();
+        }
+        if (thoughts != null) {
+            thoughts.remove();
         }
         stage.clear();
         camera.endFilm();

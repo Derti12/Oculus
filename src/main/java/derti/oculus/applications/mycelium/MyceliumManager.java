@@ -71,6 +71,8 @@ public final class MyceliumManager implements Listener, Overgrowth {
     private static final Particle.DustOptions BRIGHT = new Particle.DustOptions(Color.fromRGB(0x7FE3FF), 0.8f);
     private static final Particle.DustOptions DEEP = new Particle.DustOptions(Color.fromRGB(0x2F62E8), 0.6f);
 
+    private static final Particle.DustOptions RELIEF = new Particle.DustOptions(Color.fromRGB(0xFFD9A0), 0.9f);
+
     /** Things that have to wait after they were done. */
     private enum Wait { SENSE, WHISPER, COUGH }
 
@@ -206,6 +208,21 @@ public final class MyceliumManager implements Listener, Overgrowth {
         return settings().enabled() && infection(playerId).infected();
     }
 
+    /** Whether a tincture holds it, so nobody can feel it, not even others like the player. */
+    public boolean silenced(UUID playerId) {
+        return settled(playerId) && infection(playerId).calm(now());
+    }
+
+    /** How long that lasts. */
+    public String silence(UUID playerId) {
+        return duration(Math.max(0, infection(playerId).calmUntil() - now()));
+    }
+
+    /** Whether an implant fights it, also when the implant has not noticed that yet. */
+    public boolean fights(UUID playerId) {
+        return settings().enabled() && infection(playerId).fighting();
+    }
+
     /** How much of the body belongs to it, from 0 to 100. */
     public double percent(UUID playerId) {
         long whole = settings().growth().deep();
@@ -218,15 +235,15 @@ public final class MyceliumManager implements Listener, Overgrowth {
         return settings().enabled() && implants.hasImplant(playerId) && stage(playerId).atLeast(Stage.SIGNS);
     }
 
-    /** Two levels in each of the first two stages, one in the last. While it is calm only a little of it is left on the windows. */
+    /** Two levels in each of the first two stages, one in the last. A tincture cleans the windows of all of it. */
     @Override
     public int level(Player player) {
         UUID id = player.getUniqueId();
-        if (!shares(id)) {
+        if (!shares(id) || silenced(id)) {
             return 0;
         }
         Stage stage = stage(id);
-        return infection(id).calm(now()) ? 1 : (stage.ordinal() - Stage.SIGNS.ordinal()) * 2 + (stage != Stage.DEEP && progress(id) >= 0.5 ? 2 : 1);
+        return (stage.ordinal() - Stage.SIGNS.ordinal()) * 2 + (stage != Stage.DEEP && progress(id) >= 0.5 ? 2 : 1);
     }
 
     /** How many times more often the implant has glitches. */
@@ -675,6 +692,11 @@ public final class MyceliumManager implements Listener, Overgrowth {
         sensing.remove(id);
         player.updateCommands();
         play(player, "calm");
+        removeEffect(player);
+        player.removePotionEffect(org.bukkit.potion.PotionEffectType.NAUSEA);
+        Location chest = player.getLocation().add(0, 1.2, 0);
+        player.spawnParticle(Particle.DUST, chest, 26, 0.45, 0.5, 0.45, 0, RELIEF);
+        messages.send(player, implants.hasImplant(id) ? "mycelium-relief-implant" : "mycelium-relief");
         messages.send(player, "mycelium-calmed", left(settings().calmHours() * HOUR));
     }
 

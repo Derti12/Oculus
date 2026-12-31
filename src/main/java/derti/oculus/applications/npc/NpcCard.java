@@ -59,6 +59,11 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         boolean merchant() {
             return texture == null && picture == null && label.equals(Skins.MERCHANT);
         }
+
+        /** Whether it is the body of Gerbi, a stump. */
+        boolean stump() {
+            return texture == null && picture == null && label.equals(Skins.STUMP);
+        }
     }
 
     /**
@@ -338,6 +343,48 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                 new Answer("Ты опасен?", List.of(said("Пока что нет... [pause:16]Цените это «пока».", "laugh"),
                         said("Не вижу повода... [pause:16]совершать глупости. И вам не советую.", "tilt")), AGAIN, ""),
                 new Answer("Уйти", List.of(), END, "")))), TalkStyle.GRIM);
+    }
+
+    /** The stump that brings the merchant his mushrooms, and is tired of it. */
+    public static NpcCard gerbi() {
+        Terms.Condition met = new Terms.Condition(Terms.Kind.MET, false, "", 0);
+        Terms.Condition stranger = new Terms.Condition(Terms.Kind.MET, true, "", 0);
+        Topic start = new Topic(List.of(
+                said("Уф... [pause:10]Высоко у тебя тут. Зато ногам легче.", "stretch").withWhen(List.of(stranger)),
+                said("Не дёргайся, я не кусаюсь. [pause:8]Нечем. Я Герби.", "talk").withWhen(List.of(stranger)),
+                said("О, знакомое плечо. [pause:10]Можно, я посижу? Хоть минуту.", "nod").withWhen(List.of(met))), List.of(
+                new Answer("Кто ты такой?", List.of(said("Пенёк. [pause:12]Не делай такое лицо, обычный пенёк.", "shrug"),
+                        said("Ношу Торговцу грибы. Он кланяется и продаёт, а бегаю я.", "point")), AGAIN, ""),
+                new Answer("Ты устал?", List.of(), "усталость", ""),
+                new Answer("Что за грибы?", List.of(), "грибы", ""),
+                new Answer("Ты боишься Торговца?", List.of(said("Он очень вежливый. [pause:14]Вот это и страшно.", "whisper"),
+                        said("Однажды я опоздал. Он ничего не сказал. [pause:12]Только голову перевернул.", "nervous")), AGAIN, ""),
+                new Answer("Мне пора", List.of(said("Ладно, слезаю. [pause:10]Мне тоже пора. Мне всегда пора...", "stretch")), END, "")));
+        Topic tired = new Topic(List.of(
+                said("Устал? [pause:12]Я двести лет стоял на месте. Вот это была жизнь.", "laugh"),
+                said("А теперь каждый день: мох, овраг, корзина, Торговец. И обратно.", "talk"),
+                said("Лапки короткие, лес длинный. Лист вон уже желтеет.", "peer")), List.of(
+                new Answer("Так отдохни", List.of(said("Хочу. Найти поляну, врасти в неё и молчать до весны.", "sleep"),
+                        said("Но лесные жители ждут товар. [pause:10]Не приду я, и им станет худо.", "refuse")), AGAIN, ""),
+                new Answer("Что за лесные жители?", List.of(said("Те, кто живёт под мхом, в дуплах и между корней.", "whisper"),
+                        said("Без грибов они перестают слышать друг друга. [pause:12]Сидят в темноте и зовут.", "nervous"),
+                        said("Кто-то же должен носить. [pause:10]Вот я и ношу.", "shrug")), AGAIN, ""),
+                new Answer("Пусть носит кто-то ещё", List.of(said("Кто? Ёж? [pause:12]Он всё съест по дороге.", "laugh")), AGAIN, ""),
+                new Answer("Чем тебе помочь?", List.of(said("Постой так ещё немного. [pause:14]Отсюда лес кажется маленьким.", "stand")), AGAIN, ""),
+                new Answer("Понятно", List.of(), BACK, "")));
+        Topic mushrooms = new Topic(List.of(
+                said("Синие. Растут под корнями, куда солнце не достаёт.", "talk"),
+                said("Рвать надо нежно. [pause:10]Обидятся и всю дорогу шепчутся.", "whisper")), List.of(
+                new Answer("О чём они шепчутся?", List.of(said("О тех, кто их съел. [pause:14]Поимённо.", "nervous")), AGAIN, ""),
+                new Answer("Сам ты их ешь?", List.of(said("Я же дерево. На мне они сами растут, если долго сидеть.", "laugh"),
+                        said("Поэтому долго мне сидеть нельзя. [pause:10]Обидно, правда?", "stretch")), AGAIN, ""),
+                new Answer("Зачем они Торговцу?", List.of(said("Я спросил один раз. [pause:12]Больше не спрашиваю.", "refuse")), AGAIN, ""),
+                new Answer("Понятно", List.of(), BACK, "")));
+        Map<String, Topic> topics = new LinkedHashMap<>();
+        topics.put(START, start);
+        topics.put("усталость", tired);
+        topics.put("грибы", mushrooms);
+        return new NpcCard(false, "Герби", new Look(Skins.STUMP, null, null, false), ZOOM_USUAL, Route.NONE, topics, TalkStyle.PAPER);
     }
 
     /** Whether it is that creature. */

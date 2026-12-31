@@ -73,10 +73,10 @@ public final class Workshop {
 
     // ── what he offers ───────────────────────────────────────────
 
-    /** Answers that make sense for this player now; at most five, the last one ends the conversation. */
+    /** Answers that make sense for this player now; at most six, the last one ends the conversation. */
     List<String> options(Player player) {
         UUID id = player.getUniqueId();
-        List<String> options = new ArrayList<>(List.of("who", "harm"));
+        List<String> options = new ArrayList<>(List.of("who", "harm", "diagnose"));
         if (!implants.hasImplant(id)) {
             options.add("install");
         } else if (!implants.isActivationPending(id)) {
@@ -140,6 +140,62 @@ public final class Workshop {
         }
         mycelium.clear(player.getUniqueId());
         return "purged";
+    }
+
+    /** What he sees when he looks at the temple of the player. */
+    CheckupScene.Finding examine(Player player) {
+        UUID id = player.getUniqueId();
+        boolean works = implants.hasImplant(id) && !implants.isActivationPending(id);
+        if (works && mycelium.fights(id)) {
+            return CheckupScene.Finding.FIGHT;
+        }
+        if (works && sick(id)) {
+            return CheckupScene.Finding.VIRUS;
+        }
+        if (!mycelium.carries(id)) {
+            return implants.hasImplant(id) ? CheckupScene.Finding.IMPLANT : CheckupScene.Finding.CLEAN;
+        }
+        if (settings().purge().enabled() && !late(player)) {
+            return CheckupScene.Finding.EARLY;
+        }
+        return mycelium.silenced(id) ? CheckupScene.Finding.CALM : CheckupScene.Finding.LATE;
+    }
+
+    /** Whether a tincture keeps the mycelium of the player quiet, so nobody feels it. */
+    boolean silenced(Player player) {
+        return mycelium.silenced(player.getUniqueId());
+    }
+
+    org.bukkit.inventory.ItemStack mushroom() {
+        return mycelium.items().mushroom();
+    }
+
+    /** Paid and in the bag of the player, or nothing of both. @return id of what he says about it */
+    String sellTincture(Player player) {
+        org.bukkit.inventory.ItemStack tincture = mycelium.items().tincture();
+        org.bukkit.inventory.PlayerInventory bag = player.getInventory();
+        boolean room = java.util.Arrays.stream(bag.getStorageContents())
+                .anyMatch(each -> each == null || each.isEmpty() || each.isSimilar(tincture) && each.getAmount() < each.getMaxStackSize());
+        if (!room) {
+            return "deal-full";
+        }
+        BankManager.Payment payment = bank.pay(player, settings().tincture().price(), "mechanic", settings().name());
+        if (payment != BankManager.Payment.OK) {
+            return refusal(payment);
+        }
+        bag.addItem(tincture);
+        player.saveData(); // together with the money
+        return "tincture-sold";
+    }
+
+    /** One of the ways to say it: the id itself, or with -2, -3 and so on. */
+    String variant(String id) {
+        int count = 1;
+        while (settings().speech().containsKey(id + "-" + (count + 1))) {
+            count++;
+        }
+        int picked = ThreadLocalRandom.current().nextInt(count) + 1;
+        return picked == 1 ? id : id + "-" + picked;
     }
 
     boolean install(Player player) {
@@ -346,6 +402,7 @@ public final class Workshop {
                 .replace("<integrity>", Integer.toString(virus.integrity(player.getUniqueId())))
                 .replace("<price>", BankManager.format(price))
                 .replace("<percent>", Long.toString(Math.max(1, Math.round(mycelium.percent(player.getUniqueId())))))
+                .replace("<left>", mycelium.silence(player.getUniqueId()))
                 .replace("<firmware>", firmware);
     }
 

@@ -93,10 +93,6 @@ public final class HoloPanel {
     /** The warning before the eyes. */
     public static final int WARNING_WIDTH = 192;
     public static final int WARNING_HEIGHT = 34;
-    /** What those without an implant have instead of it, and how many pictures the opening of its eye has. */
-    public static final int FEELING_WIDTH = 208;
-    public static final int FEELING_HEIGHT = 76;
-    public static final int FEELINGS = 4;
 
     /** Every text block begins with a line of this width, so its left edge does not depend on the text. */
     public static final int BLOCK = 400;
@@ -195,11 +191,6 @@ public final class HoloPanel {
     /** In its own colors. @param hot it flashes */
     public static Component warning(boolean hot) {
         return glyph(hot ? 0xE061 : 0xE060, NamedTextColor.WHITE);
-    }
-
-    /** @param open from 0 to {@link #FEELINGS} - 1 */
-    public static Component feeling(int open) {
-        return glyph(0xE062 + Math.clamp(open, 0, FEELINGS - 1), NamedTextColor.WHITE);
     }
 
     private static Component glyph(int code, TextColor color) {

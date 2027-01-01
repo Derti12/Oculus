@@ -59,7 +59,37 @@ public final class ConfigManager {
             new Replaced(6, "npc.options.upgrade", "Обнови прошивку"),
             new Replaced(6, "npc.speech.upgrade-offer",
                     List.of("Есть прошивка посвежее: <firmware>.", "Материалы твои, работа моя. Список сейчас покажу.")),
-            new Replaced(6, "npc.speech.upgrade-poor", List.of("Не всё собрано. Приходи, когда будет полный набор.")));
+            new Replaced(6, "npc.speech.upgrade-poor", List.of("Не всё собрано. Приходи, когда будет полный набор.")),
+            // An implant is torn out with its wires, not cut out.
+            new Replaced(7, "npc.sounds.removal.grip.key", "minecraft:block.iron_trapdoor.close"),
+            new Replaced(7, "npc.sounds.removal.tug.key", "minecraft:block.copper.break"),
+            new Replaced(7, "npc.sounds.removal.tear.key", "minecraft:item.trident.return"),
+            new Replaced(7, "npc.sounds.removal.tear.pitch", 1.5),
+            // The mechanic has a name, and is angrier about what the Broker does.
+            new Replaced(7, "npc.speech.who", List.of("Я помощник из компании «Спарк Индастрис».",
+                    "Звучит громко, а на деле я просто механик.")),
+            new Replaced(7, "npc.speech.harm", List.of("Вредны? Да кто тебе такое сказал? Чистые выдумки!",
+                    "Никакого вреда, одни плюсы: больше видишь, больше знаешь.",
+                    "Ещё никто не жаловался. Честное слово механика.")),
+            new Replaced(7, "npc.speech.harm-3", List.of("Тише ты! Тут даже у стен есть уши. И импланты.",
+                    "Была первая партия. Маленькая. Её отозвали, и всё.",
+                    "Почему отозвали? Я… не помню. Давай о другом.")),
+            new Replaced(7, "npc.speech.harm-4", List.of("Ладно. Только между нами, <player>.",
+                    "Те, из первой партии, слышали голос. Все один и тот же.",
+                    "В «Спарк Индастрис» сказали: помехи. И закрыли этаж.",
+                    "А я тот этаж чинил. Там не было ничего, что могло говорить.")),
+            new Replaced(7, "npc.speech.harm-5", List.of("Я ничего не говорил, а ты ничего не слышал. Ясно?",
+                    "Импланты полностью безопасны. Так написано в инструкции.")),
+            new Replaced(7, "npc.speech.who-scorn", List.of("Механик. Я работаю с людьми. С грибами не работаю.",
+                    "Для тебя делаю исключение. Пока платишь.")),
+            new Replaced(7, "npc.speech.greeting-removed", List.of("<player>... [pause:12]А имплант где? Так. Знаю я одного такого, в капюшоне.",
+                    "Вижу, снял. [pause:10]Голова твоя. Передумаешь – инструмент у меня.")),
+            new Replaced(7, "npc.speech.scarred", List.of("[peer]Стой. [pause:16]А это что за шов?",
+                    "[crossed]Резали. Тянули щипцами. [pause:12]Я над этой работой полночи сидел!",
+                    "[refuse]Знаю я, чьи это руки. [pause:10]Он только вынимать и умеет.")),
+            new Replaced(7, "npc.speech.install-angry", List.of("Стой смирно. [pause:10]И не ной. К нему же ты ходил без нытья.",
+                    "По живому шву ставлю. [pause:10]Позорище…")),
+            new Replaced(7, "npc.speech.installed-angry", List.of("[point]Готово. [pause:12]Увижу там ещё один надрез – будешь ходить с отвёрткой в голове.")));
 
     /** Themes that a file from before config-version 6 cannot know: the mechanic sells them. */
     private static final List<String> DESIGNS = List.of("plush", "mimimi", "stationery");

@@ -65,7 +65,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     /** Sounds of the box of Amélie: it begins, goes on, is over; letters of a strange voice; a note that flies out of it. */
     public static final List<String> RADIO = List.of("static", "crackle", "beep", "voice", "note");
     /** Sounds while an implant is taken out: he cuts, the tongs close, a pull, it is out, its light dies, he puts it away. */
-    public static final List<String> REMOVAL = List.of("cut", "grip", "tug", "tear", "fade", "hang");
+    public static final List<String> REMOVAL = List.of("grip", "tug", "tear", "fade", "hang");
     /** What is said in one message at most. */
     public static final int MESSAGE = 8;
     /** Thoughts that are before the eyes at the same time. */

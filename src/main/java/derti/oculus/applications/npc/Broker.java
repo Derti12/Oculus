@@ -21,7 +21,7 @@ final class Broker {
 
     /** He has taken out an implant of the player. */
     static final String FREED = "брокер снял имплант";
-    /** The cut on the temple is still to be seen: until somebody puts in a new one. */
+    /** The trace on the temple is still to be seen: until somebody puts in a new one. */
     static final String SCAR = "след от импланта";
     /** The player has asked about his past; knows why he is called so; knows about the box. */
     static final String ASKED = "брокера спросили о прошлом";
@@ -93,7 +93,7 @@ final class Broker {
                         said("Рассказы о дружбе не принимаю. [pause:10]Уже пробовали.", "refuse")), NpcCard.AGAIN, ""),
                 new Answer("Это больно?", List.of(
                         said("Да. [pause:20]Непривычно, когда отвечают честно, правда?", "peer"),
-                        said("Он сидит под кожей. Придётся резать. [pause:10]Немного.", "stand")), NpcCard.AGAIN, ""),
+                        said("Там провода. Берусь и тяну. [pause:10]Держатся они крепче, чем обещания «Спарк».", "stand")), NpcCard.AGAIN, ""),
                 new Answer("Куда вы их деваете?", List.of(
                         said("Под плащ. Молчат, ничего не советуют. [pause:10]Лучшая компания за неделю.", "chest"),
                         said("Нет, не продаю. Хозяева заплатили, чтобы их больше никто не носил.", "refuse")), NpcCard.AGAIN, ""),

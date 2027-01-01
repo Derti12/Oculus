@@ -14,13 +14,16 @@ import java.util.Map;
 public final class Talks {
 
     /** Of the dialogues in npcs.yml. */
-    public static final int VERSION = 6;
+    public static final int VERSION = 7;
     /** The dialogue of Gerbi in 1.26.0, if nobody has changed a word of it. */
     static final int GERBI_BEFORE = -863178205;
     /** The same for Amélie in 1.28.0. */
     static final int AMELIE_BEFORE = 536027418;
     /** And for the Broker in 1.31.0. */
     static final int BROKER_BEFORE = 1958809320;
+    /** Both in 1.32.0, before the mechanic had a name and the Broker put his knife away. */
+    static final int AMELIE_NAMELESS = 107381322;
+    static final int BROKER_CUTS = -176269844;
 
     /** What they said in 1.27.0, by the question; whoever still says it word by word says the new things instead. */
     private static final List<List<String>> OLD = List.of(
@@ -42,12 +45,16 @@ public final class Talks {
     public static NpcCard renew(NpcCard card, int version) {
         NpcCard now = version < 2 ? added(card) : version < 3 ? reworded(card) : card;
         now = version < 4 ? aboutAmelie(now) : now;
-        if (version < 6 && card.look() != null && card.look().broker()) { // his own window instead of the paper, unless somebody has chosen another one
-            NpcCard his = signature(card) == BROKER_BEFORE ? replaced(card, Broker.card()) : card;
-            return his.style() == TalkStyle.PAPER ? his.withStyle(TalkStyle.CLOAK) : his;
+        if (version >= VERSION || card.look() == null) {
+            return now;
         }
-        boolean amelie = version < 5 && card.look() != null && card.look().amelie() && signature(card) == AMELIE_BEFORE;
-        return amelie ? replaced(card, Amelie.card()) : now;
+        int words = signature(card);
+        if (card.look().broker()) {
+            NpcCard his = words == BROKER_BEFORE || words == BROKER_CUTS ? replaced(card, Broker.card()) : card;
+            // His own window instead of the paper, unless somebody has chosen another one.
+            return version < 6 && his.style() == TalkStyle.PAPER ? his.withStyle(TalkStyle.CLOAK) : his;
+        }
+        return card.look().amelie() && (words == AMELIE_BEFORE || words == AMELIE_NAMELESS) ? replaced(card, Amelie.card()) : now;
     }
 
     private static NpcCard aboutAmelie(NpcCard card) {

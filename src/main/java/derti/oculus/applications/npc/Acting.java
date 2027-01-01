@@ -33,12 +33,12 @@ record Acting(Shot shot, Gesture gesture) {
         play("greeting-patient", of(WIDE, TALK), of(NPC, POINT));
         play("greeting-infected", of(WIDE, POINT), of(CLOSE, PEER));
         play("wake", of(WIDE, START));
-        play("who", of(NPC, CHEST), of(WIDE, SHRUG));
+        play("who", of(NPC, CHEST), of(CLOSE, HUSH), of(WIDE, SHRUG));
         play("harm", of(NPC, LAUGH), of(SHOULDER, TALK), of(NPC, CHEST));
         play("harm-2", of(WIDE, CROSSED), of(CLOSE, NERVOUS));
         play("harm-3", of(CLOSE, HUSH), of(NPC, TURN), of(CLOSE, NERVOUS));
-        play("harm-4", of(SHOULDER, CROSSED), of(CLOSE, CONFIDE), of(NPC, TURN), of(CLOSE, CONFIDE));
-        play("harm-5", of(NPC, CROSSED), of(CLOSE, CROSSED));
+        play("harm-4", of(SHOULDER, CROSSED), of(CLOSE, CONFIDE), of(NPC, TURN), of(CLOSE, NERVOUS));
+        play("harm-5", of(NPC, TURN), of(WIDE, CROSSED), of(CLOSE, CONFIDE));
         play("install", of(WIDE, WORK), of(NPC, WORK));
         play("installed", of(FACE, TALK));
         play("already", of(NPC, LAUGH));
@@ -84,7 +84,7 @@ record Acting(Shot shot, Gesture gesture) {
         play("tincture-offer-scorn", of(NPC, TURN), of(WIDE, SHRUG));
         play("tincture-sold", of(NPC, POINT), of(FACE, TALK));
         play("greeting-scorn", of(WIDE, CROSSED), of(CLOSE, PEER), of(NPC, REFUSE));
-        play("who-scorn", of(NPC, CROSSED), of(WIDE, TURN));
+        play("who-scorn", of(NPC, REFUSE), of(WIDE, TURN));
         play("harm-scorn", of(NPC, LAUGH), of(CLOSE, CROSSED));
         play("declined-scorn", of(WIDE, SHRUG));
         play("bye-scorn", of(WIDE, TURN));

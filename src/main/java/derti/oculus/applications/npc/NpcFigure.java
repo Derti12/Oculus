@@ -258,7 +258,8 @@ final class NpcFigure {
     }
 
     private void build(String models) {
-        build = models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : models.equals(SkinLibrary.STUMP) ? Build.STUMP : Build.HUMAN;
+        build = models.equals(SkinLibrary.MERCHANT) ? Build.MERCHANT : models.equals(SkinLibrary.STUMP) ? Build.STUMP
+                : models.equals(SkinLibrary.BROKER) ? Build.BROKER : Build.HUMAN;
         pose = new NpcPose();
         owl = build == Build.MERCHANT ? new MerchantPose(ThreadLocalRandom.current().nextLong()) : null;
         stump = build == Build.STUMP ? new StumpPose(ThreadLocalRandom.current().nextLong()) : null;
@@ -387,7 +388,7 @@ final class NpcFigure {
 
     /** Whether he has no stance but the usual one: those who are no humans, and bodies of other plugins. */
     private boolean plainly() {
-        return build != Build.HUMAN || host != null;
+        return !build.human() || host != null;
     }
 
     /** Whether he sits, leans or is on his way there or back. */
@@ -728,6 +729,7 @@ final class NpcFigure {
     }
 
     private NpcPose.Placed moved(NpcPose.Placed placed) {
+        placed.at().mul(build.tall());
         if (Math.abs(shiftZ) + Math.abs(shiftY) > 0.01) {
             placed.at().add(shift().toVector3f());
         }
@@ -735,8 +737,8 @@ final class NpcFigure {
     }
 
     private Location eyes(Location feet) {
-        org.joml.Vector3f neck = pose.place(Part.HEAD, yaw).at();
-        return feet.clone().add(shift()).add(neck.x, neck.y + 4 * Seat.PIXEL, neck.z);
+        org.joml.Vector3f neck = pose.place(Part.HEAD, yaw).at().mul(build.tall());
+        return feet.clone().add(shift()).add(neck.x, neck.y + 4 * Seat.PIXEL * build.tall(), neck.z);
     }
 
     /** What can be clicked, the plain mannequin and the shadow are where he is, not where he lives. */
@@ -795,8 +797,8 @@ final class NpcFigure {
                 created.setInvulnerable(true);
                 created.setCollidable(false);
                 created.setSilent(true);
-                var scale = build == Build.STUMP ? created.getAttribute(org.bukkit.attribute.Attribute.SCALE) : null;
-                if (scale != null) { // without the pack he is at least as small
+                var scale = build == Build.STUMP || build == Build.BROKER ? created.getAttribute(org.bukkit.attribute.Attribute.SCALE) : null;
+                if (scale != null) { // without the pack he is at least as small, or as tall
                     scale.setBaseValue(build.height / Build.HUMAN.height);
                 }
             });

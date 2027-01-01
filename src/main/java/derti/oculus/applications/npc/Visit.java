@@ -49,6 +49,8 @@ abstract class Visit {
     final Vector3f start;
     /** Which temple: 1 the left one of the player, where the cameras are. */
     final int side;
+    /** How many times he is as tall as a player. His own pixels are bigger by this. */
+    private final float tall;
     /** When he goes back. */
     private final int goes;
     final double[] at = new double[AXES];
@@ -61,6 +63,11 @@ abstract class Visit {
 
     /** @param start of the one who comes */
     Visit(Vector3f start, double side, int goes) {
+        this(start, side, goes, 1);
+    }
+
+    Visit(Vector3f start, double side, int goes, float tall) {
+        this.tall = tall;
         this.start = new Vector3f(start);
         this.side = side < 0 ? -1 : 1;
         this.goes = goes;
@@ -80,11 +87,11 @@ abstract class Visit {
     void tick() {
         age++;
         double gone = ramp(age, 3, THERE) * (1 - ramp(age, goes, goes + BACK - 4));
-        Vector3f next = new Vector3f(start).lerp(new Vector3f(side * BESIDE, 0, NEAR), (float) gone);
+        Vector3f next = new Vector3f(start).lerp(new Vector3f(side * BESIDE, 0, NEAR * tall), (float) gone);
         double step = next.distance(stands);
         much += ((step > 0.004 ? 1 : 0) - much) * 0.3;
         double pace = Math.max(1.4, step * 20);
-        phase = (phase + (age > goes ? -1 : 1) * step / NpcPose.cycle(pace) + 1) % 1; // he goes back without turning round
+        phase = (phase + (age > goes ? -1 : 1) * step / tall / NpcPose.cycle(pace) + 1) % 1; // he goes back without turning round
         stands = next;
         settle();
         double quick = quick();
@@ -176,12 +183,12 @@ abstract class Visit {
 
     /** From blocks beside the player to pixels of his own body. */
     final Vector3f his(Vector3f place) {
-        return new Quaternionf().rotationY((float) -faces()).transform(new Vector3f(place).sub(stands)).div(PIXEL);
+        return new Quaternionf().rotationY((float) -faces()).transform(new Vector3f(place).sub(stands)).div(PIXEL * tall);
     }
 
     /** And back again. */
     final Vector3f outside(Vector3f pixels) {
-        return facing().transform(new Vector3f(pixels).mul(PIXEL)).add(stands);
+        return facing().transform(new Vector3f(pixels).mul(PIXEL * tall)).add(stands);
     }
 
     final Quaternionf facing() {
@@ -214,7 +221,7 @@ abstract class Visit {
         puppet.hands[1].set(now(HIS_LEFT));
         Map<Part, Placed> parts = puppet.place();
         Quaternionf root = facing();
-        parts.replaceAll((part, placed) -> new Placed(root.transform(new Vector3f(placed.at())).add(stands), new Quaternionf(root).mul(placed.turn())));
+        parts.replaceAll((part, placed) -> new Placed(root.transform(new Vector3f(placed.at()).mul(tall)).add(stands), new Quaternionf(root).mul(placed.turn())));
         Puppet.turn(parts, yaw);
         return parts;
     }

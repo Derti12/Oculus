@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** NPCs that stand on a server already learn to talk about each other. */
@@ -53,7 +54,15 @@ class TalksTest {
         assertSame(slab, Talks.renew(slab, 5));
         NpcCard amelie = without(Amelie.card(), "Чем вы занимаетесь?");
         assertSame(amelie, Talks.renew(amelie, 4), "her words were changed by an admin");
-        assertFalse(Talks.signature(Amelie.card()) == Talks.AMELIE_BEFORE);
+        assertFalse(Set.of(Talks.AMELIE_BEFORE, Talks.AMELIE_NAMELESS).contains(Talks.signature(Amelie.card())));
+        assertFalse(Set.of(Talks.BROKER_BEFORE, Talks.BROKER_CUTS).contains(Talks.signature(Broker.card())));
+        // Exactly what she said in 1.32.0.
+        NpcCard.Topic mechanic = Amelie.card().topic("механик");
+        NpcCard nameless = Amelie.card().withTopic("механик", new NpcCard.Topic(mechanic.lines(),
+                mechanic.answers().stream().filter(answer -> !answer.text().equals("Как его зовут?")).toList()));
+        assertEquals(Talks.AMELIE_NAMELESS, Talks.signature(nameless));
+        assertEquals(Amelie.card(), Talks.renew(nameless, 6));
+        assertSame(nameless, Talks.renew(nameless, Talks.VERSION));
         NpcCard changed = Talks.renew(without(gerbi, NpcCard.ABOUT_MECHANIC, "Ты устал?"), 0);
         assertEquals("Мне пора", questions(changed).getLast());
         assertEquals(1, questions(changed).stream().filter(NpcCard.ABOUT_MECHANIC::equals).count());

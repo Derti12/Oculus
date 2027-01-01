@@ -717,7 +717,7 @@ final class Conversation {
     /** He comes up to them; without the pack he only looks from where he is. */
     private void examine() {
         CheckupScene.Finding finding = workshop.examine(player);
-        if (pack && settings.cameraMoves() && figure.build() == NpcPose.Build.HUMAN && figure.minds(player)) {
+        if (pack && settings.cameraMoves() && figure.build().human() && figure.minds(player)) {
             clearScreen();
             actionBar.held(player, Component.empty());
             remarks.clear();
@@ -796,7 +796,7 @@ final class Conversation {
             installed &= problem != null;
             return problem;
         };
-        if (pack && settings.cameraMoves() && figure.build() == NpcPose.Build.HUMAN && figure.minds(player)) {
+        if (pack && settings.cameraMoves() && figure.build().human() && figure.minds(player)) {
             clearScreen();
             actionBar.held(player, Component.empty());
             remarks.clear();

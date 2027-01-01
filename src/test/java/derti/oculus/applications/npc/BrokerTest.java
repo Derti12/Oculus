@@ -157,7 +157,7 @@ class BrokerTest {
 
     private static Vector3f point(NpcPose pose) {
         Placed forearm = pose.place(Part.RIGHT_FOREARM, 0);
-        return forearm.turn().transform(new Vector3f(0, -23, 0)).mul(Puppet.PIXEL).add(forearm.at());
+        return forearm.turn().transform(new Vector3f(0, -23, 0)).mul(Puppet.PIXEL).add(forearm.at()).mul(NpcPose.Build.BROKER.tall());
     }
 
     /** The blade is never in the ground, and when he talks its point never comes near the one he talks to. */
@@ -166,12 +166,12 @@ class BrokerTest {
         for (int time = 0; time < BrokerPose.ROUND; time++) {
             assertTrue(point(stands(time, true)).y > 0.01, "alone at " + time);
             Vector3f point = point(stands(time, false));
-            assertTrue(point.y > 0.01 && point.y < 0.4 && point.z < 0.8 && point.x < -0.8, time + " " + point);
+            assertTrue(point.y > 0.01 && point.y < 0.45 && point.z < 0.9 && point.x < -0.8, time + " " + point);
         }
         for (Gesture gesture : Set.copyOf(Catalog.GESTURES.values())) {
             for (int age = 0; age < 60; age += 3) {
                 Vector3f point = point(BrokerPose.armed(NpcPose.of(gesture, age, age, 0, 0), 0));
-                assertTrue(point.y > -0.05 && (point.z < 0.9 || point.x < -0.8), gesture + " " + age + " " + point);
+                assertTrue(point.y > -0.05 && (point.z < 1.05 || point.x < -0.9), gesture + " " + age + " " + point);
             }
         }
         for (double phase = 0; phase < 1; phase += 0.05) {
@@ -200,19 +200,24 @@ class BrokerTest {
                     whole(film.visitor(0), his, 0.5, when);
                     whole(film.player(0), player, 0.3, when);
                     assertTrue(film.implant().at().distance(implant.at()) < 0.35, "the implant jumps " + when);
-                    float deep = Math.abs(film.implant().at().distance(film.onHead(0, Visit.TEMPLE_Y, Visit.TEMPLE_Z))) / Puppet.PIXEL;
-                    assertTrue(age >= Extraction.TUGS[0] || deep + 1.6 < 4, "it is under the skin until he pulls " + when + " " + deep);
-                    assertTrue(age != Extraction.OUT - 1 || deep > 5.5, "it is outside " + when + " " + deep);
-                    assertTrue(age > Extraction.CUTS + 4 ? age < Extraction.OPENED || film.bleeds().y > 0.05 : film.bleeds().y < 0.01, "blood " + when);
+                    float deep = film.implant().at().distance(film.onHead(0, Visit.TEMPLE_Y, Visit.TEMPLE_Z)) / Puppet.PIXEL;
+                    assertTrue(age > Extraction.TUGS[1] + 14 || deep + 1.3 < 4, "only the wires come with the first pulls " + when + " " + deep);
+                    assertTrue(age != Extraction.OUT - 1 || deep > 4.5, "it is outside " + when + " " + deep);
+                    assertEquals(age >= Extraction.GRIPS && age <= Extraction.HANGS, film.wires() != null, "wires " + when);
+                    assertTrue(age < Extraction.TUGS[0] + 4 || age > Extraction.OUT || film.torn() > 0.3 * Extraction.SIZE, "a hole " + when);
+                    assertTrue(age > Extraction.OUT || film.stain() == 0, "no blood while he pulls " + when);
                     his = film.visitor(0);
                     player = film.player(0);
                     implant = film.implant();
                     tugs += film.tug() > 0 ? 1 : 0;
-                    if (age >= Extraction.GRIPS && age < Extraction.OUT) {
-                        Placed tongs = film.tool();
-                        assertTrue(film.knife() == 0 && (film.tongs() > 0.99), when);
-                        Vector3f jaws = tongs.turn().transform(new Vector3f(0, 6.6f * 0.95f * Puppet.PIXEL, 0)).add(tongs.at());
-                        assertTrue(jaws.distance(implant.at()) < 0.17, "the tongs hold nothing " + when + " " + jaws.distance(implant.at()));
+                    if (age >= Extraction.GRIPS && age < Extraction.HANGS) {
+                        Placed forearm = his.get(side > 0 ? Part.RIGHT_FOREARM : Part.LEFT_FOREARM);
+                        Vector3f fist = forearm.turn().transform(new Vector3f(0, -6, 0)).mul(Puppet.PIXEL * NpcPose.Build.BROKER.tall()).add(forearm.at());
+                        Vector3f end = film.wires()[1];
+                        assertTrue(fist.distance(end) < 0.12, "the fist holds nothing " + when + " " + fist.distance(end));
+                    }
+                    if (age > Extraction.OUT + 8 && age < Extraction.DIES) {
+                        assertTrue(film.fist().y - film.implant().at().y > 0.15, "it hangs from the fist " + when);
                     }
                     View view = film.view();
                     assertTrue(view.eye().distance(view.aim()) > 0.4 && view.eye().isFinite(), when);
@@ -220,7 +225,8 @@ class BrokerTest {
                 assertEquals(3, tugs);
                 assertFalse(film.alive());
                 assertEquals(0, film.size(), 1e-6, "he has kept it");
-                assertTrue(film.bleeds().y > 0.3 * Extraction.FLAT, "what is left on the temple");
+                assertEquals(0, film.torn(), 1e-6);
+                assertEquals(Extraction.FLAT, film.stain(), 1e-6, "what is left on the temple");
                 assertTrue(film.visitor(0).get(Part.BODY).at().distance(film.start.x, his.get(Part.BODY).at().y, far) < 0.12, "he is back");
             }
         }

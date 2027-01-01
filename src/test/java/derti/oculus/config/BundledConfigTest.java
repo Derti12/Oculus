@@ -82,6 +82,23 @@ class BundledConfigTest {
         }
     }
 
+    /** What the mechanic says about himself is new for servers that have a file already, but nobody loses own words. */
+    @Test
+    void theMechanicGetsHisNameUnlessHisWordsWereChanged() throws Exception {
+        for (int version : new int[] {6, 7}) {
+            YamlConfiguration old = new YamlConfiguration();
+            old.loadFromString("config-version: " + version + "\nnpc: { speech: { who: [\"Я помощник из компании «Спарк Индастрис».\","
+                    + " \"Звучит громко, а на деле я просто механик.\"], harm-5: [\"Моё\"] }, sounds: { removal: { tear: { pitch: 1.5 } } } }\n");
+            old.setDefaults(load());
+            ConfigManager.fillMissing(old);
+            ConfigManager.upgrade(old);
+            assertEquals(version < 7, String.join(" ", old.getStringList("npc.speech.who")).contains("Джошуа Бирт"));
+            assertEquals(version < 7 ? 0.6 : 1.5, old.getDouble("npc.sounds.removal.tear.pitch"));
+            assertEquals(List.of("Моё"), old.getStringList("npc.speech.harm-5"));
+        }
+        assertEquals(7, load().getInt("config-version"));
+    }
+
     /** Tiles of the previous layout move to the wires; tiles arranged by the admin stay. */
     @Test
     void oldLayoutIsMovedUnlessItWasChanged() throws Exception {

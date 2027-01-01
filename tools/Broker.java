@@ -28,6 +28,11 @@ final class Broker {
     private static final int[] STEEL = {0x262D44, 0x3B4862, 0x56697F, 0x7690A0, 0x9DB5BA, 0xCBD9D6};
     private static final int[] LEATHER = {0x22140F, 0x352016, 0x493019, 0x5C431F, 0x755A34};
     private static final int[] WRAP = {0x7C685C, 0xA38B76, 0xC2AC90, 0xDCCBAE};
+    /** What he has sewn it up with, and what he has hunted. */
+    private static final int[] MOSS = {0x1F221C, 0x2D3226, 0x3C4330, 0x4D553B};
+    private static final int[] SLATE = {0x22242E, 0x31343F, 0x424652, 0x555A66};
+    private static final int[] BONE = {0x6E5F4E, 0x9A8A70, 0xC4B595, 0xE4DABD};
+    private static final int[] FUR = {0x1E1715, 0x332722, 0x4B3A30, 0x665142, 0x857060};
     private static final int[] GLOW = {0x8A2A9A, 0xC94BD0, 0xEE82F0, 0xFAC4F8};
 
     private static final BufferedImage WOVEN = new BufferedImage(CLOAK_SIZE, CLOAK_SIZE, BufferedImage.TYPE_INT_ARGB);
@@ -55,13 +60,11 @@ final class Broker {
         save("right_leg", Npc.limb(6, 2, 4, 6, 0, 16, 0, 0), Npc.limb(6, 2, 4, 6, 0, 32, 0, 0.34), List.of());
         save("right_shin", Npc.limb(6, 2, 4, 8, 0, 16, 4, 0), Npc.limb(6, 2, 4, 8, 0, 32, 4, 0.3), greave());
         save("left_leg", Npc.limb(6, 2, 4, 6, 16, 48, 0, 0), Npc.limb(6, 2, 4, 6, 0, 48, 0, 0.33), List.of());
-        save("left_shin", Npc.limb(6, 2, 4, 8, 16, 48, 4, 0), Npc.limb(6, 2, 4, 8, 0, 48, 4, 0.29), greave());
-        model("tongs", String.join(",\n", tongs()));
-        model("knife", String.join(",\n", knife()));
+        save("left_shin", Npc.limb(6, 2, 4, 8, 16, 48, 4, 0), Npc.limb(6, 2, 4, 8, 0, 48, 4, 0.29), splint());
         // The blade alone: it waits in the ground while he works. Its point is as far from the middle as in his hand.
         model("blade", String.join(",\n", blade()));
         implant();
-        blood();
+        marks();
         PackGenerator.image("assets/oculus/textures/item/npc/" + CLOAK + ".png", WOVEN);
     }
 
@@ -80,6 +83,10 @@ final class Broker {
         // Down the back.
         cloth(all, 3.6, 8.6, 12.5, 12.4, 16.8, 13.2, MAROON, 0.44, true, tilt(8, 16.8, 12.5, -3, 0));
         cloth(all, 4.6, 6.6, 12.9, 11, 12.6, 13.6, MAROON, 0.56, true, tilt(8, 12.6, 12.9, -8, 0));
+        // Sewn up with whatever there was.
+        cloth(all, 4.3, 13.6, 2.2, 6.8, 16, 2.6, SLATE, 0.55, false, tilt(5.5, 15, 2.4, 0, 6));
+        stitches(all, 4.2, 13.5, 2, 2.6);
+        cloth(all, 12.8, 11.4, 6.4, 13.2, 14.4, 9.6, MOSS, 0.55, false, "");
         // What is torn.
         for (double[] at : new double[][] {{12.3, 15.6, 6, 1.1, 2}, {12.5, 11, 9, 0.9, 1.6}, {2.5, 14.9, 8, 0.9, 2.3}, {2.4, 10.3, 5.4, 0.9, 1.5},
                 {2.5, 8.2, 10.4, 0.8, 2.6}, {12.5, 7.6, 6.4, 0.8, 2.2}, {3.2, 16.6, 11.2, 1, 1.2}, {11.4, 16.7, 11.4, 1, 1.1}}) {
@@ -125,6 +132,42 @@ final class Broker {
         cloth(all, 13.9, -3.6, 11.6, 17.2, -2, 12.3, MAROON, 0.7, false, "");
         cloth(all, 13.8, 0.2, 11.3, 15.4, 1.2, 11.9, MAROON, 0.6, false, "");
 
+        // A pelt lies over all of it; it ends in tufts.
+        box(all, "fur", -2.2, 18.4, 10.8, 13.6, 21.6, 13.4, tilt(8, 20, 12, -4, 0), 0);
+        box(all, "fur", -2.4, 18.6, 3.4, 0.6, 21.3, 12.4, tilt(0, 20, 8, 0, 5), 0);
+        box(all, "fur", -1.6, 18.2, 3, 5.2, 20.4, 4.4, tilt(3, 19, 4, 0, 5), 0);
+        double[][] tufts = {{-2.3, 3.5, 12.6}, {0.3, 2.6, 12.8}, {2.7, 4.1, 12.6}, {5.3, 2.8, 12.8}, {7.9, 3.8, 12.6}, {10.6, 2.9, 12.7}};
+        for (double[] tuft : tufts) {
+            box(all, "fur", tuft[0], 18.8 - tuft[1], tuft[2] - 1, tuft[0] + 2.1, 19.2, tuft[2] + 0.5, tilt(tuft[0] + 1, 19, 12.4, -9, tuft[0] < 5 ? 4 : -4), 0);
+        }
+        for (int i = 0; i < 3; i++) {
+            box(all, "fur", -2.9, 15.8 + i % 2, 4 + 2.9 * i, -1.7, 19, 6.2 + 2.9 * i, tilt(-2, 19, 8, 0, -7), 0);
+        }
+        skull(all);
+        // Teeth on a string, of those who wanted to eat him.
+        double[][] teeth = {{10.8, 15.9, 1.6}, {9.3, 15.1, 2.2}, {7.6, 14.9, 1.9}, {6.2, 15.6, 1.5}};
+        for (double[] tooth : teeth) {
+            box(all, "bone", tooth[0], tooth[1] - tooth[2], 4.4, tooth[0] + 0.8, tooth[1], 5.1, "", 0);
+        }
+        // Patches on the cloak, before and behind.
+        cloth(all, 0.3, 8.4, 3.75, 3.5, 11.6, 4.15, MOSS, 0.6, false, tilt(2, 10, 4, 2, 7));
+        stitches(all, 0.2, 8.3, 3.55, 3.4);
+        cloth(all, 9.3, 5.4, 12.5, 12.5, 9.4, 12.9, SLATE, 0.6, false, tilt(11, 9, 12.5, -9, -8));
+        cloth(all, -1.7, 9.6, 6, -1.35, 13.4, 9.2, SLATE, 0.5, false, tilt(-0.8, 19.6, 8, 0, -4));
+
+        // Where he sleeps and what he eats from: a roll below the sheath, a kettle at the right hip.
+        box(all, "hide", -1.6, 4.6, 15.9, 16.6, 8.8, 20, tilt(8, 7, 18, 0, 4), 0);
+        box(all, "fur", -2, 4.9, 16.2, -1.5, 8.5, 19.7, tilt(8, 7, 18, 0, 4), 0);
+        box(all, "fur", 16.5, 4.9, 16.2, 17, 8.5, 19.7, tilt(8, 7, 18, 0, 4), 0);
+        for (double strap : new double[] {1.6, 12}) {
+            box(all, "wrap", strap, 4.3, 15.6, strap + 1.3, 9.1, 20.3, tilt(8, 7, 18, 0, 4), 0);
+        }
+        box(all, "iron", 13.1, 3.2, 7.2, 16.3, 6.4, 10.4, tilt(14, 8, 9, 0, 6), 0);
+        box(all, "steel", 12.9, 6.3, 7, 16.5, 7, 10.6, tilt(14, 8, 9, 0, 6), 0);
+        box(all, "iron", 14.5, 7, 7.3, 15, 9, 7.8, tilt(14, 8, 9, 0, 6), 0);
+        box(all, "iron", 14.5, 7, 9.8, 15, 9, 10.3, tilt(14, 8, 9, 0, 6), 0);
+        box(all, "iron", 14.5, 8.8, 7.3, 15, 9.3, 10.3, tilt(14, 8, 9, 0, 6), 0);
+
         // Two clasps that hold it on his chest.
         for (double y : new double[] {15.6, 13}) {
             box(all, "steel", 2.6, y, 3.5, 4.9, y + 1.1, 4.3, tilt(3, y, 4, 0, -4), 0);
@@ -168,6 +211,31 @@ final class Broker {
         return all;
     }
 
+    /** Of a beast, on his left shoulder, looking to where he looks: one horn is broken. */
+    private static void skull(List<String> all) {
+        String lies = tilt(0.2, 21, 8, 8, 8);
+        box(all, "bone", -2.6, 21, 5.4, 2.2, 24.6, 10.4, lies, 0);
+        box(all, "bone", -1.7, 21, 1.4, 1.3, 23.2, 5.6, lies, 0);
+        box(all, "socket", -2.1, 22.6, 5, -0.9, 23.9, 5.7, lies, 0);
+        box(all, "socket", 0.5, 22.6, 5, 1.7, 23.9, 5.7, lies, 0);
+        box(all, "socket", -0.8, 22, 1.2, 0.4, 22.9, 1.7, lies, 0);
+        for (double x : new double[] {-1.7, -0.5, 0.7}) {
+            box(all, "bone", x, 19.9, 1.6, x + 0.6, 21, 2.2, lies, 0);
+        }
+        box(all, "fur", -5, 23.2, 7.6, -2.5, 24.6, 9, lies, 0);
+        box(all, "bone", -6, 23.4, 7.7, -4.7, 27, 8.9, lies, 0);
+        box(all, "bone", -5.7, 27, 7.9, -4.9, 28.6, 8.7, lies, 0);
+        box(all, "fur", 1.2, 24.4, 7.6, 2.5, 25.6, 9, lies, 0);
+    }
+
+    /** Coarse ones along the lower and the left edge of a patch. */
+    private static void stitches(List<String> all, double x, double y, double z, double size) {
+        for (double at = 0.3; at < size; at += 1.1) {
+            box(all, "wrap", x + at, y - 0.3, z, x + at + 0.35, y + 0.5, z + 0.4, "", 0);
+            box(all, "wrap", x - 0.3, y + at, z, x + 0.5, y + at + 0.35, z + 0.4, "", 0);
+        }
+    }
+
     /** One over the other down the right arm; the first stands off from the neck. */
     private static List<String> pauldron() {
         List<String> all = new ArrayList<>();
@@ -184,6 +252,9 @@ final class Broker {
         box(all, "steel", 10.4, 7.2, 5.6, 12, 9.6, 10.4, tilt(11, 9, 8, 0, 16), 0);
         box(all, "steel", 6.6, 5, 5.5, 11.5, 6.6, 10.5, "", 0);
         box(all, "wrap", 6.6, 2.6, 5.5, 11.5, 3.6, 10.5, "", 0);
+        for (int i = 0; i < 3; i++) { // claws on the outside
+            box(all, "bone", 11.2, 4.6 + 1.7 * i, 7.5, 13.4 - 0.4 * i, 5.4 + 1.7 * i, 8.5, tilt(11, 5 + 1.7 * i, 8, 0, 28), 0);
+        }
         return all;
     }
 
@@ -212,17 +283,15 @@ final class Broker {
         return all;
     }
 
-    /** What he takes implants out with: held at its middle, the jaws are at the top. */
-    private static List<String> tongs() {
+    /** The other leg has lost its steel: fur, and two sticks tied around it. */
+    private static List<String> splint() {
         List<String> all = new ArrayList<>();
-        for (int side = -1; side <= 1; side += 2) {
-            double x = 8 + side * 0.9;
-            box(all, "wrap", x - 0.35, 3.5, 7.6, x + 0.35, 8, 8.4, tilt(8, 9, 8, 0, side * 7), 0);
-            box(all, "steel", x - 0.35, 9, 7.6, x + 0.35, 13, 8.4, tilt(8, 9, 8, 0, side * 7), 0);
-            box(all, "steel", 8 + side * 0.55 - 0.3, 12.6, 7.5, 8 + side * 0.55 + 0.3, 14.6, 8.5, tilt(8, 13, 8, 0, side * 14), 0);
+        box(all, "fur", 5.5, 1.9, 5.5, 10.5, 8.6, 10.5, "", 0);
+        for (double x : new double[] {6, 8.9}) {
+            box(all, "hide", x, 1.4, 4.9, x + 1.1, 9.6, 5.7, tilt(x, 5, 5, 0, x < 7 ? 2 : -3), 0);
         }
-        box(all, "steel", 7.2, 7.8, 7.4, 8.8, 9.3, 8.6, "", 0);
-        box(all, "glow", 7.6, 8.1, 7.2, 8.4, 8.9, 8.8, "", 12);
+        box(all, "wrap", 5.3, 6.6, 4.7, 10.7, 7.6, 10.7, tilt(8, 7, 8, 0, 5), 0);
+        box(all, "wrap", 5.3, 3, 4.7, 10.7, 4, 10.7, tilt(8, 3, 8, 0, -4), 0);
         return all;
     }
 
@@ -230,17 +299,7 @@ final class Broker {
         return String.format(Locale.ROOT, ", \"rotation\": { \"origin\": [%s, %s, %s], \"x\": %s, \"y\": 0, \"z\": %s }", x, y, z, forward, aside);
     }
 
-    /** A short thin one, for the skin: held at its middle, the point is at the top. */
-    private static List<String> knife() {
-        List<String> all = new ArrayList<>();
-        box(all, "wrap", 7.5, 3.5, 7.5, 8.5, 9, 8.5, "", 0);
-        box(all, "iron", 7.3, 9, 7.3, 8.7, 9.7, 8.7, "", 0);
-        box(all, "blade", 7.75, 9.7, 7.3, 8.25, 13.4, 8.6, "", 0);
-        box(all, "blade", 7.8, 13.4, 7.3, 8.2, 14.6, 8, "", 0);
-        return all;
-    }
-
-    /** As dream/implant, but there is blood on it. The one without light is dead. */
+    /** As dream/implant. The one without light is dead. */
     private static void implant() throws IOException {
         for (String name : List.of("implant", "implant_live")) {
             List<String> all = new ArrayList<>();
@@ -252,22 +311,14 @@ final class Broker {
     }
 
     /**
-     * All of it lies on the skin of the left temple, like dream/hole: +X is outside. "scar" is the cut, "blood" what has
-     * run out of it, "stain" is what is left of both after some days, "glow" the light of the implant through the skin.
+     * What lies on the skin of the left temple, like dream/hole: +X is outside. "glow" is the light of the implant
+     * through the skin. "stain" is what stays when it is out: a few pixels as big as those of a skin, no wound.
      */
-    private static void blood() throws IOException {
-        int dark = 0x3A0A10;
-        int red = 0x7E1219;
-        int light = 0xA81E20;
-        flat("scar", 0, new int[] {dark, red, light, 0x1C0408}, "................", "................", ".......2........", "......21........", "......131.......",
-                ".....2331.......", "......3331......", ".....13332......", "......3331......", "......1331......", "......132.......", ".......31.......", ".......2........");
-        flat("blood", 0, new int[] {dark, red, light, 0x54101A}, "................", "................", "................", "......12........", ".....1221.......",
-                "....12211.......", "....1221.1......", ".....1221.......", "....11211.......", "......121.......", "......12........", "......12........", ".......1........",
-                ".......1........", ".......2........");
-        flat("stain", 0, new int[] {dark, 0x5E1A1E, 0x7A2A28, 0x54101A}, "................", "................", "................", ".......1........", "......10........",
-                "......01........", "......101.......", ".......0........", "......101.......", ".......1........", "................", ".......1........");
-        flat("glow", 1, new int[] {0x3FC4D8, 0x6FE4EE, 0xB6FAFA, 0}, "................", "................", "................", "................", ".....0000.......",
-                "....001100......", "....01221 0.....".replace(" ", ""), "....012210......", "....001100......", ".....0000.......");
+    private static void marks() throws IOException {
+        flat("stain", 0, new int[] {0x4A1518, 0x6E2222, 0x8A302A}, "................", "................", "................", "................", "................", "................",
+                ".......01.......", ".......10.......", "........1.......", "........2.......");
+        flat("glow", 1, new int[] {0x3FC4D8, 0x6FE4EE, 0xB6FAFA}, "................", "................", "................", "................", ".....0000.......",
+                "....001100......", "....012210......", "....012210......", "....001100......", ".....0000.......");
     }
 
     /** @param rows digits are colors @param shines 1: half transparent and bright */
@@ -327,7 +378,7 @@ final class Broker {
                 flat && !thick ? right : wide, top, edge);
     }
 
-    private static final List<String> MATERIALS = List.of("steel", "plate", "leather", "pouch", "wrap", "glow", "implant", "blade", "iron", "implant_live");
+    private static final List<String> MATERIALS = List.of("steel", "plate", "leather", "pouch", "wrap", "glow", "implant", "blade", "iron", "implant_live", "bone", "fur", "hide", "socket");
 
     /** Something hard: every side is cut out of the patch of this material. */
     private static void box(List<String> to, String material, double x0, double y0, double z0, double x1, double y1, double z1, String turn, int light) {
@@ -492,14 +543,18 @@ final class Broker {
                 set(image, x, 8 + y, WRAP[Math.clamp(2 - y % 2 + (x + y) % 3 / 2 + (random.nextInt(6) == 0 ? 1 : 0), 0, 3)]);
                 set(image, 24 + x, 8 + y, STEEL[x == 0 ? 4 : x == 7 || x == 3 ? 2 : noise(x, y / 2, 77) > 0.55 ? 4 : 3]);
                 set(image, x, 16 + y, new int[] {0x1E1C22, 0x2B2A30, 0x3A383D, 0x4A474A}[(int) Math.min(3, noise(x / 2, y, 78) * 3 + (y == 0 ? 1 : 0))]);
+                set(image, 16 + x, 16 + y, BONE[Math.clamp((y == 0 ? 3 : 2) - (noise(x, y, 81) < 0.25 ? 1 : 0) - (y > 5 ? 1 : 0), 0, 3)]);
+                set(image, 24 + x, 16 + y, FUR[Math.clamp((int) (noise(x, y / 3, 82) * 3.6 + (y < 2 ? 1 : 0)), 0, 4)]);
+                set(image, x, 24 + y, LEATHER[Math.clamp((int) (noise(x / 3, y, 83) * 2.5 + (y == 0 ? 2 : 1)), 0, 4)]);
+                set(image, 8 + x, 24 + y, 0x1B1414);
                 set(image, 8 + x, 8 + y, GLOW[y == 0 ? 3 : Math.clamp(3 - (y + 1) / 2 - (x + y) % 2, 0, 3)]);
             }
         }
         // A dead implant: a round plate with a lens in which there is no light.
-        String[] implant = {"2453", "4xx3", "5xxb", "bb31"};
+        String[] implant = {"2453", "4xx3", "5xx3", "2331"};
         for (int i = 0; i < 16; i++) {
             char pixel = implant[i / 4].charAt(i % 4);
-            int rgb = pixel == 'b' ? 0x8E1519 : pixel == 'x' ? 0 : STEEL[pixel - '0'];
+            int rgb = pixel == 'x' ? 0 : STEEL[pixel - '0'];
             set(image, 16 + i % 4, 8 + i / 4, pixel == 'x' ? 0x2A2430 : rgb);
             set(image, 8 + i % 4, 16 + i / 4, pixel == 'x' ? i == 5 ? 0xB6FAFA : 0x4FD3E4 : rgb);
         }

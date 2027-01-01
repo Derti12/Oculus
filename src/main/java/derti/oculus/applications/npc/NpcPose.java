@@ -36,6 +36,8 @@ final class NpcPose {
     enum Build {
         /** A player is drawn a little smaller than 16 pixels per block. */
         HUMAN(SCALE, 6, 1.62, 1.62, 0.9f, 1.95f, Part.USUAL, TalkCamera.Frame.HUMAN),
+        /** A head taller than anybody else, and broader. */
+        BROKER(1.16f * SCALE, 6, 1.88, 1.88, 1.05f, 2.35f, Part.USUAL, new TalkCamera.Frame(1.95, 1.88, 0, 1.35, 2.75, 1.62, 1.85, 1.86, 1.14, 0.04)),
         /** Four blocks up to the tips of his horns. */
         MERCHANT(1.38f * SCALE, 10, 3.3, 2.5, 1.4f, 3.8f, Part.MERCHANT,
                 new TalkCamera.Frame(2.8, 2.5, 0.75, 1.6, 3.4, 2.1, 2.7, 2.5, 1.75, -0.16)),
@@ -75,6 +77,16 @@ final class NpcPose {
                 case CROOK -> scale * CROOK;
                 default -> scale;
             };
+        }
+
+        /** Whether he moves as a player would, however tall he is. */
+        boolean human() {
+            return parts == Part.USUAL;
+        }
+
+        /** How many times he is as tall as a player who moves in the same way. */
+        float tall() {
+            return human() ? scale / SCALE : 1;
         }
 
         /** How many times his steps are longer than those of a player. */
@@ -136,7 +148,7 @@ final class NpcPose {
         }
 
         Gesture by(Build build) {
-            return human == null || build != Build.HUMAN ? this : human;
+            return human == null || !build.human() ? this : human;
         }
     }
 

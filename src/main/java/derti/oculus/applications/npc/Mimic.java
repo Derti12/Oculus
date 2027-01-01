@@ -4,12 +4,13 @@ import java.util.Locale;
 import java.util.random.RandomGenerator;
 
 /**
- * The face of the mechanic while he talks: a few dots of his skin that become a mouth, an eye that blinks and a brow. It
- * also tells where a phrase begins, so that his hands and his head know it. No game classes here.
+ * The face of somebody who talks: a few dots of his skin that become a mouth, eyes that blink and a brow, as far as they
+ * can be seen, see {@link Bearing}. It also tells where a phrase begins, so that his hands and his head know it. No game
+ * classes here.
  * <p>
  * The names of the looks are those of the models, see tools/Npc.java.
  */
-final class MechanicFace {
+final class Mimic {
 
     enum Mouth { SHUT, SMALL, HALF, WIDE, OPEN }
 
@@ -44,6 +45,7 @@ final class MechanicFace {
     private static final String STOPS = ".!?…";
     private static final String BREAKS = STOPS + ",;:—–";
 
+    private final Bearing bearing;
     private final RandomGenerator random;
     private Mouth mouth = Mouth.SHUT;
     private int shaped;
@@ -62,7 +64,8 @@ final class MechanicFace {
     private int blink;
     private boolean again;
 
-    MechanicFace(RandomGenerator random) {
+    Mimic(Bearing bearing, RandomGenerator random) {
+        this.bearing = bearing;
         this.random = random;
     }
 
@@ -180,8 +183,8 @@ final class MechanicFace {
 
     /** Model of his head now. @param asleep his eye is shut, @param raised the brow is up, whatever he says */
     String model(boolean asleep, boolean raised) {
-        String eyes = asleep || blink > 0 ? "blink" : raised || asks ? "brow" : "look";
-        return model(eyes, mouth);
+        String eyes = asleep || blink > 0 ? "blink" : bearing.brow && (raised || asks) ? "brow" : "look";
+        return model(eyes, bearing.mouth ? mouth : Mouth.SHUT);
     }
 
     static String model(String eyes, Mouth mouth) {

@@ -90,7 +90,7 @@ final class Npc {
     }
 
     /**
-     * The head once more for every look of his while he talks, see MechanicFace.java. Only dots of his own face change, as on
+     * The head once more for every look of his while he talks, see Mimic.java. Only dots of his own face change, as on
      * any skin of the game: nothing stands out from it, and with the mouth shut it is the face he always had.
      */
     private static void faces() throws IOException {
@@ -99,8 +99,7 @@ final class Npc {
         int tongue = 0xFF8C4A55;
         for (String eyes : new String[] {"look", "blink", "brow"}) {
             for (String mouth : new String[] {"shut", "small", "half", "wide", "open"}) {
-                BufferedImage face = Hud.empty(16, 16); // smaller pictures would take the distant levels from all items
-                face.getGraphics().drawImage(skin.getSubimage(8, 8, 8, 8), 0, 0, null);
+                BufferedImage face = face(skin);
                 switch (eyes) {
                     case "blink" -> dots(face, 0xFFA68F9D, 5, 5, 6, 5);
                     case "brow" -> {
@@ -112,26 +111,13 @@ final class Npc {
                     }
                     default -> { }
                 }
-                switch (mouth) {
-                    case "small" -> dots(face, inside, 4, 7);
-                    case "half" -> dots(face, inside, 3, 7, 4, 7);
-                    case "wide" -> dots(face, inside, 3, 7, 4, 7, 5, 7);
-                    case "open" -> {
-                        dots(face, inside, 3, 6, 4, 6);
-                        dots(face, tongue, 3, 7, 4, 7);
-                    }
-                    default -> { }
-                }
+                mouth(face, mouth, inside, tongue);
                 String name = "face_" + eyes + "_" + mouth;
                 if (name.equals("face_look_shut")) {
                     continue; // that is the head itself
                 }
                 PackGenerator.image("assets/oculus/textures/item/npc/face/" + eyes + "_" + mouth + ".png", face);
-                String usual = "\"north\": { \"uv\": [2.0, 2.0, 4.0, 4.0], \"texture\": \"#skin\" }";
-                String inner = box(4, 8, 4, 8, 8, 8, 0, 0, 0).toString();
-                if (!inner.contains(usual)) {
-                    throw new IllegalStateException("The face is somewhere else now: " + inner);
-                }
+
                 PackGenerator.write("assets/oculus/models/item/npc/" + name + ".json", """
                         {
                           "texture_size": [64, 64],
@@ -141,15 +127,45 @@ final class Npc {
                         %s
                           ]
                         }
-                        """.formatted(eyes + "_" + mouth, inner.replace(usual, "\"north\": { \"uv\": [0, 0, 8, 8], \"texture\": \"#face\" }"),
-                        box(4, 8, 4, 8, 8, 8, 32, 0, 0.5)));
+                        """.formatted(eyes + "_" + mouth, faced(box(4, 8, 4, 8, 8, 8, 0, 0, 0)), box(4, 8, 4, 8, 8, 8, 32, 0, 0.5)));
                 item(name);
             }
         }
     }
 
+    /** The face of a skin in a picture of its own; a smaller one would take the distant levels from all items. */
+    static BufferedImage face(BufferedImage skin) {
+        BufferedImage face = Hud.empty(16, 16);
+        face.getGraphics().drawImage(skin.getSubimage(8, 8, 8, 8), 0, 0, null);
+        return face;
+    }
+
+    /** A few dots at the lower edge. */
+    static void mouth(BufferedImage face, String mouth, int inside, int tongue) {
+        switch (mouth) {
+            case "small" -> dots(face, inside, 4, 7);
+            case "half" -> dots(face, inside, 3, 7, 4, 7);
+            case "wide" -> dots(face, inside, 3, 7, 4, 7, 5, 7);
+            case "open" -> {
+                dots(face, inside, 3, 6, 4, 6);
+                dots(face, tongue, 3, 7, 4, 7);
+            }
+            default -> { }
+        }
+    }
+
+    /** The head with the texture "face" in front. */
+    static String faced(Cube head) {
+        String usual = "\"north\": { \"uv\": [2.0, 2.0, 4.0, 4.0], \"texture\": \"#skin\" }";
+        String model = head.toString();
+        if (!model.contains(usual)) {
+            throw new IllegalStateException("The face is somewhere else now: " + model);
+        }
+        return model.replace(usual, "\"north\": { \"uv\": [0, 0, 8, 8], \"texture\": \"#face\" }");
+    }
+
     /** @param at pairs of x and y */
-    private static void dots(BufferedImage picture, int color, int... at) {
+    static void dots(BufferedImage picture, int color, int... at) {
         for (int i = 0; i < at.length; i += 2) {
             picture.setRGB(at[i], at[i + 1], color);
         }

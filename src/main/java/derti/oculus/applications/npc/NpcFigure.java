@@ -53,6 +53,8 @@ final class NpcFigure {
     private static final int GLIDE = 3;
     private static final int SECOND = 20;
     /** What the left hand does high up; with a box on that shoulder it is for the right one. */
+    /** What is too exact to be thrown about: they have a smooth way of their own. */
+    private static final Set<Gesture> EXACT = Set.of(Gesture.WORK, Gesture.STOW, Gesture.TUNE, Gesture.MUTE);
     private static final Set<Gesture> OTHER_HAND = java.util.EnumSet.of(Gesture.WAVE, Gesture.GOODBYE, Gesture.NERVOUS, Gesture.SCRATCH);
     /** Blocks from the feet to the words over the head. */
     private static final float OVERHEAD = 2.15f;
@@ -72,6 +74,8 @@ final class NpcFigure {
     private static final double STANDS = 0.004;
     /** The merchant waits only this part of the usual time between two things he does out of boredom. */
     private static final double RESTLESS = 0.4;
+    /** The mechanic waits so many times longer: he has his pockets. */
+    private static final double CALM = 1.8;
     /** Blocks from his feet that he can hit with the crook: farther than a player reaches. */
     private static final double REACH = 6;
     /** Ticks he stays on his feet after a conversation. */
@@ -84,6 +88,8 @@ final class NpcFigure {
     private static final double ACT = 90;
     /** Blocks in which somebody must be for the box of Amélie to play. */
     private static final int JINGLE = 9;
+    /** How far behind him something lands that he throws over his shoulder, in blocks. */
+    private static final double BEHIND = 1.9;
     /** Where things come out of it, in pixels from her left shoulder, and half tones that fit together. */
     private static final Vector3f SPEAKER = new Vector3f(5.6f, -0.6f, 0.4f);
     private static final Vector3f ANTENNA = new Vector3f(4.2f, 9.4f, -1.5f);
@@ -194,8 +200,6 @@ final class NpcFigure {
     private final List<Player> struck = new ArrayList<>();
     /** Of the merchant, as they were drawn last. */
     private Map<Part, NpcPose.Placed> drawn = Map.of();
-    /** Whether he stands like the Broker. */
-    private boolean broker;
 
     /** Of Amélie: what she says to herself, the words over her head, and ticks the box on her shoulder still talks. */
     private @Nullable Chatter chatter;
@@ -207,11 +211,18 @@ final class NpcFigure {
     /** Ticks since it began. */
     private int onAir;
     private boolean lit;
-    /** Of the mechanic: joints with weight, a face that talks, the model of it that is shown, and the gesture before. */
+    /** Of those who have one: joints with weight, a face that talks, the model of it that is shown, and the gesture before. */
+    private @Nullable Bearing bearing;
     private @Nullable Motion motion;
-    private @Nullable MechanicFace mimic;
+    private @Nullable Mimic mimic;
     private String mien = Part.HEAD.model();
     private Gesture before = Gesture.STAND;
+    /** Of the mechanic. */
+    private @Nullable Pockets pockets;
+    private float ground;
+    /** What Amélie says to herself, and letters of it she has said. */
+    private String murmur = "";
+    private double murmured;
     /** Players he talks to; he looks at the first one. */
     private final List<Player> partners = new ArrayList<>();
 
@@ -268,12 +279,14 @@ final class NpcFigure {
         owl = build == Build.MERCHANT ? new MerchantPose(ThreadLocalRandom.current().nextLong()) : null;
         stump = build == Build.STUMP ? new StumpPose(ThreadLocalRandom.current().nextLong()) : null;
         grudge.forget();
-        broker = models.equals(SkinLibrary.BROKER);
+
         chatter = models.equals(SkinLibrary.AMELIE) ? new Chatter() : null;
         airing = 0;
-        boolean mechanic = models.equals(SkinLibrary.MECHANIC);
-        motion = mechanic ? new Motion() : null;
-        mimic = mechanic ? new MechanicFace(ThreadLocalRandom.current()) : null;
+        bearing = Bearing.of(models);
+        motion = bearing == null ? null : new Motion(bearing);
+        mimic = bearing == null ? null : new Mimic(bearing, ThreadLocalRandom.current());
+        pockets = bearing == Bearing.MECHANIC ? new Pockets(ThreadLocalRandom.current()) : null;
+        murmur = "";
     }
 
     /** Whether there is a box on the shoulder that talks when it wants to. */
@@ -698,13 +711,6 @@ final class NpcFigure {
     private NpcPose wanted() {
         if (!down()) {
             NpcPose own = usual();
-            if (radio() && (gesture == Gesture.STAND || gesture == Gesture.NOD) && !walks() && grip <= 0) {
-                return AmeliePose.stand(own, clock, partners.isEmpty());
-            }
-            if (broker && (gesture == Gesture.STAND || gesture == Gesture.NOD) && !walks() && grip <= 0) {
-                return BrokerPose.stand(own, clock, partners.isEmpty());
-            }
-
             return radio() && OTHER_HAND.contains(gesture) ? own.otherHand() : own;
         }
         if (stance.upright && !StancePose.seated(gesture)) { // he talks already while his arms come down
@@ -714,7 +720,14 @@ final class NpcFigure {
     }
 
     private NpcPose usual() {
-        return mimic != null ? MechanicPose.of(gesture, age, clock, headYaw, headPitch, mimic.beat()) : NpcPose.of(gesture, age, clock, headYaw, headPitch);
+        boolean idles = gesture == Gesture.STAND || gesture == Gesture.NOD;
+        if (bearing == null || mimic == null || idles && bearing != Bearing.MECHANIC && (walks() || grip > 0)) {
+            return NpcPose.of(gesture, age, clock, headYaw, headPitch); // his own way to stand would be in the way
+        }
+        if (pockets != null && pockets.busy()) {
+            return MechanicPose.searches(NpcPose.of(gesture, age, clock, headYaw, headPitch), clock, pockets.age(), pockets.find(), pockets.throwsIt());
+        }
+        return TalkPose.of(bearing, gesture, age, clock, headYaw, headPitch, mimic.beat(), partners.isEmpty());
     }
 
     /** From where he lives to where he is. */
@@ -1155,7 +1168,8 @@ final class NpcFigure {
             }
         } else if (partner == null && gesture == Gesture.STAND && awake <= 0 && night(settings)) {
             perform(Gesture.SLEEP);
-        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down() && used < 0 && !grudge.sore() && !jingle.busy()) {
+        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down() && used < 0 && !grudge.sore() && !jingle.busy()
+                && (pockets == null || !pockets.busy())) {
             patience--;
             if (patience <= 0) {
                 Gesture[] bored = stump != null
@@ -1163,8 +1177,10 @@ final class NpcFigure {
                         : owl != null
                         ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.SWIVEL, Gesture.SWIVEL, Gesture.RUFFLE, Gesture.BOB, Gesture.GROAN, Gesture.GROAN,
                                 Gesture.VIAL, Gesture.TILT, Gesture.WRAP, Gesture.KNOCK, Gesture.HANDS, Gesture.STRETCH}
-                        : broker
+                        : bearing == Bearing.BROKER
                         ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.PONDER} // he is not one to stretch before others
+                        : pockets != null
+                        ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS} // he stands there calmly
                         : radio()
                         ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.TUNE, Gesture.TUNE, Gesture.HANDS, Gesture.PONDER, Gesture.STRETCH}
                         : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
@@ -1176,8 +1192,13 @@ final class NpcFigure {
                 if (gesture.ticks == 0) {
                     preview = 2 * SECOND; // he alone does it without an end
                 }
-                patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4) * (owl != null ? RESTLESS : manner.temper().pause));
+                patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4) * (owl != null ? RESTLESS : pockets != null ? CALM * manner.temper().pause : manner.temper().pause));
             }
+        }
+        if (pockets != null) {
+            boolean idles = gesture == Gesture.STAND || gesture == Gesture.NOD && pockets.busy();
+            pockets.tick(partner == null && idles && preview == 0 && settings.idle() && !walks() && !down() && held.kind() == Held.Kind.NONE,
+                    manner.temper().pause);
         }
         if (chatter != null) {
             if (!jingle.busy()) {
@@ -1282,6 +1303,10 @@ final class NpcFigure {
         }
         if (chatter.word() != null && chatter.word().strange()) {
             transmit();
+        } else if (chatter.word() != null && mimic != null) {
+            int from = (int) murmured;
+            murmured = Math.min(murmur.length(), murmured + settings.lettersPerSecond() / 20.0);
+            mimic.utter(murmur, from, (int) murmured);
         }
     }
 
@@ -1295,6 +1320,8 @@ final class NpcFigure {
             return;
         }
         Markup markup = Markup.parse(word.text());
+        murmur = markup.text();
+        murmured = 0;
         bubble = shown.getWorld().spawn(shown, TextDisplay.class, created -> {
             created.setPersistent(false);
             created.setBillboard(Display.Billboard.VERTICAL);
@@ -1343,10 +1370,11 @@ final class NpcFigure {
     }
 
     /** Another head for every shape of his mouth. */
-    private void frown(MechanicFace mimic) {
+    private void frown(Mimic mimic) {
         mimic.tick();
         boolean sleeps = gesture == Gesture.SLEEP && age > SECOND || gesture == Gesture.STRETCH && age > 12 && age < 34;
-        String model = mimic.model(sleeps, gesture == Gesture.START || gesture == Gesture.SHRUG);
+        boolean wonders = pockets != null && pockets.find() != null && pockets.age() >= Pockets.LOOKS && pockets.age() < Pockets.LOOKS + SECOND;
+        String model = mimic.model(sleeps, gesture == Gesture.START || gesture == Gesture.SHRUG || wonders);
         ItemDisplay head = parts.get(Part.HEAD);
         if (head != null && !model.equals(mien)) {
             mien = model;
@@ -1412,7 +1440,7 @@ final class NpcFigure {
                 around.remove(id);
                 if (guests.remove(id) && free && range > 0) {
                     focus = player;
-                    perform(build == Build.MERCHANT ? Gesture.BOW : broker ? Gesture.NOD : Gesture.GOODBYE); // it is below him to wave, but not to mock
+                    perform(build == Build.MERCHANT ? Gesture.BOW : bearing == Bearing.BROKER ? Gesture.NOD : Gesture.GOODBYE); // it is below him to wave, but not to mock
                 }
             } else if (distance <= range && around.add(id) && free && time - nodded.getOrDefault(id, -(long) NOD_PAUSE) >= NOD_PAUSE) {
                 nodded.put(id, time);
@@ -1507,12 +1535,13 @@ final class NpcFigure {
         }
         float out = (float) NpcPose.toolOut(gesture, age) * TOOL;
         if (tool != null && out > 0) {
-            boolean hidden = tool.getItemStack().isEmpty();
+            boolean hidden = tool.getItemStack().isEmpty() || tool.getItemDisplayTransform() != ItemDisplay.ItemDisplayTransform.NONE;
             put(tool, moved(now.tool(yaw, out)), out, hidden ? 0 : ticks);
             if (hidden) {
+                tool.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 tool.setItemStack(SkinLibrary.item("tool/repair"));
             }
-        } else if (tool != null && !tool.getItemStack().isEmpty()) {
+        } else if (tool != null && (pockets == null || !rummage(pockets, now, tool, glide)) && !tool.getItemStack().isEmpty()) {
             tool.setItemStack(null);
         }
         turnPlain();
@@ -1520,18 +1549,60 @@ final class NpcFigure {
 
     private void move(NpcPose wanted) {
         // At somebody's head, and where he sits or leans, he must not go a little too far.
-        if (motion == null || down() || gesture == Gesture.WORK || gesture == Gesture.STOW) {
+        if (motion == null || down() || EXACT.contains(gesture)) {
             pose.approach(wanted);
             if (motion != null) {
                 motion.rest();
             }
         } else {
-            if (gesture != before && MechanicPose.WINDS.contains(gesture)) {
+            if (gesture != before && TalkPose.WINDS.contains(gesture)) {
                 motion.wind(pose);
             }
             motion.follow(pose, wanted);
         }
         before = gesture;
+    }
+
+    /** Shows what he has found, in his hand or on its way over his shoulder. @return whether there is anything to see */
+    private boolean rummage(Pockets pockets, NpcPose now, ItemDisplay junk, int ticks) {
+        if (shown != null && pockets.throwsIt() && pockets.age() == Pockets.KNOWS) {
+            ground = ground(shown);
+            if (Float.isNaN(ground)) {
+                pockets.keep();
+            }
+        }
+        NpcPose.Placed hand = moved(HeldPose.item(now, yaw));
+        if (pockets.throwsIt() && pockets.age() == Pockets.THROWN) {
+            pockets.fly(hand.at(), back(), ground);
+        }
+        NpcPose.Placed flies = pockets.flying();
+        Pockets.Find find = pockets.find();
+        float size = (flies != null ? pockets.left() : pockets.out()) * build.scale;
+        if (find == null || size <= 0) {
+            return false;
+        }
+        boolean hidden = junk.getItemStack().getType() != find.item;
+        put(junk, flies != null ? flies : hand, size, hidden ? 0 : ticks);
+        if (hidden) {
+            junk.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.THIRDPERSON_RIGHTHAND);
+            junk.setItemStack(new ItemStack(find.item));
+        }
+        return true;
+    }
+
+    private Vector3f back() {
+        return new Quaternionf().rotationY((float) Math.toRadians(-yaw)).transform(new Vector3f(0, 0, -1));
+    }
+
+    /** How high the ground is behind him, in blocks from his feet; no number: a wall is there, or nothing at all. */
+    private float ground(Location feet) {
+        org.bukkit.util.Vector back = org.bukkit.util.Vector.fromJOML(back());
+        Location head = feet.clone().add(0, 1.9, 0);
+        if (feet.getWorld().rayTraceBlocks(head, back, BEHIND + 0.3, org.bukkit.FluidCollisionMode.NEVER, true) != null) {
+            return Float.NaN;
+        }
+        var hit = feet.getWorld().rayTraceBlocks(head.add(back.multiply(BEHIND)), new org.bukkit.util.Vector(0, -1, 0), 4, org.bukkit.FluidCollisionMode.NEVER, true);
+        return hit == null ? Float.NaN : (float) (hit.getHitPosition().getY() - feet.getY());
     }
 
     private void turnPlain() {

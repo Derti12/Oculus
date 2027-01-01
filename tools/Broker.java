@@ -48,7 +48,9 @@ final class Broker {
     static void write() throws IOException {
         PackGenerator.image("assets/oculus/textures/item/npc/" + SKIN + ".png", skin());
         PackGenerator.image("assets/oculus/textures/item/npc/" + GEAR + ".png", gear());
-        save("head", Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0), Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5), curls());
+        List<String> curls = curls();
+        save("head", Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0), Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5), curls);
+        blink(curls);
         save("body", Npc.box(4, 8, 6, 8, 12, 4, 16, 16, 0), Npc.box(4, 8, 6, 8, 12, 4, 16, 32, 0.25), torso());
         save("right_arm", Npc.limb(7, 4, 4, 6, 40, 16, 0, 0), Npc.limb(7, 4, 4, 6, 40, 32, 0, 0.27), cape(false));
         save("right_forearm", Npc.limb(7, 2, 4, 8, 40, 16, 4, 0), Npc.limb(7, 2, 4, 8, 40, 32, 4, 0.27), List.of());
@@ -61,6 +63,15 @@ final class Broker {
         implant();
         marks();
         PackGenerator.image("assets/oculus/textures/item/npc/" + CLOAK + ".png", WOVEN);
+    }
+
+    /** The same head with its eyes shut; his mouth is under the shawl. */
+    private static void blink(List<String> curls) throws IOException {
+        BufferedImage face = Npc.face(skin());
+        Npc.dots(face, 0xFF52332A, 1, 5, 2, 5, 5, 5, 6, 5);
+        PackGenerator.image("assets/oculus/textures/item/npc/face/broker_blink_shut.png", face);
+        model("face_blink_shut", "\"face\": \"oculus:item/npc/face/broker_blink_shut\", ",
+                Npc.faced(Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0)) + ",\n" + Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5) + ",\n" + String.join(",\n", curls));
     }
 
     // ── what is more than a skin ─────────────────────────────────
@@ -430,15 +441,20 @@ final class Broker {
     }
 
     private static void model(String name, String elements) throws IOException {
+        model(name, "", elements);
+    }
+
+    /** @param face another texture, or nothing */
+    private static void model(String name, String face, String elements) throws IOException {
         PackGenerator.write("assets/oculus/models/item/npc/broker/" + name + ".json", """
                 {
                   "texture_size": [64, 64],
-                  "textures": { "skin": "oculus:item/npc/%s", "gear": "oculus:item/npc/%s", "cloak": "oculus:item/npc/%s", "particle": "oculus:item/npc/%s" },
+                  "textures": { %s"skin": "oculus:item/npc/%s", "gear": "oculus:item/npc/%s", "cloak": "oculus:item/npc/%s", "particle": "oculus:item/npc/%s" },
                   "elements": [
                 %s
                   ]
                 }
-                """.formatted(SKIN, GEAR, CLOAK, CLOAK, elements));
+                """.formatted(face, SKIN, GEAR, CLOAK, CLOAK, elements));
         item(name);
     }
 

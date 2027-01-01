@@ -3,8 +3,8 @@ package derti.oculus.applications.npc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import derti.oculus.applications.npc.MechanicFace.Beat;
-import derti.oculus.applications.npc.MechanicFace.Mouth;
+import derti.oculus.applications.npc.Mimic.Beat;
+import derti.oculus.applications.npc.Mimic.Mouth;
 import derti.oculus.applications.npc.NpcPose.Gesture;
 import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.applications.npc.NpcPose.Placed;
@@ -12,14 +12,18 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import javax.imageio.ImageIO;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
-/** How the mechanic moves and talks: joints with weight, hands that follow his words, and a mouth only while he speaks. */
-class MechanicTest {
+/** How the mechanic, Amélie and the Broker move and talk: joints with weight, hands that follow the words, a mouth only while they speak. */
+class BearingTest {
 
     private static final Path PACK = Path.of("resourcepack/assets/oculus");
     private static final String WORDS = "Честно, я почти ничего не знаю об этом. Он всё время молчит, а я что, нянька ему? Ладно, потом разберёмся.";
@@ -27,7 +31,7 @@ class MechanicTest {
     private static final Beat SILENT = new Beat(0, 200, 0, false);
 
     /** One tick of a line that is written with the usual speed. @return letters said so far */
-    private static double say(MechanicFace face, String text, double said) {
+    private static double say(Mimic face, String text, double said) {
         face.tick();
         double now = Math.min(text.length(), said + 1.6);
         face.utter(text, (int) said, (int) now);
@@ -36,7 +40,7 @@ class MechanicTest {
 
     @Test
     void mouthIsOnlyThereWhileHeSpeaks() {
-        MechanicFace face = new MechanicFace(new Random(1));
+        Mimic face = new Mimic(Bearing.MECHANIC, new Random(1));
         for (int tick = 0; tick < 2000; tick++) {
             face.tick();
             assertEquals(Mouth.SHUT, face.mouth(), "nobody has given him words");
@@ -48,15 +52,15 @@ class MechanicTest {
             shapes.add(face.mouth());
         }
         assertEquals(Mouth.values().length, shapes.stream().distinct().count(), "every shape is used: " + shapes);
-        int since = MechanicFace.SHAPE;
-        int opened = -MechanicFace.CALM;
+        int since = Mimic.SHAPE;
+        int opened = -Mimic.CALM;
         for (int i = 1; i < shapes.size(); i++) {
             since++;
             if (shapes.get(i) != shapes.get(i - 1)) {
-                assertTrue(since >= MechanicFace.SHAPE, "flickers at " + i);
+                assertTrue(since >= Mimic.SHAPE, "flickers at " + i);
                 since = 0;
                 if (shapes.get(i) == Mouth.OPEN) {
-                    assertTrue(i - opened >= MechanicFace.CALM, "shouts at " + i);
+                    assertTrue(i - opened >= Mimic.CALM, "shouts at " + i);
                     opened = i;
                 }
             }
@@ -70,18 +74,18 @@ class MechanicTest {
 
     @Test
     void mouthFollowsTheLetters() {
-        assertEquals(Mouth.OPEN, MechanicFace.shape("ма"));
-        assertEquals(Mouth.HALF, MechanicFace.shape("то "));
-        assertEquals(Mouth.WIDE, MechanicFace.shape("ни"));
-        assertEquals(Mouth.SMALL, MechanicFace.shape("ну"));
-        assertEquals(Mouth.SHUT, MechanicFace.shape("мб"));
-        assertEquals(Mouth.SMALL, MechanicFace.shape("стр"));
-        assertEquals(Mouth.SHUT, MechanicFace.shape(", "));
+        assertEquals(Mouth.OPEN, Mimic.shape("ма"));
+        assertEquals(Mouth.HALF, Mimic.shape("то "));
+        assertEquals(Mouth.WIDE, Mimic.shape("ни"));
+        assertEquals(Mouth.SMALL, Mimic.shape("ну"));
+        assertEquals(Mouth.SHUT, Mimic.shape("мб"));
+        assertEquals(Mouth.SMALL, Mimic.shape("стр"));
+        assertEquals(Mouth.SHUT, Mimic.shape(", "));
     }
 
     @Test
     void wholeLineAtOnceIsNotSpoken() {
-        MechanicFace face = new MechanicFace(new Random(1));
+        Mimic face = new Mimic(Bearing.MECHANIC, new Random(1));
         double said = say(face, WORDS, say(face, WORDS, say(face, WORDS, 0)));
         face.tick();
         face.utter(WORDS, (int) said, WORDS.length());
@@ -90,7 +94,7 @@ class MechanicTest {
 
     @Test
     void phrasesBeginAfterStopsAndQuestionsRaiseTheBrow() {
-        MechanicFace face = new MechanicFace(new Random(1));
+        Mimic face = new Mimic(Bearing.MECHANIC, new Random(1));
         int before = face.beat().number();
         int brows = 0;
         for (double said = 0; said < WORDS.length(); ) {
@@ -111,7 +115,7 @@ class MechanicTest {
         int faces = 0;
         for (String eyes : List.of("look", "blink", "brow")) {
             for (Mouth mouth : Mouth.values()) {
-                String model = MechanicFace.model(eyes, mouth);
+                String model = Mimic.model(eyes, mouth);
                 assertTrue(Files.exists(PACK.resolve("items/npc/" + model + ".json")), model);
                 String json = Files.readString(PACK.resolve("models/item/npc/" + model + ".json"));
                 if (model.equals("head")) {
@@ -137,8 +141,48 @@ class MechanicTest {
         assertEquals(14, faces);
     }
 
+    /** Amélie has a mouth of a few dots too, the one of the Broker is under his shawl; all of them blink. */
+    @Test
+    void everyModelOfAHeadIsInThePack() throws Exception {
+        for (Bearing who : List.of(Bearing.AMELIE, Bearing.BROKER)) {
+            String folder = who == Bearing.AMELIE ? "amelie" : "broker";
+            BufferedImage skin = ImageIO.read(PACK.resolve("textures/item/npc/" + folder + ".png").toFile());
+            Mimic face = new Mimic(who, new Random(4));
+            Set<String> seen = new HashSet<>();
+            for (int line = 0; line < 40; line++) {
+                for (double said = 0; said < WORDS.length(); ) {
+                    said = say(face, WORDS, said);
+                    seen.add(face.model(false, true));
+                }
+            }
+            seen.add(face.model(true, false));
+            assertEquals(who == Bearing.AMELIE ? 10 : 2, seen.size(), who + ": " + seen);
+            for (String model : seen) {
+                assertTrue(Files.exists(PACK.resolve("items/npc/" + folder + "/" + model + ".json")), who + " " + model);
+                String json = Files.readString(PACK.resolve("models/item/npc/" + folder + "/" + model + ".json"));
+                assertEquals(Files.readString(PACK.resolve("models/item/npc/" + folder + "/head.json")).split("\"from\"", -1).length, json.split("\"from\"", -1).length,
+                        "nothing stands out of " + model);
+                if (model.equals("head")) {
+                    continue;
+                }
+                BufferedImage other = ImageIO.read(PACK.resolve("textures/item/npc/face/" + folder + "_" + model.substring("face_".length()) + ".png").toFile());
+                for (int y = 0; y < 8; y++) {
+                    for (int x = 0; x < 8; x++) {
+                        boolean eyes = model.startsWith("face_blink") && (y == 4 || y == 5) && (x == 1 || x == 2 || x == 5 || x == 6);
+                        boolean mouth = who.mouth && y >= 6 && x >= 3 && x <= 5;
+                        assertTrue(eyes || mouth || other.getRGB(x, y) == skin.getRGB(8 + x, 8 + y), model + " at " + x + " " + y);
+                    }
+                }
+            }
+        }
+    }
+
     private static NpcPose pose(Gesture gesture, int age, double time, Beat beat) {
-        return MechanicPose.of(gesture, age, time, 0, 0, beat);
+        return pose(Bearing.MECHANIC, gesture, age, time, beat);
+    }
+
+    private static NpcPose pose(Bearing who, Gesture gesture, int age, double time, Beat beat) {
+        return TalkPose.of(who, gesture, age, time, 0, 0, beat, false);
     }
 
     private static NpcPose arms(double degrees) {
@@ -152,7 +196,7 @@ class MechanicTest {
     @Test
     void jointsHaveWeight() {
         NpcPose now = new NpcPose();
-        Motion motion = new Motion();
+        Motion motion = new Motion(Bearing.MECHANIC);
         for (int tick = 0; tick < 10; tick++) {
             motion.follow(now, arms(0));
         }
@@ -179,10 +223,53 @@ class MechanicTest {
         }
     }
 
+    /** Ticks until an arm has come nearly where it goes, and how far it swings beyond. */
+    private static double[] swing(Bearing who) {
+        NpcPose now = new NpcPose();
+        Motion motion = new Motion(who);
+        for (int tick = 0; tick < 12; tick++) {
+            motion.follow(now, arms(0));
+        }
+        double there = 0;
+        double most = 0;
+        for (int tick = 1; tick < 90; tick++) {
+            motion.follow(now, arms(-80));
+            there = there == 0 && now.of(Part.RIGHT_ARM)[0] < -72 ? tick : there;
+            most = Math.max(most, -80 - now.of(Part.RIGHT_ARM)[0]);
+        }
+        assertEquals(-80, now.of(Part.RIGHT_ARM)[0], 0.3, who + " comes to rest");
+        return new double[] {there, most};
+    }
+
+    @Test
+    void sheIsQuickAndTheBrokerIsHeavy() {
+        double[] amelie = swing(Bearing.AMELIE);
+        double[] mechanic = swing(Bearing.MECHANIC);
+        double[] broker = swing(Bearing.BROKER);
+        assertTrue(amelie[0] < mechanic[0] && mechanic[0] < broker[0], amelie[0] + " " + mechanic[0] + " " + broker[0]);
+        assertTrue(broker[1] > 0.5 && broker[1] < mechanic[1], "he swings less: " + broker[1] + " and " + mechanic[1]);
+    }
+
+    /** The left hand of the Broker stays at his sash, whatever the right one says; his eyes do not sink into the shawl. */
+    @Test
+    void theBrokerTalksWithOneHand() {
+        for (Gesture gesture : List.of(Gesture.TALK, Gesture.OPEN, Gesture.POINT, Gesture.REFUSE, Gesture.SHRUG, Gesture.PEER, Gesture.CONFIDE)) {
+            for (int phrase = 0; phrase < 6; phrase++) {
+                for (int age = 1; age < 60; age++) {
+                    Beat beat = new Beat(phrase, age, 1, false);
+                    NpcPose talks = pose(Bearing.BROKER, gesture, age, 0, beat);
+                    NpcPose stands = pose(Bearing.BROKER, Gesture.STAND, age, 0, beat);
+                    assertTrue(talks.hand(true).distance(stands.hand(true)) < 1.5, gesture + " takes the hand from the sash at " + age);
+                    assertTrue(talks.of(Part.HEAD)[0] < 9, gesture + " hides his eyes at " + age + ": " + talks.of(Part.HEAD)[0]);
+                }
+            }
+        }
+    }
+
     @Test
     void armsPullBackBeforeTheyGo() {
         NpcPose now = new NpcPose();
-        Motion motion = new Motion();
+        Motion motion = new Motion(Bearing.MECHANIC);
         motion.follow(now, arms(0));
         motion.wind(now);
         float back = 0;
@@ -200,23 +287,24 @@ class MechanicTest {
         return shin.turn().transform(new Vector3f(0, -6, 0)).mul(Puppet.PIXEL).add(shin.at());
     }
 
-    /** A whole conversation with every gesture: nothing jumps, his soles stay where they are, elbows do not break. */
-    @Test
-    void conversationIsSmoothAndFeetStay() {
+    /** A whole conversation with every gesture: nothing jumps, the soles stay where they are, elbows do not break. */
+    @ParameterizedTest
+    @EnumSource(Bearing.class)
+    void conversationIsSmoothAndFeetStay(Bearing who) {
         List<Gesture> gestures = List.of(Gesture.TALK, Gesture.OPEN, Gesture.SHRUG, Gesture.CROSSED, Gesture.POINT, Gesture.REFUSE, Gesture.PEER,
                 Gesture.CONFIDE, Gesture.CHEST, Gesture.THINK, Gesture.LAUGH, Gesture.HUSH, Gesture.NERVOUS, Gesture.STAND);
         NpcPose now = new NpcPose();
-        Motion motion = new Motion();
-        MechanicFace face = new MechanicFace(new Random(2));
+        Motion motion = new Motion(who);
+        Mimic face = new Mimic(who, new Random(2));
         Random random = new Random(3);
         double time = 0;
         for (int i = 0; i < 200; i++) {
-            motion.follow(now, pose(Gesture.STAND, i, time++, SILENT));
+            motion.follow(now, pose(who, Gesture.STAND, i, time++, SILENT));
         }
         Vector3f[] stood = {sole(now, false), sole(now, true)};
         for (int line = 0; line < 120; line++) {
             Gesture gesture = gestures.get(random.nextInt(gestures.size()));
-            if (MechanicPose.WINDS.contains(gesture)) {
+            if (TalkPose.WINDS.contains(gesture)) {
                 motion.wind(now);
             }
             double said = 0;
@@ -224,11 +312,11 @@ class MechanicTest {
             for (int age = 1; age <= ticks; age++) {
                 said = say(face, WORDS, said);
                 NpcPose before = now.walking(0, 0, 1, false);
-                motion.follow(now, pose(gesture, age, time++, face.beat()));
+                motion.follow(now, pose(who, gesture, age, time++, face.beat()));
                 for (Part part : Part.USUAL) {
                     for (int axis = 0; axis < 3; axis++) {
                         float turned = Math.abs(now.of(part)[axis] - before.of(part)[axis]);
-                        assertTrue(turned < Motion.FASTEST + 0.01, part + " jumps by " + turned + " in " + gesture + " at " + age);
+                        assertTrue(turned < Motion.FASTEST / who.slow + 0.01, part + " jumps by " + turned + " in " + gesture + " at " + age);
                     }
                 }
                 assertTrue(now.of(Part.RIGHT_FOREARM)[0] < 12 && now.of(Part.LEFT_FOREARM)[0] < 12, "elbow in " + gesture + " at " + age);

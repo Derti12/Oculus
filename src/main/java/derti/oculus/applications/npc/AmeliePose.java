@@ -31,28 +31,45 @@ final class AmeliePose {
      * @param alone nobody talks to her: looking at a watch in a conversation would be rude
      */
     static NpcPose stand(NpcPose pose, double time, boolean alone) {
-        double now = time % ROUND;
-        double breath = Math.sin(time * 0.08);
-        double side = Math.tanh(2.5 * Math.sin(time * Math.PI * 2 / SWAY)); // 1: on her left foot
-        double glasses = during(now, GLASSES);
-        double watch = alone ? during(now, WATCH) : 0;
-        double toe = during(now, TOE);
+        rests(pose, time, side(time));
+        passes(pose, time, alone);
+        return pose;
+    }
 
+    /** The foot she stands on, from -1 to 1: her left one. */
+    static double side(double time) {
+        return Math.tanh(2.5 * Math.sin(time * Math.PI * 2 / SWAY));
+    }
+
+    /** The boots stay where they are. @param turn of the toe that is free, in degrees */
+    static void feet(NpcPose pose, double side, double turn) {
         pose.hips(ASIDE * side, 0, 0);
-        pose.mix(Part.BODY, 1, 1 + breath * 0.7, 4 * side, 2.6 * side);
-        double follow = Math.toDegrees(Math.asin(ASIDE * side / LEG)); // the boots stay where they are
+        double follow = Math.toDegrees(Math.asin(ASIDE * side / LEG));
         double right = (1 + side) / 2;
         double left = 1 - right;
-        double turn = 13 * toe * Math.sin((now - TOE[0]) * 0.27);
         pose.mix(Part.RIGHT_LEG, 1, -5 * right, -5 - 9 * right + turn * right, -follow - 2.5 * right);
         pose.mix(Part.LEFT_LEG, 1, -5 * left, 5 + 9 * left + turn * left, -follow + 2.5 * left);
+    }
 
+    /** Without anything she does from time to time. */
+    static void rests(NpcPose pose, double time, double side) {
+        double breath = Math.sin(time * 0.08);
+        double now = time % ROUND;
+        feet(pose, side, 13 * during(now, TOE) * Math.sin((now - TOE[0]) * 0.27));
+        pose.mix(Part.BODY, 1, 1 + breath * 0.7, 4 * side, 2.6 * side);
         // One hand in the other.
         pose.mix(Part.RIGHT_ARM, 1, -17 + breath, 30, 0);
         pose.mix(Part.RIGHT_FOREARM, 1, -42, 24, 0);
         pose.mix(Part.LEFT_ARM, 1, -11 + breath, -30, 0);
         pose.mix(Part.LEFT_FOREARM, 1, -38, -24, 0);
+        pose.add(Part.HEAD, 0, -4 * side, -5 * side);
+    }
 
+    /** What she does from time to time. */
+    static void passes(NpcPose pose, double time, boolean alone) {
+        double now = time % ROUND;
+        double glasses = during(now, GLASSES);
+        double watch = alone ? during(now, WATCH) : 0;
         double push = Math.pow(Math.sin(Math.clamp((now - GLASSES[0] - REACH) / 26, 0, 1) * Math.PI), 2);
         pose.mix(Part.RIGHT_ARM, glasses, -86 - 4 * push, 9, 2);
         pose.mix(Part.RIGHT_FOREARM, glasses, -70, 10, 0);
@@ -60,10 +77,8 @@ final class AmeliePose {
         pose.mix(Part.LEFT_ARM, watch, -29, -14, 2);
         pose.mix(Part.LEFT_FOREARM, watch, -84, -18 + 5 * Math.sin(now * 0.35), 0);
 
-        float[] head = pose.of(Part.HEAD);
-        pose.mix(Part.HEAD, 1, head[0] + 5 * glasses - 6 * push, head[1] - 4 * side, head[2] - 5 * side);
+        pose.add(Part.HEAD, 5 * glasses - 6 * push, 0, 0);
         pose.mix(Part.HEAD, watch, 31, 9, 3);
-        return pose;
     }
 
     /** From 0 to 1 and back again. */

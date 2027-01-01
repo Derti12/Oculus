@@ -18,7 +18,7 @@ final class Motion {
     /** Degrees in a tick: a long way takes longer. */
     static final double FASTEST = 25;
     /** The longest {@link Joint#later}, and one. */
-    private static final int KEPT = 4;
+    private static final int KEPT = 6;
 
     /** @param later ticks it starts after the others; {@code pull} and {@code brake}: of its spring, per tick */
     private record Joint(int later, double pull, double brake) {
@@ -40,11 +40,21 @@ final class Motion {
             };
         }
 
-        double speed(double speed, double way) {
-            return Math.clamp(speed * (1 - brake) + way * pull, -FASTEST, FASTEST);
+        /** The same spring, but everything takes longer, and it swings less. */
+        Joint of(Bearing bearing) {
+            double slow = bearing.slow;
+            return new Joint((int) Math.round(later * slow), pull / slow / slow, brake / slow * bearing.calm);
+        }
+
+        double speed(double speed, double way, double fastest) {
+            return Math.clamp(speed * (1 - brake) + way * pull, -fastest, fastest);
         }
     }
 
+    private final Joint[] joints = new Joint[Part.USUAL.size()];
+    private final Joint hip;
+    private final double fastest;
+    private final int winds;
     private final float[][][] goals = new float[KEPT][][];
     private final double[][] speeds = new double[Part.USUAL.size()][3];
     private final double[] drift = new double[3];
@@ -52,9 +62,18 @@ final class Motion {
     private final float[][] from = new float[Part.USUAL.size()][];
     private int winding;
 
+    Motion(Bearing bearing) {
+        for (Part part : Part.USUAL) {
+            joints[part.ordinal()] = Joint.of(part).of(bearing);
+        }
+        hip = Joint.LEG.of(bearing);
+        fastest = FASTEST / bearing.slow;
+        winds = (int) Math.round(WINDS * bearing.slow);
+    }
+
     /** Something new begins, and the arms shall pull back before it. */
     void wind(NpcPose pose) {
-        winding = WINDS;
+        winding = winds;
         for (Part part : Part.USUAL) {
             from[part.ordinal()] = pose.of(part).clone();
         }
@@ -69,20 +88,20 @@ final class Motion {
         }
         winding = Math.max(0, winding - 1);
         for (Part part : Part.USUAL) {
-            Joint joint = Joint.of(part);
+            Joint joint = joints[part.ordinal()];
             float[][] then = goals[joint.later] == null ? goals[0] : goals[joint.later];
             float[] goal = then[part.ordinal()];
             float[] at = pose.of(part);
             double[] speed = speeds[part.ordinal()];
             for (int axis = 0; axis < 3; axis++) {
-                speed[axis] = joint.speed(speed[axis], goal[axis] - at[axis]);
+                speed[axis] = joint.speed(speed[axis], goal[axis] - at[axis], fastest);
                 at[axis] += (float) speed[axis];
             }
         }
         double[] hips = pose.hips();
         double[] there = wanted.hips();
         for (int axis = 0; axis < 3; axis++) {
-            drift[axis] = Joint.LEG.speed(drift[axis], there[axis] - hips[axis]);
+            drift[axis] = hip.speed(drift[axis], there[axis] - hips[axis], fastest);
             hips[axis] += drift[axis];
         }
         pose.hips(hips[0], hips[1], hips[2]);

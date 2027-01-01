@@ -139,6 +139,7 @@ final class Amelie {
         PackGenerator.image("assets/oculus/textures/item/npc/" + LONG + ".png", hair());
         PackGenerator.image("assets/oculus/textures/item/npc/" + GEAR + ".png", gear());
         save("head", Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0), Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5), List.of());
+        faces();
         save("body", Npc.box(4, 8, 6, 8, 12, 4, 16, 16, 0), Npc.box(4, 8, 6, 8, 12, 4, 16, 32, 0.25), torso());
         arm("right", 7, 40, 16, 40, 32, List.of(), "right_arm");
         arm("left", 6, 32, 48, 48, 48, box(false), "left_arm");
@@ -146,6 +147,28 @@ final class Amelie {
         marks();
         leg("right", 0, 16, 0, 32, 0.22);
         leg("left", 16, 48, 0, 48, 0.21);
+    }
+
+    /** How she looks while she talks and when she blinks, see Mimic.java: the same face with a few other dots, her glasses are over it. */
+    private static void faces() throws IOException {
+        BufferedImage skin = skin();
+        for (String eyes : new String[] {"look", "blink"}) {
+            for (String mouth : new String[] {"shut", "small", "half", "wide", "open"}) {
+                if (eyes.equals("look") && mouth.equals("shut")) {
+                    continue; // that is the head itself
+                }
+                BufferedImage face = Npc.face(skin);
+                if (eyes.equals("blink")) {
+                    Npc.dots(face, 0xFFD3B09A, 1, 4, 2, 4, 5, 4, 6, 4);
+                    Npc.dots(face, 0xFF80523F, 1, 5, 2, 5, 5, 5, 6, 5); // the lashes
+                }
+                Npc.mouth(face, mouth, 0xFF5E332E, 0xFF8E524C);
+                String picture = "face/amelie_" + eyes + "_" + mouth;
+                PackGenerator.image("assets/oculus/textures/item/npc/" + picture + ".png", face);
+                write("face_" + eyes + "_" + mouth, "\"face\": \"oculus:item/npc/" + picture + "\", ",
+                        Npc.faced(Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0)) + ",\n" + Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5));
+            }
+        }
     }
 
     private static void arm(String side, double x, int u, int v, int u2, int v2, List<String> more, String name) throws IOException {
@@ -393,15 +416,20 @@ final class Amelie {
     private static void save(String name, Npc.Cube inner, Npc.Cube outer, List<String> more) throws IOException {
         StringBuilder elements = new StringBuilder(inner + ",\n" + outer);
         more.forEach(each -> elements.append(",\n").append(each));
+        write(name, "", elements.toString());
+    }
+
+    /** @param face another texture, or nothing */
+    private static void write(String name, String face, String elements) throws IOException {
         PackGenerator.write("assets/oculus/models/item/npc/amelie/" + name + ".json", """
                 {
                   "texture_size": [64, 64],
-                  "textures": { "skin": "oculus:item/npc/%s", "gear": "oculus:item/npc/%s", "hair": "oculus:item/npc/%s", "particle": "oculus:item/npc/%s" },
+                  "textures": { %s"skin": "oculus:item/npc/%s", "gear": "oculus:item/npc/%s", "hair": "oculus:item/npc/%s", "particle": "oculus:item/npc/%s" },
                   "elements": [
                 %s
                   ]
                 }
-                """.formatted(SKIN, GEAR, LONG, SKIN, elements));
+                """.formatted(face, SKIN, GEAR, LONG, SKIN, elements));
         PackGenerator.write("assets/oculus/items/npc/amelie/" + name + ".json", """
                 {
                   "model": { "type": "minecraft:model", "model": "oculus:item/npc/amelie/%s" }

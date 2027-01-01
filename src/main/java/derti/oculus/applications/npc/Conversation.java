@@ -180,6 +180,8 @@ final class Conversation {
     private int worked;
     private boolean twinShown;
     private boolean installed;
+    /** He has already said what he thinks of whoever took out the implant. */
+    private boolean scolded;
     private int age;
     private int clickedAt;
     private final SkinLibrary skins;
@@ -255,7 +257,7 @@ final class Conversation {
         woken = figure.asleep();
         figure.attend(player);
         if (climbs) {
-            perch = new PerchScene(plugin, player, figure, camera, skins, worn(), stood, npcFeet, settings);
+            perch = new PerchScene(plugin, player, figure, camera, skins, worn(), stood, npcFeet, settings, workshop.scarred(player));
         }
         quiet();
     }
@@ -312,7 +314,11 @@ final class Conversation {
     }
 
     private @Nullable SoundSpec rustle() {
-        return look.style() == TalkStyle.PAPER ? settings.paper() : settings.grim();
+        return switch (look.style()) {
+            case PAPER -> settings.paper();
+            case CLOAK -> settings.cloak();
+            default -> settings.grim();
+        };
     }
 
     Player player() {
@@ -690,11 +696,14 @@ final class Conversation {
                 if (workshop.hasImplant(player)) {
                     say("already", this::ask);
                 } else {
-                    Runnable work = () -> work("install", () -> say("installed", this::install, this::ask));
-                    if (workshop.overgrown(player)) { // he has seen better heads, but it is not his
-                        say("overgrown", work);
+                    boolean angry = workshop.scarred(player) && (scolded || workshop.notices());
+                    Runnable work = () -> work(angry ? "install-angry" : "install", () -> say(angry ? "installed-angry" : "installed", this::install, this::ask));
+                    Runnable begin = workshop.overgrown(player) ? () -> say("overgrown", work) : work; // he has seen better heads, but it is not his
+                    if (angry && !scolded) { // somebody else has been at his work
+                        scolded = true;
+                        say("scarred", begin);
                     } else {
-                        work.run();
+                        begin.run();
                     }
                 }
             }
@@ -714,7 +723,7 @@ final class Conversation {
             remarks.clear();
             remarkAge = 0;
             written("diagnose-look").forEach(line -> pieces(Markup.parse(fill(line.text()))).forEach(piece -> remarks.add(piece.text())));
-            checkup = new CheckupScene(plugin, player, figure, camera, skins, worn(), stood, stands, settings, finding, workshop.mushroom());
+            checkup = new CheckupScene(plugin, player, figure, camera, skins, worn(), stood, stands, settings, finding, workshop.mushroom(), workshop.scarred(player));
             afterScene = () -> tell(finding);
         } else {
             say("diagnose-look", () -> tell(finding));
@@ -860,6 +869,11 @@ final class Conversation {
             then = this::ask;
         }
         price = finding == CheckupScene.Finding.VIRUS ? settings.curePrice() : settings.tincture().price();
+        if (finding == CheckupScene.Finding.CLEAN && workshop.scarred(player)) { // so near he cannot overlook it
+            say(scolded ? "diagnose-clean" : "scarred", then);
+            scolded = true;
+            return;
+        }
         String id = finding.name().toLowerCase(java.util.Locale.ROOT);
         say((finding == CheckupScene.Finding.FIGHT || finding == CheckupScene.Finding.EARLY ? "found-" : "diagnose-") + id, then);
     }
@@ -1092,7 +1106,7 @@ final class Conversation {
         silence = this::spurn;
         choice = 0;
         scene = new GiftScene(plugin, player, figure, camera, skins, worn(),
-                Memory.item(terms.gives().item()), stood, settings, workshop.hasImplant(player));
+                Memory.item(terms.gives().item()), stood, settings, workshop.hasImplant(player), workshop.scarred(player));
     }
 
     private void take(String id, Terms terms, Runnable then) {

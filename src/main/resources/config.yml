@@ -2182,6 +2182,8 @@ npc:
       - { item: "minecraft:heart_of_the_sea", amount: 1, name: "сердце моря" }
       - { item: "minecraft:disc_fragment_5", amount: 3, name: "обломки пластинки" }
       - { item: "minecraft:nautilus_shell", amount: 3, name: "раковины наутилуса" }
+    # Игрок приходит за новым имплантом: с какой вероятностью механик замечает след от операции и злится.
+    notice-percent: 75
   # Надписи каталога. В later <level> — прошивка, которая нужна раньше.
   catalog:
     title: "КАТАЛОГ"
@@ -2316,6 +2318,7 @@ npc:
     # Звучит во время сцены, по одной фразе.
     removal-look:
       - "Не дёргайтесь. Оно этого не любит."
+      - "Под кожу спрятали. Чтобы вы о нём не думали."
       - "В буклете пишут, что держится намертво. [pause:8]Врут."
     # Вместо сцены, если у игрока нет ресурспака или камера выключена.
     removal-work:
@@ -2368,6 +2371,16 @@ npc:
       - "Сейчас немного пощиплет… Почти готово…"
     installed:
       - "Готово! Дай ему немного времени, скоро заработает."
+    # Имплант игроку вынул Брокер, и механик увидел след на виске: перед работой, во время неё и после.
+    scarred:
+      - "[peer]Стой. [pause:16]А это что за шов?"
+      - "[crossed]Резали. Тянули щипцами. [pause:12]Я над этой работой полночи сидел!"
+      - "[refuse]Знаю я, чьи это руки. [pause:10]Он только вынимать и умеет."
+    install-angry:
+      - "Стой смирно. [pause:10]И не ной. К нему же ты ходил без нытья."
+      - "По живому шву ставлю. [pause:10]Позорище…"
+    installed-angry:
+      - "[point]Готово. [pause:12]Увижу там ещё один надрез – будешь ходить с отвёрткой в голове."
     already:
       - "Так он у тебя уже стоит! Второй в голову не поместится."
     # Имплант ставят тому, в ком живёт мицелий (раздел mycelium): он говорит это перед работой.
@@ -2689,13 +2702,16 @@ npc:
       voice:   { key: "minecraft:block.note_block.didgeridoo", volume: 0.2,  pitch: 0.9 }
       # Нота или сигнал вылетает из колонки; высота каждый раз другая.
       note:    { key: "minecraft:block.note_block.bit",        volume: 0.3,  pitch: 1.0 }
-    # Брокер снимает имплант: щипцы сомкнулись, рывок, имплант вышел, погас, повис на ремне.
+    # Вид «Плащ и сталь» (Брокер): то же самое, скрип кожи.
+    cloak:     { key: "minecraft:item.armor.equip_leather",   volume: 0.9,  pitch: 0.7 }
+    # Брокер снимает имплант: надрез, щипцы сомкнулись, рывок, имплант вышел, погас, спрятан под плащ.
     removal:
+      cut:     { key: "minecraft:entity.sheep.shear",          volume: 0.6,  pitch: 0.6 }
       grip:    { key: "minecraft:block.iron_trapdoor.close",   volume: 0.5,  pitch: 1.6 }
       tug:     { key: "minecraft:block.copper.break",          volume: 0.9,  pitch: 0.8 }
       tear:    { key: "minecraft:item.trident.return",         volume: 0.9,  pitch: 1.5 }
       fade:    { key: "minecraft:block.beacon.deactivate",     volume: 0.5,  pitch: 1.7 }
-      hang:    { key: "minecraft:block.chain.place",           volume: 0.8,  pitch: 1.1 }
+      hang:    { key: "minecraft:item.bundle.insert",          volume: 0.9,  pitch: 0.7 }
 
 # ── Резервные копии ─────────────────────────────────────────────
 # Раз в every-hours часов весь набор данных (банк, игроки, записи, маршруты, контракты, доски, журналы
@@ -3326,7 +3342,7 @@ messages:
     <aqua>/onpc answer add</aqua> <gray>текст · </gray><aqua>answer then</aqua> <gray>номер куда</gray>
     <aqua>/onpc reply</aqua> <gray>номер_ответа </gray><aqua>add</aqua> <gray>что скажет NPC</gray>
     <aqua>/onpc line walk</aqua> <gray>– уйдёт туда, где вы стоите, и продолжит там · </gray><aqua>line wait</aqua> <gray>секунды</gray>
-    <aqua>/onpc answer ask</aqua> <gray>номер вопрос – уточняющий вопрос · </gray><aqua>/onpc style oculus · paper · grim · mycel</aqua>
+    <aqua>/onpc answer ask</aqua> <gray>номер вопрос – уточняющий вопрос · </gray><aqua>/onpc style oculus · paper · grim · mycel · cloak</aqua>
     <aqua>/onpc topic open</aqua> <gray>тема · </gray><aqua>/onpc emotions</aqua> <gray>– список эмоций</gray>
     <aqua>/npcroute record</aqua> <gray>– пройди путь сам, затем </gray><aqua>/npcroute stop</aqua>
   # Резервные копии

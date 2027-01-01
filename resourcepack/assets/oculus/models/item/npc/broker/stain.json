@@ -1,0 +1,8 @@
+{
+  "textures": { "flat": "oculus:item/npc/broker_stain", "particle": "oculus:item/npc/broker_stain" },
+  "elements": [
+    { "from": [8, 0, 0], "to": [8, 16, 16], "shade": false, "faces": {
+      "east": { "uv": [0, 0, 16, 16], "texture": "#flat" },
+      "west": { "uv": [0, 0, 16, 16], "texture": "#flat" } } }
+  ]
+}

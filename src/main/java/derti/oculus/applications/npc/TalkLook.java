@@ -39,6 +39,8 @@ record TalkLook(TalkStyle style, TextColor glyph, TextColor accent, TextColor te
             case GRIM -> new TalkLook(style, NamedTextColor.WHITE, MOSS, BONE, DUST, OLD_BONE, PALE, DARK_MOSS);
             case MYCEL -> new TalkLook(style, NamedTextColor.WHITE, SPORE, TextColor.color(0xDDF3FF), TextColor.color(0x7F9FD0), TextColor.color(0xB9DCF7),
                     NamedTextColor.WHITE, TextColor.color(0x5BA4F6));
+            case CLOAK -> new TalkLook(style, NamedTextColor.WHITE, TextColor.color(0xE9B4EA), TextColor.color(0xE3D5BC), TextColor.color(0xA08B78), TextColor.color(0xC9B69A),
+                    TextColor.color(0xFFF3DC), TextColor.color(0xB4604E));
             case OCULUS -> hologram(java.util.Objects.requireNonNull(theme).primary(), theme.secondary());
         };
     }

@@ -112,6 +112,8 @@ final class Holo {
             centered(font, "option_grim_" + i + "_hot", Grim.option(OPTIONS[i], true), 0xE048 + i);
             centered(font, "option_mycel_" + i, Mycel.option(OPTIONS[i], false), 0xE050 + i);
             centered(font, "option_mycel_" + i + "_hot", Mycel.option(OPTIONS[i], true), 0xE058 + i);
+            centered(font, "option_cloak_" + i, Cloth.option(OPTIONS[i], false), 0xE070 + i);
+            centered(font, "option_cloak_" + i + "_hot", Cloth.option(OPTIONS[i], true), 0xE078 + i);
         }
         centered(font, "warning", warning(false), 0xE060);
         centered(font, "warning_hot", warning(true), 0xE061);

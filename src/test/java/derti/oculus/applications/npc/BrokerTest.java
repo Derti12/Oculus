@@ -152,7 +152,32 @@ class BrokerTest {
         assertTrue(Math.abs(stands(behind, true).of(Part.HEAD)[1]) > 50);
         assertTrue(Math.abs(stands(behind, false).of(Part.HEAD)[1]) < 25, "he looks at whom he talks to");
         int hood = (BrokerPose.HOOD[0] + BrokerPose.HOOD[1]) / 2;
-        assertTrue(stands(hood, true).hand(false).y > 4, "a hand at the hood");
+        assertTrue(stands(hood, true).hand(true).y > 4, "a hand at the hood");
+    }
+
+    private static Vector3f point(NpcPose pose) {
+        Placed forearm = pose.place(Part.RIGHT_FOREARM, 0);
+        return forearm.turn().transform(new Vector3f(0, -23, 0)).mul(Puppet.PIXEL).add(forearm.at());
+    }
+
+    /** The blade is never in the ground, and when he talks its point never comes near the one he talks to. */
+    @Test
+    void hisBladeStaysOutOfTheGroundAndAwayFromTheGuest() {
+        for (int time = 0; time < BrokerPose.ROUND; time++) {
+            assertTrue(point(stands(time, true)).y > 0.01, "alone at " + time);
+            Vector3f point = point(stands(time, false));
+            assertTrue(point.y > 0.01 && point.y < 0.4 && point.z < 0.8 && point.x < -0.8, time + " " + point);
+        }
+        for (Gesture gesture : Set.copyOf(Catalog.GESTURES.values())) {
+            for (int age = 0; age < 60; age += 3) {
+                Vector3f point = point(BrokerPose.armed(NpcPose.of(gesture, age, age, 0, 0), 0));
+                assertTrue(point.y > -0.05 && (point.z < 0.9 || point.x < -0.8), gesture + " " + age + " " + point);
+            }
+        }
+        for (double phase = 0; phase < 1; phase += 0.05) {
+            Vector3f point = point(BrokerPose.armed(NpcPose.of(Gesture.STAND, 0, 0, 0, 0).walking(phase, 1, 3, true), 1));
+            assertTrue(point.y > -0.05 && point.z < 0, phase + " " + point);
+        }
     }
 
     private static NpcPose stands(int time, boolean alone) {
@@ -174,13 +199,18 @@ class BrokerTest {
                     String when = side + " " + far + " " + age;
                     whole(film.visitor(0), his, 0.5, when);
                     whole(film.player(0), player, 0.3, when);
-                    assertTrue(age == Extraction.HANGS || film.implant().at().distance(implant.at()) < 0.35, "the implant jumps " + when);
+                    assertTrue(film.implant().at().distance(implant.at()) < 0.35, "the implant jumps " + when);
+                    float deep = Math.abs(film.implant().at().distance(film.onHead(0, Visit.TEMPLE_Y, Visit.TEMPLE_Z))) / Puppet.PIXEL;
+                    assertTrue(age >= Extraction.TUGS[0] || deep + 1.6 < 4, "it is under the skin until he pulls " + when + " " + deep);
+                    assertTrue(age != Extraction.OUT - 1 || deep > 5.5, "it is outside " + when + " " + deep);
+                    assertTrue(age > Extraction.CUTS + 4 ? age < Extraction.OPENED || film.bleeds().y > 0.05 : film.bleeds().y < 0.01, "blood " + when);
                     his = film.visitor(0);
                     player = film.player(0);
                     implant = film.implant();
                     tugs += film.tug() > 0 ? 1 : 0;
                     if (age >= Extraction.GRIPS && age < Extraction.OUT) {
-                        Placed tongs = film.tongs();
+                        Placed tongs = film.tool();
+                        assertTrue(film.knife() == 0 && (film.tongs() > 0.99), when);
                         Vector3f jaws = tongs.turn().transform(new Vector3f(0, 6.6f * 0.95f * Puppet.PIXEL, 0)).add(tongs.at());
                         assertTrue(jaws.distance(implant.at()) < 0.17, "the tongs hold nothing " + when + " " + jaws.distance(implant.at()));
                     }
@@ -189,6 +219,8 @@ class BrokerTest {
                 }
                 assertEquals(3, tugs);
                 assertFalse(film.alive());
+                assertEquals(0, film.size(), 1e-6, "he has kept it");
+                assertTrue(film.bleeds().y > 0.3 * Extraction.FLAT, "what is left on the temple");
                 assertTrue(film.visitor(0).get(Part.BODY).at().distance(film.start.x, his.get(Part.BODY).at().y, far) < 0.12, "he is back");
             }
         }

@@ -35,7 +35,7 @@ final class PerchScene {
 
     /** @param models of the player's skin @param stood where the player stands @param home the feet of Gerbi */
     PerchScene(JavaPlugin plugin, Player viewer, NpcFigure figure, TalkCamera camera, SkinLibrary skins, String models,
-               Location stood, Location home, NpcSettings settings) {
+               Location stood, Location home, NpcSettings settings, boolean scarred) {
         this.plugin = plugin;
         this.viewer = viewer;
         this.figure = figure;
@@ -46,6 +46,9 @@ final class PerchScene {
         place.setPitch(0);
         stage = new Stage(plugin, viewer, place);
         stage.body(skins, models);
+        if (scarred) {
+            stage.stain(stage.local(place.toVector().add(camera.open())).x);
+        }
         stump = stage.actor(skins, figure.models(), Part.STUMP);
         perch = new Perch(stage.local(home.toVector()), Location.normalizeYaw(figure.ahead() - stage.yaw),
                 stage.local(place.toVector().add(camera.open())).x, ThreadLocalRandom.current());

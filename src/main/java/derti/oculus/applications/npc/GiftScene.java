@@ -50,7 +50,7 @@ final class GiftScene {
 
     /** @param models of the player's skin, see {@link SkinLibrary#item} */
     GiftScene(JavaPlugin plugin, Player viewer, NpcFigure merchant, TalkCamera camera, SkinLibrary skins, String models,
-              ItemStack bought, Location stood, NpcSettings settings, boolean implant) {
+              ItemStack bought, Location stood, NpcSettings settings, boolean implant, boolean scarred) {
         this.implant = implant;
         this.plugin = plugin;
         this.viewer = viewer;
@@ -63,6 +63,9 @@ final class GiftScene {
         stage = new Stage(plugin, viewer, place);
         gift = new Gift(stage.local(camera.eyesOfOther()), stage.local(place.toVector().add(camera.open())).x);
         stage.body(skins, models);
+        if (scarred) {
+            stage.stain(stage.local(place.toVector().add(camera.open())).x);
+        }
         thing = stage.thing(bought.asOne());
         var marks = bought.getData(DataComponentTypes.CUSTOM_MODEL_DATA);
         spores = marks != null && marks.strings().contains(MUSHROOM);

@@ -37,7 +37,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
                           Clicks usual, Clicks oculus,
                           @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper,
-                          @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Map<String, SoundSpec> stump, Anger anger,
+                          @Nullable SoundSpec grim, @Nullable SoundSpec cloak, Map<String, SoundSpec> merchant, Map<String, SoundSpec> stump, Anger anger,
                           List<List<String>> thoughts, Tincture tincture, Radio radio, Removal removal) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
@@ -48,7 +48,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     /** What must be there; an empty one is skipped. */
     public static final List<String> SPEECH = List.of("greeting", "greeting-undecided", "greeting-known", "greeting-back",
             "greeting-again", "greeting-long", "greeting-patient", "greeting-infected", "wake", "who", "harm", "install",
-            "installed", "already", "overgrown", "cure-offer", "cure-work", "cured", "healthy", "poor", "fined", "no-bank", "upgrade-offer",
+            "installed", "scarred", "install-angry", "installed-angry", "already", "overgrown", "cure-offer", "cure-work", "cured", "healthy", "poor", "fined", "no-bank", "upgrade-offer",
             "upgrade-work", "upgraded", "designed", "upgrade-poor", "purge-work", "purged", "declined", "bye",
             "greeting-scorn", "who-scorn", "harm-scorn", "declined-scorn", "bye-scorn",
             "diagnose", "diagnose-look", "diagnose-clean", "diagnose-implant", "diagnose-virus", "found-fight", "found-early",
@@ -64,8 +64,8 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     public static final List<String> STUMP = List.of("mutter", "step", "jump", "land");
     /** Sounds of the box of Amélie: it begins, goes on, is over; letters of a strange voice; a note that flies out of it. */
     public static final List<String> RADIO = List.of("static", "crackle", "beep", "voice", "note");
-    /** Sounds while an implant is taken out: the tongs close, a pull, it is out, its light dies, it hangs on his strap. */
-    public static final List<String> REMOVAL = List.of("grip", "tug", "tear", "fade", "hang");
+    /** Sounds while an implant is taken out: he cuts, the tongs close, a pull, it is out, its light dies, he puts it away. */
+    public static final List<String> REMOVAL = List.of("cut", "grip", "tug", "tear", "fade", "hang");
     /** What is said in one message at most. */
     public static final int MESSAGE = 8;
     /** Thoughts that are before the eyes at the same time. */
@@ -105,9 +105,10 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
      * An implant is taken out.
      *
      * @param price in the money of the bank
-     * @param finds what he takes instead of it
+     * @param finds  what he takes instead of it
+     * @param notice percent: how often the mechanic sees the cut when he has to put in a new one
      */
-    public record Removal(boolean enabled, int price, List<Find> finds, Map<String, SoundSpec> sounds) {
+    public record Removal(boolean enabled, int price, List<Find> finds, int notice, Map<String, SoundSpec> sounds) {
     }
 
     /** @param name as he calls it */
@@ -194,7 +195,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 reader.sound(base + ".sounds.installed"),
                 reader.sound(base + ".sounds.plate"),
                 reader.sound(base + ".sounds.paper"),
-                reader.sound(base + ".sounds.grim"), sounds(reader, base + ".sounds.merchant.", MERCHANT), sounds(reader, base + ".sounds.stump.", STUMP),
+                reader.sound(base + ".sounds.grim"), reader.sound(base + ".sounds.cloak"), sounds(reader, base + ".sounds.merchant.", MERCHANT), sounds(reader, base + ".sounds.stump.", STUMP),
                 new Anger(reader.config().getBoolean(base + ".anger.enabled", true),
                         reader.intIn(base + ".anger.endures", 2, 0, 100),
                         reader.intIn(base + ".anger.calm-seconds", 30, 1, 3600),
@@ -209,7 +210,8 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                         List.copyOf(reader.config().getStringList(base + ".amelie.lingering")),
                         sounds(reader, base + ".sounds.radio.", RADIO)),
                 new Removal(reader.config().getBoolean(base + ".removal.enabled", true), reader.intIn(base + ".removal.price", 24, 0, 1_000_000),
-                        finds(reader.config().getMapList(base + ".removal.finds")), sounds(reader, base + ".sounds.removal.", REMOVAL)));
+                        finds(reader.config().getMapList(base + ".removal.finds")),
+                        reader.intIn(base + ".removal.notice-percent", 75, 0, 100), sounds(reader, base + ".sounds.removal.", REMOVAL)));
     }
 
     /** What is no item is left out. */

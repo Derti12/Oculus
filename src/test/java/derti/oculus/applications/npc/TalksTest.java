@@ -45,6 +45,12 @@ class TalksTest {
         assertEquals(merchant, Talks.renew(before, 3));
         assertSame(before, Talks.renew(before, Talks.VERSION));
         assertFalse(Talks.signature(gerbi) == Talks.GERBI_BEFORE);
+
+        NpcCard paper = Broker.card().withStyle(TalkStyle.PAPER);
+        assertEquals(TalkStyle.CLOAK, Talks.renew(paper, 5).style());
+        assertSame(paper, Talks.renew(paper, Talks.VERSION), "an admin wants it so");
+        NpcCard slab = Broker.card().withStyle(TalkStyle.GRIM);
+        assertSame(slab, Talks.renew(slab, 5));
         NpcCard amelie = without(Amelie.card(), "Чем вы занимаетесь?");
         assertSame(amelie, Talks.renew(amelie, 4), "her words were changed by an admin");
         assertFalse(Talks.signature(Amelie.card()) == Talks.AMELIE_BEFORE);

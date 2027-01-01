@@ -54,6 +54,12 @@ final class Memory {
         storage.updateProfile(player.getUniqueId(), profile -> profile.npcMemory().put(MARK + mark, System.currentTimeMillis()));
     }
 
+    void unmark(Player player, String mark) {
+        if (marked(player, mark)) {
+            storage.updateProfile(player.getUniqueId(), profile -> profile.npcMemory().remove(MARK + mark));
+        }
+    }
+
     /** From now on they know each other. */
     void meet(Player player, String npc) {
         if (!met(player, npc)) {

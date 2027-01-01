@@ -54,9 +54,9 @@ final class CheckupScene {
     private final Checkup checkup;
     private int shot = -1;
 
-    /** @param models of the player's skin @param stands where he is @param mushroom that may have grown there */
+    /** @param models of the player's skin @param stands where he is @param mushroom that may have grown there @param scarred see {@link Stage#stain} */
     CheckupScene(JavaPlugin plugin, Player viewer, NpcFigure figure, TalkCamera camera, SkinLibrary skins, String models,
-                 Location stood, Location stands, NpcSettings settings, Finding finding, ItemStack mushroom) {
+                 Location stood, Location stands, NpcSettings settings, Finding finding, ItemStack mushroom, boolean scarred) {
         this.viewer = viewer;
         this.figure = figure;
         this.camera = camera;
@@ -70,6 +70,9 @@ final class CheckupScene {
         mechanic = stage.actor(skins, figure.models(), Part.USUAL);
         this.mushroom = finding == Finding.LATE ? stage.thing(mushroom) : null;
         checkup = new Checkup(stage.local(stands.toVector()), stage.local(place.toVector().add(camera.open())).x);
+        if (scarred) {
+            stage.stain(checkup.side);
+        }
         figure.vanish(viewer, true);
         draw(0);
     }

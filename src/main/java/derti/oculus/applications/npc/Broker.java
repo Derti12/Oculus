@@ -21,6 +21,8 @@ final class Broker {
 
     /** He has taken out an implant of the player. */
     static final String FREED = "брокер снял имплант";
+    /** The cut on the temple is still to be seen: until somebody puts in a new one. */
+    static final String SCAR = "след от импланта";
     /** The player has asked about his past; knows why he is called so; knows about the box. */
     static final String ASKED = "брокера спросили о прошлом";
     static final String NAMED = "брокер был посредником";
@@ -90,9 +92,10 @@ final class Broker {
                         said("Деньгами. Или находкой, какой нет на каждом прилавке.", "open"),
                         said("Рассказы о дружбе не принимаю. [pause:10]Уже пробовали.", "refuse")), NpcCard.AGAIN, ""),
                 new Answer("Это больно?", List.of(
-                        said("Да. [pause:20]Непривычно, когда отвечают честно, правда?", "peer")), NpcCard.AGAIN, ""),
-                new Answer("Что у вас на ремне?", List.of(
-                        said("Чужие импланты. Молчат, ничего не советуют. [pause:10]Лучшая компания за неделю.", "chest"),
+                        said("Да. [pause:20]Непривычно, когда отвечают честно, правда?", "peer"),
+                        said("Он сидит под кожей. Придётся резать. [pause:10]Немного.", "stand")), NpcCard.AGAIN, ""),
+                new Answer("Куда вы их деваете?", List.of(
+                        said("Под плащ. Молчат, ничего не советуют. [pause:10]Лучшая компания за неделю.", "chest"),
                         said("Нет, не продаю. Хозяева заплатили, чтобы их больше никто не носил.", "refuse")), NpcCard.AGAIN, ""),
                 new Answer("А мицелий вы убираете?", List.of(
                         said("Я достаю железо, а не пропалываю грядки. [pause:10]Это не ко мне.", "refuse")), NpcCard.AGAIN, ""),
@@ -121,7 +124,7 @@ final class Broker {
                         said("Пересекались. Кланяется он красиво. [pause:12]После таких поклонов я проверяю карманы.", "crossed")), NpcCard.AGAIN, ""),
                 back())));
         return new NpcCard(false, "Брокер", new NpcCard.Look(Skins.BROKER, null, null, false), NpcCard.ZOOM_USUAL, NpcCard.Route.NONE, topics,
-                TalkStyle.PAPER);
+                TalkStyle.CLOAK);
     }
 
     private static Answer back() {

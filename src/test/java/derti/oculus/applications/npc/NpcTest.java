@@ -320,14 +320,15 @@ class NpcTest {
         assertTrue(glyphs.keySet().containsAll(List.of(0xE011 + TalkText.PLATE_ROWS - 1, 0xE020 + TalkText.PLATE_ROWS,
                 0xE111 + TalkText.PLATE_ROWS - 1, 0xE120 + TalkText.PLATE_ROWS, 0xE108 + TalkText.TAGS.size() - 1,
                 0xE211 + TalkText.PLATE_ROWS - 1, 0xE220 + TalkText.PLATE_ROWS, 0xE208 + TalkText.TAGS.size() - 1,
-                0xE311 + TalkText.PLATE_ROWS - 1, 0xE320 + TalkText.PLATE_ROWS, 0xE308 + TalkText.TAGS.size() - 1, 0xE040 + Catalog.SIGNS.size() - 1)));
+                0xE311 + TalkText.PLATE_ROWS - 1, 0xE320 + TalkText.PLATE_ROWS, 0xE308 + TalkText.TAGS.size() - 1,
+                0xE411 + TalkText.PLATE_ROWS - 1, 0xE420 + TalkText.PLATE_ROWS, 0xE408 + TalkText.TAGS.size() - 1, 0xE040 + Catalog.SIGNS.size() - 1)));
     }
 
     @Test
     void platesOfAnswersAreAsWideAsTheCodeThinks() throws Exception {
         for (int i = 0; i < HoloPanel.OPTION_WIDTHS.size(); i++) {
             for (String kind : List.of("", "_hot")) {
-                for (String style : List.of("paper_", "grim_", "mycel_")) {
+                for (String style : List.of("paper_", "grim_", "mycel_", "cloak_")) {
                     var strip = ImageIO.read(ASSETS.resolve("textures/holo/option_" + style + i + kind + ".png").toFile());
                     assertEquals(HoloPanel.OPTION_WIDTHS.get(i), strip.getWidth());
                 }

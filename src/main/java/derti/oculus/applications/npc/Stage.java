@@ -43,6 +43,9 @@ final class Stage {
     private final Map<Part, ItemDisplay> body = new EnumMap<>(Part.class);
 
     private final Map<Display, Transformation> sent = new IdentityHashMap<>();
+    /** What is left on the temple where there was an implant, and on which one: 1 is the left. */
+    private @Nullable ItemDisplay stain;
+    private int stained;
 
     /** @param viewer {@code null}: nobody yet, see {@link #show} @param origin with the yaw of what is ahead */
     Stage(JavaPlugin plugin, @Nullable Player viewer, Location origin) {
@@ -157,6 +160,12 @@ final class Stage {
         body.putAll(actor(skins, models, Part.USUAL));
     }
 
+    /** There is dried blood on a temple of the player's body. @param side above zero: the left one, as {@link Visit#side} */
+    void stain(double side) {
+        stain = thing(SkinLibrary.item(SkinLibrary.BROKER + "stain"));
+        stained = side < 0 ? -1 : 1;
+    }
+
     /** Somebody else in the scene, for {@link #pose(Map, Map, NpcPose.Build, int)}. Invisible until then. */
     Map<Part, ItemDisplay> actor(SkinLibrary skins, String models, List<Part> parts) {
         Map<Part, ItemDisplay> actor = new EnumMap<>(Part.class);
@@ -174,6 +183,12 @@ final class Stage {
     /** @param places turned to {@link #yaw} already */
     void pose(Map<Part, Placed> places, int ticks) {
         places.forEach((part, placed) -> put(body.get(part), placed.at(), placed.turn(), new Vector3f(NpcPose.SCALE), ticks));
+        Placed head = places.get(Part.HEAD);
+        if (stain != null && head != null) {
+            Vector3f temple = new Vector3f(stained * (Visit.TEMPLE_X + 0.38f), Visit.TEMPLE_Y, Visit.TEMPLE_Z).mul(Visit.PIXEL);
+            put(stain, head.turn().transform(temple).add(head.at()), new Quaternionf(head.turn()).rotateY(stained > 0 ? (float) Math.PI : 0),
+                    new Vector3f(Extraction.FLAT), ticks);
+        }
     }
 
     void brightness(Display.@Nullable Brightness light) {
@@ -183,11 +198,15 @@ final class Stage {
     /** Whoever sees through their own eyes does not see their head. */
     void behead() {
         body.get(Part.HEAD).setItemStack(null);
+        if (stain != null) {
+            stain.setItemStack(null);
+        }
     }
 
     void clear() {
         things.forEach(Display::remove);
         things.clear();
+        stain = null;
         body.clear();
         sent.clear();
     }

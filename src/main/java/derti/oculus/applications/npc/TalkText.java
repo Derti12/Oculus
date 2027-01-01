@@ -15,7 +15,7 @@ import net.kyori.adventure.text.format.TextColor;
  * The see-through panels of a conversation that are a part of the interface: the one with the words at the bottom
  * (the text above the hotbar) and the plate on the left (the title of a boss bar). Drawn with the {@code oculus:talk}
  * font; the letters of every line have a font of their own, which is only lower. The sizes come from
- * {@code tools/Npc.java}, {@code tools/Holo.java}, {@code tools/Paper.java}, {@code tools/Grim.java} and {@code tools/Mycel.java}. The codes of
+ * {@code tools/Npc.java}, {@code tools/Holo.java}, {@code tools/Paper.java}, {@code tools/Grim.java}, {@code tools/Mycel.java} and {@code tools/Cloth.java}. The codes of
  * every other style are {@link #SET} higher.
  */
 final class TalkText {
@@ -87,7 +87,7 @@ final class TalkText {
     }
 
     private static Pen open(TalkLook look, int step) {
-        int half = look.style().half + (look.style() == TalkStyle.GRIM || look.style() == TalkStyle.MYCEL ? GROWTH : 0);
+        int half = look.style().half + (look.style().grown() ? GROWTH : 0);
         return new Pen().glyph(-half, code(look, 0xE000) + step * 2, half, look.glyph()).glyph(0, code(look, 0xE001) + step * 2, half, look.glyph());
     }
 

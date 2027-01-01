@@ -67,7 +67,7 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Торговец | `items/npc/merchant/`, `models/item/npc/merchant/`, `textures/item/npc/merchant.png` (рисует `tools/Merchant.java`) |
 | Герби, пенёк | `items/npc/stump/`, `models/item/npc/stump/`, `textures/item/npc/stump.png` (рисует `tools/Stump.java`) |
 | Амелия Роше | `items/npc/amelie/`, `models/item/npc/amelie/`, `textures/item/npc/amelie.png` (скин), `amelie_hair.png` (длинные волосы на спине и груди, два слоя) и `amelie_gear.png` (колонка, бейдж); очки – во втором слое скина; рисует `tools/Amelie.java` |
-| Брокер | `items/npc/broker/`, `models/item/npc/broker/` (ещё `tongs` – щипцы, `implant` – погасший имплант), `textures/item/npc/broker.png` (скин), `broker_cloak.png` (плащ и капюшон), `broker_gear.png` (сталь, кожа, бинты). Рисует `tools/Broker.java` |
+| Брокер | `items/npc/broker/`, `models/item/npc/broker/` (ещё `right_forearm_armed` – рука с клинком, `blade` – клинок в земле, `knife`, `tongs` – нож и щипцы, `implant_live` и `implant` – имплант со светом и без, `scar`, `blood`, `stain`, `glow` – надрез, кровь, засохший след и свет под кожей, картинки `broker_*.png`), `textures/item/npc/broker.png` (скин), `broker_cloak.png` (плащ и капюшон), `broker_gear.png` (сталь, кожа, бинты). Рисует `tools/Broker.java` |
 | Ноты и сигналы из колонки Амелии | `items/npc/amelie/` и `models/item/npc/amelie/`: `note`, `notes`, `signal`, `pulse`; `textures/item/npc/mark_*.png` |
 | Тело для любого скина | `items/npc/any/`, `models/item/npc/any/`, карта пикселей `skin_map.json` (делает `tools/Canvas.java`) |
 | Механик | `items/npc/`, `models/item/npc/`, скин `textures/item/npc/mechanic.png` (исходник — `tools/npc/mechanic.png`) |
@@ -197,9 +197,11 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | `U+E108` … `U+E10B`, `U+E10C` | бирки для имени шириной 64, 100, 150, 212; скрепка |
 | `U+E110` … `U+E128` | бумажная плашка: верх, восемь разных строк, низ |
 | `U+E200` … `U+E228` | тёмный вид в том же порядке; окно вместе с ветками и грибами 336×90, вместо скрепки гриб |
+| `U+E400` … `U+E428` | вид «Плащ и сталь» Брокера в том же порядке и тех же размеров, вместо скрепки заклёпка; рисует `tools/Cloth.java` |
 
 Полоски бумажных ответов – `oculus:holo`, `U+E030` … `U+E034` и выбранные `U+E038` … `U+E03C`. Бумага нарисована в своих цветах,
 её рисует `tools/Paper.java`. Тёмные ответы – `U+E040` … `U+E044` и `U+E048` … `U+E04C`, их и тёмное окно рисует `tools/Grim.java`.
+Ответы Брокера – `U+E070` … `U+E074` и `U+E078` … `U+E07C`.
 
 Карта диалога – шрифт `oculus:map`, рисует `tools/Flow.java`, коды повторены в `DialogMap.java`. Каждый значок занимает одну строку
 текста (9 пикселей): `U+E000` … `U+E004` – верх карточки, строка, ответ, низ, кнопка; `U+E005` – свободное место; `U+E010` … `U+E01A` – значки; `U+E020` … `U+E024`

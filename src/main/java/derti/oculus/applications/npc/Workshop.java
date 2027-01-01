@@ -141,6 +141,7 @@ public final class Workshop {
         implants.remove(player.getUniqueId());
         virus.clear(player.getUniqueId());
         memory.mark(player, Broker.FREED);
+        memory.mark(player, Broker.SCAR);
         player.saveData(); // together with the money
         onRemoval.accept(player);
         return null;
@@ -294,7 +295,21 @@ public final class Workshop {
     }
 
     boolean install(Player player) {
-        return implants.install(player.getUniqueId());
+        boolean done = implants.install(player.getUniqueId());
+        if (done) {
+            memory.unmark(player, Broker.SCAR); // where the cut was there is his plate now
+        }
+        return done;
+    }
+
+    /** Whether one can still see that an implant was cut out of the player. */
+    boolean scarred(Player player) {
+        return memory.marked(player, Broker.SCAR) && !implants.hasImplant(player.getUniqueId());
+    }
+
+    /** Whether the mechanic sees it just now. */
+    boolean notices() {
+        return ThreadLocalRandom.current().nextInt(100) < settings().removal().notice();
     }
 
     /** Whether something that another plugin asks for can be done now; {@code SUCCESS} if so. */

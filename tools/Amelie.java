@@ -160,29 +160,29 @@ final class Amelie {
 
     // ── what flies out of the box ────────────────────────────────
 
-    /** Two notes and two signals, flat; the dark edge is added. */
+    /** Two notes and two signals, 16x16, flat and without a line around them: light from above on the left, as on items of the game. */
     private static void marks() throws IOException {
-        mark("note", 0xF2C66D, 0xC08A4E, "....xx...", "....xxx..", "....x.xx.", "....x..x.", "....x....", "..xxx....", ".xxxo....", ".xxoo....", "..oo.....");
-        mark("notes", 0xF0DCC0, 0xC2A08A, "...xxxxxx", "...xxxxxx", "...x....x", "...x....x", "...x....x", ".xxx..xxx", "xxxo.xxxo", "xxoo.xxoo", ".oo...oo.");
-        mark("signal", 0x8FD6C8, 0x4E8F8C, "..xxxxx..", ".x.....x.", "x..xxx..x", "..x...x..", ".........", "....x....", "...xxx...", "...ooo...", "....o....");
-        mark("pulse", 0xFF8A66, 0xB84E48, ".........", "...x.....", "...x.....", "..xxx.x..", "xxx.x.xxx", "ooo.xxooo", "....xx...", ".....x...", ".........");
+        int[] gold = {0x8A5A1E, 0xC98A2B, 0xF0BE45, 0xFFE98F};
+        int[] rose = {0x8C3A5E, 0xC75C80, 0xEE8FA6, 0xFFCAD2};
+        int[] teal = {0x1F6B6E, 0x35A39C, 0x6BDCC4, 0xC8FFEA};
+        int[] red = {0x6E0F0F, 0xB01818, 0xF03A2A, 0xFF9A7A}; // as redstone
+        mark("note", gold, "................", "........32......", "........322.....", "........3222....", "........32122...", "........32.122..", "........32..12..",
+                "........32...1..", "........32..1...", "........32......", "....33..21......", "...3322221......", "..33222211......", "..32222110......", "...221110.......", "....1100........");
+        mark("notes", rose, "................", "....333333333...", "....322222222...", "....211111112...", "....32.....32...", "....32.....32...", "....32.....32...",
+                "....32.....32...", "....32.....32...", "....32.....32...", ".33.21..33.21...", "3322221332222...".substring(0, 16), "3222211322221...", "2221110222111...", ".1100...1100....", "................");
+        mark("signal", teal, "................", ".....333333.....", "...3322222233...", "..322111111222..", ".321........122.", ".21...3333...12.", "....33222222....", "...3221111222...",
+                "...21......12...", "......3333......", ".....322221.....", ".....322221.....", ".....222211.....", "......1110......", "................", "................");
+        mark("pulse", red, "................", "................", ".......3........", ".......32.......", "......322.......", "......3212......", "......2.12......", "33...32..2......",
+                "332222...22...32", "1222211..12.3222", "..1111....22222.".replace("2222.", "2221."), "..........1221..", "..........121...", "...........1....", "................", "................");
     }
 
-    /** @param rows x: light, o: dark */
-    private static void mark(String name, int light, int dark, String... rows) throws IOException {
+    /** @param rows digits are colors, from dark to light */
+    private static void mark(String name, int[] colors, String... rows) throws IOException {
         BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-        for (int pass = 0; pass < 2; pass++) {
-            for (int y = 0; y < rows.length; y++) {
-                for (int x = 0; x < rows[y].length(); x++) {
-                    if (rows[y].charAt(x) == '.') {
-                        continue;
-                    }
-                    for (int i = 0; pass == 0 && i < 9; i++) {
-                        image.setRGB(3 + x + i % 3 - 1, 3 + y + i / 3 - 1, 0xFF2A1A24);
-                    }
-                    if (pass == 1) {
-                        image.setRGB(3 + x, 3 + y, 0xFF000000 | (rows[y].charAt(x) == 'x' ? light : dark));
-                    }
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                if (rows[y].charAt(x) != '.') {
+                    image.setRGB(x, y, 0xFF000000 | colors[rows[y].charAt(x) - '0']);
                 }
             }
         }

@@ -195,7 +195,7 @@ public final class OwnNpcCommand {
                         .suggests(suggest(context -> TalkStyle.OPTIONS.stream().map(NpcOption::id))).executes(run((context, job) -> {
                             String wanted = string(context, "style");
                             if (TalkStyle.OPTIONS.stream().noneMatch(option -> option.id().equals(wanted))) {
-                                return "Такого вида нет. Есть: oculus, paper, grim.";
+                                return "Такого вида нет. Есть: " + String.join(", ", TalkStyle.OPTIONS.stream().map(NpcOption::id).toList()) + ".";
                             }
                             npcs.update(job.npc(), card -> card.withStyle(TalkStyle.of(wanted)));
                             return "Плашки диалога: " + TalkStyle.of(wanted).label() + ".";

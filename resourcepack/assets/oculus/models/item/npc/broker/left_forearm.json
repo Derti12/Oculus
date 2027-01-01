@@ -17,8 +17,6 @@
   "south": { "uv": [15.0, 14.0, 16.0, 16.0], "texture": "#skin" },
   "up": { "uv": [13.0, 14.0, 14.0, 15.0], "texture": "#skin" },
   "down": { "uv": [15.0, 12.0, 14.0, 13.0], "texture": "#skin" }
-} },
-    { "from": [4.20, 4.40, 6.30], "to": [5.00, 8.60, 9.70], "faces": { "north": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "south": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "east": { "uv": [4.0, 0.0, 8.0, 4.0], "texture": "#gear" }, "west": { "uv": [4.0, 0.0, 8.0, 4.0], "texture": "#gear" }, "up": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "down": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" } } },
-    { "from": [4.50, 3.10, 5.50], "to": [9.40, 3.90, 10.50], "faces": { "north": { "uv": [0.0, 4.0, 2.5, 4.5], "texture": "#gear" }, "south": { "uv": [0.0, 4.0, 2.5, 4.5], "texture": "#gear" }, "east": { "uv": [0.0, 4.0, 2.5, 4.5], "texture": "#gear" }, "west": { "uv": [0.0, 4.0, 2.5, 4.5], "texture": "#gear" }, "up": { "uv": [0.0, 4.0, 2.5, 6.5], "texture": "#gear" }, "down": { "uv": [0.0, 4.0, 2.5, 6.5], "texture": "#gear" } } }
+} }
   ]
 }

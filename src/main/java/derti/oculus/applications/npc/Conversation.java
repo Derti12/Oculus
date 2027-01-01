@@ -479,7 +479,12 @@ final class Conversation {
             write(now);
         }
         if (spoken != before && lineAge % 3 == 1) {
-            play(now.strange() ? settings.radio().sounds().getOrDefault("voice", settings.voice()) : settings.voice());
+            SoundSpec foreign = now.strange() ? settings.radio().sounds().get("voice") : null;
+            if (foreign != null) {
+                play(foreign);
+            } else {
+                letter();
+            }
         }
         if (gesture == Gesture.WORK && ++worked >= NpcPose.TOOL_READY && (worked - NpcPose.TOOL_READY) % 14 == 0) {
             play(settings.work());
@@ -796,7 +801,7 @@ final class Conversation {
             shelf = workshop.catalogue(player, goods -> leafed = () -> take(goods), () -> leafed = this::ask);
             shelfAge = 0;
             player.openInventory(shelf.getInventory());
-            play(settings.confirm());
+            play(clicks().confirm());
         } else if (leafed == null && !(open instanceof CatalogMenu)) { // the player has closed it
             leafed = this::ask;
         } else if (open != shelf) {
@@ -1018,7 +1023,7 @@ final class Conversation {
         }
         int letters = (int) Math.min(text.length(), remarkAge * settings.lettersPerSecond() / 20.0);
         if (letters < text.length() && remarkAge % 3 == 1) {
-            play(settings.voice());
+            letter();
         }
         actionBar.held(player, TalkText.speech(look, name, text, letters, false, pack));
         if (remarkAge > text.length() * 20.0 / settings.lettersPerSecond() + READING + text.length()) {
@@ -1510,7 +1515,7 @@ final class Conversation {
         }
         if (choosing) {
             if (menuAge > 0 && screen != null && screen.open()) {
-                play(settings.confirm());
+                play(clicks().confirm());
                 int selected = screen.selected();
                 closeMenu();
                 picked.accept(selected);
@@ -1579,7 +1584,19 @@ final class Conversation {
     private void select(int option) {
         if (screen != null) {
             screen.select(option);
-            play(settings.select());
+            play(clicks().select());
+        }
+    }
+
+    private NpcSettings.Clicks clicks() {
+        return look.sheet() ? settings.usual() : settings.oculus();
+    }
+
+    /** Some letters appear. On the hologram no two of them sound the same, as in the nightmare of an implant. */
+    private void letter() {
+        SoundSpec voice = clicks().voice();
+        if (voice != null) {
+            voice.play(player, look.sheet() ? 1 : 0.85f + 0.3f * ThreadLocalRandom.current().nextFloat());
         }
     }
 

@@ -17,6 +17,11 @@ public record SoundSpec(Key key, Sound.Source source, float volume, float pitch)
     }
 
     public void play(Player player) {
-        player.playSound(Sound.sound(key, source, volume, pitch));
+        play(player, 1);
+    }
+
+    /** @param higher how many times */
+    public void play(Player player, float higher) {
+        player.playSound(Sound.sound(key, source, volume, Math.clamp(pitch * higher, 0.5f, 2f)));
     }
 }

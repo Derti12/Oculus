@@ -7,11 +7,11 @@ import java.util.Map;
 
 /**
  * Amélie Rocher from the communications department of Spark Industries: the body of an ordinary player with slim arms and
- * the same joints, and on it round glasses, a badge and a talking box on her left shoulder.
+ * the same joints, and on it a badge and a talking box on her left shoulder.
  *
  * <p>Her skin is the pattern for every human drawn from now on: muted earthy colors whose shadows turn to violet and lights
  * to yellow, three to five shades of a cloth, folds as uneven stripes across a limb, hair in broad strands, small
- * eyes, and an upper layer with a torn lower edge, so that clothes are thick.
+ * eyes low in a face without a nose and a mouth, and an upper layer with a torn lower edge, so that clothes are thick.
  *
  * <p>Every string is a row of pixels, every letter a color of {@link #COLORS}, a dot is a hole.
  */
@@ -24,11 +24,13 @@ final class Amelie {
     private static final String TILT = ", \"rotation\": { \"origin\": [8, 18, 5.75], \"x\": 15, \"y\": 0, \"z\": 0 }";
 
     private static final Map<Character, Integer> COLORS = Map.ofEntries(
-            // face and arms from light to dark, a cheek, a freckle, the mouth, a lash, the white of an eye, the eye
-            e('1', 0xE6BC9C), e('2', 0xD8A686), e('3', 0xC18A70), e('4', 0x9F6A5A), e('5', 0xD4967E), e('6', 0xB4775A), e('7', 0xB96E60),
-            e('8', 0x3A2320), e('9', 0xEFE6DA), e('0', 0x6E4022),
+            // face and arms from light to dark, a cheek, a lash, the white of an eye, the eye
+            e('1', 0xEBD5C2), e('2', 0xDFC2AC), e('3', 0xC7A08D), e('4', 0xA87E70), e('5', 0xD9AE9E),
+            e('8', 0x2E1A15), e('9', 0xE8E5E0), e('0', 0x80523F),
             // hair from dark to light: a warm chestnut whose shadows turn to red
             e('a', 0x472822), e('b', 0x5F382D), e('c', 0x774A3A), e('d', 0x8C5E4B), e('e', 0xA0725B), e('f', 0xB3886D),
+            // the thin golden frame of her glasses, only below the eyes
+            e('F', 0xC08A4E),
             // shirt
             e('s', 0x9A8173), e('r', 0xC2AC8E), e('q', 0xDACAA9), e('p', 0xEBDFC3),
             // waistcoat
@@ -45,16 +47,16 @@ final class Amelie {
     /** The lower layer of the hair: all of it, darker, with the parting, and her ears. */
     private static final String[][] HEAD = {
             {"cddcdcdd", "ccdccdcd", "bcdcbcdc", "bccab3bc", "abcb24ab", "bcbb23ba", "abcab4ba", "aabaaaba"},
-            {"ddcdaddc", "dccbbcdd", "ccb332cc", "b842248b", "39022093", "25616152", "32277223", "43222234"},
+            {"ddcdaddc", "dccbbcdd", "cc4334cc", "b332433b", "b082380b", "39013093", "51222215", "32222223"},
             {"ddcdcddc", "dcdccdcc", "cdcbcdcb", "cb3baccb", "ba42bcba", "ab32bbcb", "ab4bacba", "abaaabaa"},
             {"dcddcdcd", "cdcdcddc", "cdccbdcc", "bcdcbccb", "bccbabcb", "abcbabca", "abbaabba", "aabaabaa"}};
     private static final String[] HEAD_TOP = {"deedeefd", "eebeeeee", "eebcbbed", "dccbeede", "eeecbcee", "efedbbce", "eeecbeee", "dceebeed"};
     /** The upper one: a fringe that falls to both sides of the parting, waves that stand off below the temples and leave the
-     * ears free, and the ends of them. Above it is open, so that the two layers are seen one over the other. */
+     * ears free, and the ends of them. Her glasses are in this layer, too. Above it is open, so that the two layers are seen one over the other. */
     private static final String[][] HAIR = {
-            {"........", ".d....de", "ded..dee", "eedd..ed", "fede..ee", "deed..de", "cdedc.dd", "bcddc.cd"},
-            {"........", "dee..eed", "eeed.dfe", "fe....ee", "e......d", "d......e", "d......d", "c......c"},
-            {"........", "ed....d.", "eed..ded", "de..ddee", "ee..edef", "ed..deed", "dd.cdedc", "dc.cddcb"},
+            {"........", ".d....de", "ded..dee", "eedd..ed", "fede..ee", "deed.FFF", "cdedc.dd", "bcddc.cd"},
+            {"........", "dee..eed", "eeed.dfe", "fe....ee", "d......d", "F..FF..F", "dFF..FFd", "c......c"},
+            {"........", "ed....d.", "eed..ded", "de..ddee", "ee..edef", "FFF.deed", "dd.cdedc", "dc.cddcb"},
             {"........", "..d...d.", ".ded.dde", "deeddeed", "efedceef", "deecdeed", "cdedcded", "bcdcbdcb"}};
     /** What falls from the head over the clothes, in two layers as well: down the back, and a lock on each side of her chest. */
     private static final String[] BACK = {"bcbccbcb", "cdcbcdcb", "cdccbddc", "bdcdbcdc", "bcddcbdc", "acdcdbcb", ".bdcccb.", ".bcbccb.", "..cb.ba.", "..b..b.."};
@@ -136,7 +138,7 @@ final class Amelie {
         PackGenerator.image("assets/oculus/textures/item/npc/" + SKIN + ".png", skin());
         PackGenerator.image("assets/oculus/textures/item/npc/" + LONG + ".png", hair());
         PackGenerator.image("assets/oculus/textures/item/npc/" + GEAR + ".png", gear());
-        save("head", Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0), Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5), glasses());
+        save("head", Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0), Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5), List.of());
         save("body", Npc.box(4, 8, 6, 8, 12, 4, 16, 16, 0), Npc.box(4, 8, 6, 8, 12, 4, 16, 32, 0.25), torso());
         arm("right", 7, 40, 16, 40, 32, List.of(), "right_arm");
         arm("left", 6, 32, 48, 48, 48, box(false), "left_arm");
@@ -156,24 +158,6 @@ final class Amelie {
     }
 
     // ── what is more than a skin ─────────────────────────────────
-
-    /** Two rings half a pixel thin, without their corners. They stand before the hair. */
-    private static List<String> glasses() {
-        List<String> all = new ArrayList<>();
-        double near = 2.95;
-        double far = 3.3;
-        for (double x : new double[] {4.5, 8.5}) {
-            plain(all, x + 0.5, 13.05, near, x + 2.5, 13.5, far, 0, 0);
-            plain(all, x + 0.5, 10.5, near, x + 2.5, 10.95, far, 1, 0);
-            plain(all, x, 11, near, x + 0.45, 13, far, 0, 0);
-            plain(all, x + 2.55, 11, near, x + 3, 13, far, 0, 0);
-        }
-        plain(all, 7.5, 12.2, near, 8.5, 12.65, far, 0, 0);
-        for (double x : new double[] {3.75, 11.5}) { // to the ears, under the hair
-            plain(all, x, 12.2, near, x + 0.75, 12.65, 3.6, 1, 0);
-        }
-        return all;
-    }
 
     /** What lies on her chest and her back: the badge, the spark and the long hair. */
     private static List<String> torso() {
@@ -264,11 +248,6 @@ final class Amelie {
         return all;
     }
 
-    /** A box in one color of the glasses. */
-    private static void plain(List<String> to, double x0, double y0, double z0, double x1, double y1, double z1, int u, int light) {
-        gear(to, x0, y0, z0, x1, y1, z1, new double[] {16 + u, 12, 1, 1}, null, "", light);
-    }
-
     /** @param face u, v, width and height of its sides @param end of its upper and lower side; {@code null}: the same */
     private static void gear(List<String> to, double x0, double y0, double z0, double x1, double y1, double z1, double[] face, double[] end, String turn, int light) {
         StringBuilder json = new StringBuilder(String.format(Locale.ROOT, "    { \"from\": [%.2f, %.2f, %.2f], \"to\": [%.2f, %.2f, %.2f]%s%s, \"faces\": {",
@@ -349,7 +328,7 @@ final class Amelie {
         }
     }
 
-    /** The box, the glasses, the badge and the sign of the company: 32x32. */
+    /** The box, the badge and the sign of the company: 32x32. */
     private static BufferedImage gear() {
         BufferedImage image = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
         rows(image, 0, 0, new String[] {"CqppC", "qlolp", "qolop", "rlolq", "rqqqq", "DrrrD"});
@@ -364,7 +343,6 @@ final class Amelie {
         rows(image, 16, 5, new String[] {".EEC", "EEC.", ".CEE", "CE.."});
         rows(image, 23, 0, new String[] {"M", "N", "M", "N", "D"});
         rows(image, 16, 10, new String[] {"CD"});
-        rows(image, 16, 12, new String[] {"kj"});
         int[] lamps = {0x7FC08A, 0x4A2A2A, 0xFF6A4A, 0xFFC25A}; // works, dark; something comes in
         for (int i = 0; i < lamps.length; i++) {
             image.setRGB(18 + i, 10, 0xFF000000 | lamps[i]);

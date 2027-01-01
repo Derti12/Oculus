@@ -141,7 +141,7 @@ public final class CatalogMenu extends OculusMenu {
         if (chosen >= 0 && works(cells[chosen])) {
             for (int i = 0; i < BUTTON_SLOTS; i++) {
                 act(BUTTON + i, click -> {
-                    gui.play(click.player(), gui.settings().npc().confirm());
+                    gui.play(click.player(), gui.settings().npc().oculus().confirm());
                     taken.accept(cells[chosen]);
                 });
             }
@@ -162,7 +162,7 @@ public final class CatalogMenu extends OculusMenu {
                         .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false))));
         set(slot, icon, click -> {
             if (chosen != slot) {
-                gui.play(click.player(), gui.settings().npc().select());
+                gui.play(click.player(), gui.settings().npc().oculus().select());
                 CatalogMenu next = new CatalogMenu(gui, click.player(), goods, balance, taken, closed, slot);
                 next.render(click.player());
                 gui.open(click.player(), next);

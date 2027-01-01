@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
  * @param cameraMoves  the camera changes its place during the conversation; otherwise it shows both from the side
  * @param playerSpeaks the answer that was chosen is said by the player before he goes on
  * @param options      texts of the answers of the player by id
+ * @param usual        sounds of a conversation on paper and the like; {@code oculus}: on the hologram
  * @param anger        how the merchant answers blows
  * @param radio        the box on the shoulder of Amélie, and what she says while nobody talks to her
  * @param speech       what he says by id; {@code harm-2}, {@code harm-3} and so on are for those who keep asking
@@ -33,7 +34,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           boolean cure, int curePrice, boolean upgrade, Purge purge, Brochure catalog,
                           int lettersPerSecond, boolean cameraMoves, boolean playerSpeaks, String hint,
                           Map<String, String> options, Map<String, List<String>> speech, Map<String, Toast> toasts, int toastSeconds,
-                          @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
+                          Clicks usual, Clicks oculus,
                           @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper,
                           @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Map<String, SoundSpec> stump, Anger anger,
                           List<List<String>> thoughts, Tincture tincture, Radio radio) {
@@ -98,6 +99,14 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
     public record Tincture(boolean enabled, int price) {
     }
 
+    /** Sounds of a conversation: letters appear, another answer is chosen, it is taken. */
+    public record Clicks(@Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm) {
+
+        private static Clicks read(ConfigReader reader, String path) {
+            return new Clicks(reader.sound(path + ".voice"), reader.sound(path + ".select"), reader.sound(path + ".confirm"));
+        }
+    }
+
     /** Texts of the catalogue. Placeholders: {@code <price>} in the balance, {@code <level>} in {@code later}. */
     public record Brochure(String title, String firmware, String designs, String balance, String buy, String wear, String owned,
                            String worn, String installed, String later, String hint) {
@@ -156,9 +165,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 Map.copyOf(options), Map.copyOf(speech),
                 Map.copyOf(toasts),
                 reader.intIn(base + ".toast-seconds", 9, 2, 60),
-                reader.sound(base + ".sounds.voice"),
-                reader.sound(base + ".sounds.select"),
-                reader.sound(base + ".sounds.confirm"),
+                Clicks.read(reader, base + ".sounds"), Clicks.read(reader, base + ".sounds.oculus"),
                 reader.sound(base + ".sounds.work"),
                 reader.sound(base + ".sounds.installed"),
                 reader.sound(base + ".sounds.plate"),

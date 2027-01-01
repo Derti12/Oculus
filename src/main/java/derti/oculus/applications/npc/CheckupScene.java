@@ -88,10 +88,10 @@ final class CheckupScene {
         draw(2);
         int age = checkup.age();
         if (age < Checkup.GOES && age > Checkup.TOUCHES && (age - Checkup.TOUCHES) % 18 == 0) {
-            sound(settings.select(), 0.8f);
+            sound(settings.oculus().select(), 0.8f);
         }
         if (age == Checkup.SEES) {
-            sound(finding.spores() ? settings.grim() : settings.confirm(), 1);
+            sound(finding.spores() ? settings.grim() : settings.oculus().confirm(), 1);
         }
         if (age >= Checkup.SEES && age < Checkup.THINKS) {
             shows(age - Checkup.SEES);

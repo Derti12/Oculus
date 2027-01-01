@@ -2583,7 +2583,12 @@ npc:
       - "Вы так выразительно молчите. Мне уже хочется ответить."
       - "<player>, если вы ждёте лифт, то он в другой стороне."
   sounds:
-    # Щелчки, пока появляются буквы.
+    # Голограмма Окулуса: буквы, выбор ответа и нажатие. Те же звуки, что у копии во сне импланта. Буквы звучат то выше, то ниже.
+    oculus:
+      voice:   { key: "minecraft:block.note_block.bit",       volume: 0.2,  pitch: 0.6 }
+      select:  { key: "minecraft:block.copper_bulb.turn_on",  volume: 0.4,  pitch: 1.6 }
+      confirm: { key: "minecraft:block.copper_bulb.turn_off", volume: 0.7,  pitch: 1.0 }
+    # То же самое для остальных видов диалога (бумага, тёмный, грибница).
     voice:     { key: "minecraft:block.note_block.hat",       volume: 0.25, pitch: 0.7 }
     select:    { key: "minecraft:block.note_block.hat",       volume: 0.4,  pitch: 1.6 }
     confirm:   { key: "minecraft:ui.button.click",            volume: 0.35, pitch: 1.2 }

@@ -960,7 +960,7 @@ public final class NpcManager implements Listener {
             return;
         }
         if (!hit.grudges(settings())) {
-            hit.startle(event.getPlayer(), settings());
+            hit.hit(event.getPlayer(), settings());
         } else if (hit.provoke(event.getPlayer(), settings())) {
             conversations.values().stream().filter(talk -> talk.figure() == hit).toList().forEach(talk -> end(talk, true));
         }

@@ -262,7 +262,7 @@ class NpcTest {
             }
         }
         assertTrue(NpcPose.of(Gesture.SLEEP, 160, 0, 0, 0).of(Part.HEAD)[0] > 35, "the head hangs");
-        assertTrue(hand(NpcPose.of(Gesture.START, 6, 0, 0, 0), Part.LEFT_ARM, 0).z > 0.3, "hands before him");
+        assertTrue(NpcPose.of(Gesture.START, 6, 0, 0, 0).hand(true).z > 3.5, "fists before his chest");
     }
 
     private static final ThemeSpec THEME = new ThemeSpec("t", "t", Material.STONE, TextColor.color(0xD8CC90), TextColor.color(0xA79E6E),

@@ -97,11 +97,15 @@ final class Npc {
         BufferedImage skin = ImageIO.read(SKIN.toFile());
         int inside = 0xFF4A2630;
         int tongue = 0xFF8C4A55;
-        for (String eyes : new String[] {"look", "blink", "brow"}) {
+        for (String eyes : new String[] {"look", "blink", "brow", "cross"}) {
             for (String mouth : new String[] {"shut", "small", "half", "wide", "open"}) {
                 BufferedImage face = face(skin);
                 switch (eyes) {
                     case "blink" -> dots(face, 0xFFA68F9D, 5, 5, 6, 5);
+                    case "cross" -> { // it comes down over the eye
+                        dots(face, face.getRGB(5, 4), 4, 4, 4, 5);
+                        dots(face, 0xFF94839A, 6, 5);
+                    }
                     case "brow" -> {
                         for (int x = 5; x < 7; x++) {
                             int brow = face.getRGB(x, 4);

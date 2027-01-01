@@ -117,7 +117,9 @@ final class NpcPose {
         /** Holds out something from behind his back, and waits; puts it back again; is a little glad. */
         OFFER(0, true, POINT), WITHDRAW(76, true, REFUSE), GLAD(64, true, LAUGH),
         /** The right hand goes to the box on the left shoulder, see tools/Amelie.java: turns its knob; slaps it. */
-        TUNE(72), MUTE(36);
+        TUNE(72), MUTE(36),
+        /** After a blow, see {@link Blows}: anybody; the mechanic; Amélie; the Broker. */
+        FLINCH(54, true), SCOLD(90, true), HUFF(106, true), GLARE(118, true);
 
         final int ticks;
         /** What a human does instead; {@code null}: the same. */
@@ -182,7 +184,7 @@ final class NpcPose {
     /** Forward, while he sits or leans. */
     private double ahead;
 
-    private NpcPose copy() {
+    NpcPose copy() {
         NpcPose pose = new NpcPose();
         for (int part = 0; part < angles.length; part++) {
             pose.angles[part] = angles[part].clone();
@@ -389,14 +391,7 @@ final class NpcPose {
             case WAVE -> pose.set(Part.LEFT_ARM, -168, 0, -20 + 18 * Math.sin(age * 0.55));
             case GOODBYE -> pose.set(Part.LEFT_ARM, mix(2, -168, hold), 0, mix(4, -20 + 18 * Math.sin(age * 0.55), hold));
             case NOD -> pose.add(Part.HEAD, 20 * Math.pow(Math.sin(progress * Math.PI * 2), 2), 0, 0);
-            case START -> {
-                double fright = ramp(age, 0, 3) * (1 - ramp(age, 12, gesture.ticks));
-                pose.add(Part.HEAD, -8 * fright, 0, 0);
-                pose.elbows(mix(RELAXED, 14, fright), 0, mix(RELAXED, 14, fright), 0);
-                pose.add(Part.BODY, -13 * fright, 0, 0);
-                pose.mix(Part.RIGHT_ARM, fright, -88, 24, 0);
-                pose.mix(Part.LEFT_ARM, fright, -96, -24, 0);
-            }
+            case START, FLINCH, SCOLD, HUFF, GLARE -> Blows.act(pose, gesture, age);
             case SLEEP -> {
                 double deep = ramp(age, 0, 40);
                 double nap = (age % NAP) / (double) NAP; // the head sinks slowly and starts up again

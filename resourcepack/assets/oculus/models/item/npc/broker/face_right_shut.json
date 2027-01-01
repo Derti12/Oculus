@@ -1,0 +1,4 @@
+{
+  "parent": "oculus:item/npc/broker/talk_shut",
+  "textures": { "face": "oculus:item/npc/face/broker_right" }
+}

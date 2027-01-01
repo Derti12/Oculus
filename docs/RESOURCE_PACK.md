@@ -70,7 +70,7 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Брокер | `items/npc/broker/`, `models/item/npc/broker/` (ещё `implant_live` и `implant` – имплант со светом и без, `stain`, `glow` – засохший след и свет под кожей, картинки `broker_*.png`), `textures/item/npc/broker.png` (скин), `broker_cloak.png` (шаль, волосы и кушак), `broker_gear.png` (имплант, сумка, серьга). Рисует `tools/Broker.java` |
 | Ноты и сигналы из колонки Амелии | `items/npc/amelie/` и `models/item/npc/amelie/`: `note`, `notes`, `signal`, `pulse`; `textures/item/npc/mark_*.png` |
 | Тело для любого скина | `items/npc/any/`, `models/item/npc/any/`, карта пикселей `skin_map.json` (делает `tools/Canvas.java`) |
-| Механик | `items/npc/`, `models/item/npc/`, скин `textures/item/npc/mechanic.png` (исходник — `tools/npc/mechanic.png`); лицо во время речи — `face_<глаза>_<рот>` и `textures/item/npc/face/`, у Амелии и Брокера так же в папках `amelie/` и `broker/` |
+| Механик | `items/npc/`, `models/item/npc/`, скин `textures/item/npc/mechanic.png` (исходник — `tools/npc/mechanic.png`); лицо во время речи — `face_<глаза>_<рот>` и `textures/item/npc/face/`, у Амелии и Брокера так же в папках `amelie/` и `broker/` (у Брокера рот — это край шали, он в моделях `talk_<рот>`) |
 | Разговор с NPC | `textures/talk/`, шрифты `font/talk.json` и `font/talk/`; ответы — `textures/holo/option_*.png`; вид «Грибница» (сон заражённых) — `mycel_*.png` и `option_mycel_*.png` |
 | Шейдер имплантации | `post_effect/implant_blur.json` |
 | Помехи при сбое | `post_effect/glitch.json` |

@@ -254,7 +254,7 @@ final class StancePose {
     /** Whether he does it without getting up. */
     static boolean seated(Gesture gesture) {
         return switch (gesture) {
-            case STAND, NOD, GOODBYE, START, SLEEP, LOOK_AROUND -> true;
+            case STAND, NOD, GOODBYE, START, SLEEP, LOOK_AROUND, FLINCH, SCOLD, HUFF, GLARE -> true;
             default -> false;
         };
     }
@@ -270,8 +270,19 @@ final class StancePose {
                 double much = stance == Stance.GUARD ? 0.2 : stance == Stance.WALL ? 0 : stance == Stance.MEDITATE ? 0.5 : 1;
                 frame.add(BODY, -13 * fright * much).add(HEAD, -9 * fright * Math.max(0.35, much));
                 if (stance != Stance.GUARD) { // he does not even move his hands
-                    frame.mix(fright * 0.8, RIGHT_ARM, -72, 16, 0, 30, 0).mix(fright * 0.8, LEFT_ARM, -78, 16, 0, 30, 0);
+                    frame.mix(fright * 0.8, RIGHT_ARM, -34, 16, 2, 104, 30).mix(fright * 0.8, LEFT_ARM, -28, 16, 2, 98, 30);
                 }
+            }
+            case FLINCH, SCOLD, HUFF, GLARE -> { // the same for everybody who does not want to get up for that
+                double ends = now.gesture.ticks;
+                double holds = NpcPose.smooth(Math.clamp(Math.min(now.age / 5.0, (ends - 16 - now.age) / 9.0), 0, 1));
+                double rubs = Math.sin(now.age * 0.8) * holds;
+                if (stance != Stance.GUARD) {
+                    frame.mix(holds, RIGHT_ARM, -54 - 6 * rubs, 42, 0, 68 + 8 * rubs, 30);
+                }
+                frame.add(BODY, 2 * holds, -7 * holds).add(HEAD, 4 * holds, 7 * holds);
+                double shakes = NpcPose.smooth(Math.clamp(Math.min(now.age - 22, ends - 6 - now.age) / 6.0, 0, 1));
+                frame.add(HEAD, 0, 12 * Math.sin((now.age - 22) * 0.55) * shakes);
             }
             case LOOK_AROUND -> {
                 double turn = hold * Math.sin(done * Math.PI * 2);

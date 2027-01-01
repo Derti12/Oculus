@@ -76,6 +76,8 @@ final class NpcFigure {
     private static final double RESTLESS = 0.4;
     /** The mechanic waits so many times longer: he has his pockets. */
     private static final double CALM = 1.8;
+    /** Ticks after a blow in which nobody feels another one. */
+    private static final int UNHURT = 6;
     /** Blocks from his feet that he can hit with the crook: farther than a player reaches. */
     private static final double REACH = 6;
     /** Ticks he stays on his feet after a conversation. */
@@ -213,6 +215,9 @@ final class NpcFigure {
     private boolean lit;
     /** Of those who have one: joints with weight, a face that talks, the model of it that is shown, and the gesture before. */
     private @Nullable Bearing bearing;
+    /** What the last blow does to his body, and when it was. */
+    private final Jolt jolt = new Jolt();
+    private long blown = -100;
     private @Nullable Motion motion;
     private @Nullable Mimic mimic;
     private String mien = Part.HEAD.model();
@@ -1000,6 +1005,38 @@ final class NpcFigure {
         perform(Gesture.START);
     }
 
+    /** Somebody hit him. The blow is always seen; what he thinks of it only when he talks to nobody. */
+    void hit(Player who, NpcSettings settings) {
+        if (owl != null || stump != null) { // they have a way of their own
+            startle(who, settings);
+            return;
+        }
+        if (!settings.reactions() || entities.isEmpty() || time - blown < UNHURT) {
+            return;
+        }
+        blown = time;
+        Location feet = parts.get(Part.BODY).getLocation();
+        double[] way = Jolt.way(yaw, feet.getX() - who.getX(), feet.getZ() - who.getZ());
+        jolt.hit(way[0], way[1], bearing == null ? 1 : bearing.light, bearing == null || down() || walks() ? 0 : bearing.hop);
+        if (chatter != null) { // her box does not like it either
+            airing = Math.max(airing, 8);
+            emit(settings);
+        }
+        if (!partners.isEmpty()) {
+            return;
+        }
+        awake = settings.idleAfter() * SECOND;
+        patience = awake;
+        focus = who;
+        preview = 0;
+        Gesture own = Blows.of(bearing, walks());
+        if (gesture == own) {
+            age = Blows.again(own);
+        } else {
+            perform(own);
+        }
+    }
+
     /** Whether he answers blows in his own way. */
     boolean grudges(NpcSettings settings) {
         return owl != null && host == null && settings.reactions() && settings.anger().enabled();
@@ -1212,7 +1249,8 @@ final class NpcFigure {
         if (seen == null && (gesture == Gesture.STAND || gesture.looks || preview > 0)) {
             seen = (gesture.looks || preview > 0) && focus != null && focus.isOnline() ? focus : nearest(settings.lookRange());
         }
-        boolean faces = grudge.angry() || gesture == Gesture.THREAT || gesture == Gesture.STRIKE;
+        boolean faces = grudge.angry() || gesture == Gesture.THREAT || gesture == Gesture.STRIKE
+                || Blows.is(gesture) && age >= Blows.turns(gesture) && !down() && !walks();
         if (partner == null && grudge.angry() && glares(settings)) {
             seen = focus;
         }
@@ -1222,10 +1260,11 @@ final class NpcFigure {
         if (mimic != null) {
             mimic.tick();
             if (bearing != null) {
-                frown(mimic);
+                frown(mimic, bearing);
             }
         }
         look(seen, partner != null && host == null && ready || partner == null && faces || stump != null && seen != null && !walks());
+        jolt.tick();
         draw(mimic != null ? STEP_GLIDE : GLIDE); // what is smooth already must not be smoothed away
         if (owl != null) {
             glide = owl.sharp() ? 1 : STEP_GLIDE;
@@ -1243,7 +1282,8 @@ final class NpcFigure {
 
     /** Music that nobody has asked for, and what she does about it. */
     private void play(Chatter chatter, NpcSettings settings) {
-        boolean still = partners.isEmpty() && chatter.word() == null && !down() && !walks() && grip <= 0 && gesture != Gesture.SLEEP && gesture != Gesture.STOW;
+        boolean still = partners.isEmpty() && chatter.word() == null && !down() && !walks() && grip <= 0 && gesture != Gesture.SLEEP && gesture != Gesture.STOW
+                && !Blows.is(gesture);
         Player near = nearest(JINGLE);
         // It does not begin in the middle of something else, but what she does then is a part of it.
         boolean free = still && near != null && (jingle.busy() || gesture == Gesture.STAND && preview == 0);
@@ -1373,11 +1413,12 @@ final class NpcFigure {
         }
     }
 
-    /** Another head for every shape of his mouth. */
-    private void frown(Mimic mimic) {
+    /** Another head for every shape of his mouth and everything his eyes do. */
+    private void frown(Mimic mimic, Bearing bearing) {
         boolean sleeps = gesture == Gesture.SLEEP && age > SECOND || gesture == Gesture.STRETCH && age > 12 && age < 34;
         boolean wonders = pockets != null && pockets.find() != null && pockets.age() >= Pockets.LOOKS && pockets.age() < Pockets.LOOKS + SECOND;
-        String model = mimic.model(sleeps, gesture == Gesture.START || gesture == Gesture.SHRUG || wonders);
+        String model = mimic.model(sleeps ? Mimic.Eyes.BLINK : wonders ? Mimic.Eyes.BROW
+                : time - blown < 5 && !Blows.is(gesture) ? Mimic.Eyes.BLINK : TalkPose.eyes(bearing, gesture, age));
         ItemDisplay head = parts.get(Part.HEAD);
         if (head != null && !model.equals(mien)) {
             mien = model;
@@ -1529,8 +1570,8 @@ final class NpcFigure {
         HeldPose.apply(wanted, held.kind(), grip, using(), clock, eyes);
         move(wanted);
         boolean free = gesture == Gesture.STAND || gesture == Gesture.NOD;
-        NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : pose;
-
+        NpcPose moves = walks() ? pose.walking(stride, walking, pace(), free) : pose;
+        NpcPose now = jolt.still() ? moves : jolt.over(moves, down() ? 0.5 : 1);
         if (walks() && held.kind().steady()) {
             HeldPose.arms(now, held.kind(), grip, -1, clock);
         }

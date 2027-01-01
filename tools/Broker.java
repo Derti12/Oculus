@@ -1,8 +1,10 @@
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The Broker, who takes implants out of heads and belongs to nobody, after three pictures the user has chosen: a tired
@@ -29,6 +31,7 @@ final class Broker {
     private static final int THREAD = 0xA58F6C;
     private static final int[] HAIR = {0x15131C, 0x1F1C28, 0x2B2836, 0x393646, 0x4B4858};
     private static final int[] FACE = {0x3B2420, 0x52332A, 0x684334, 0x7D5440};
+    private static final int BROWS = 0x271A1C;
     private static final int[] LINEN = {0x85735F, 0xA39078, 0xC0AD8F, 0xD6C7A8};
     private static final int[] SASH = {0x38171C, 0x4F2024, 0x692C2C, 0x823C35};
     private static final int[] PANTS = {0x1B1B24, 0x262731, 0x32333F, 0x40414D};
@@ -48,9 +51,7 @@ final class Broker {
     static void write() throws IOException {
         PackGenerator.image("assets/oculus/textures/item/npc/" + SKIN + ".png", skin());
         PackGenerator.image("assets/oculus/textures/item/npc/" + GEAR + ".png", gear());
-        List<String> curls = curls();
-        save("head", Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0), Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5), curls);
-        blink(curls);
+        heads(curls());
         save("body", Npc.box(4, 8, 6, 8, 12, 4, 16, 16, 0), Npc.box(4, 8, 6, 8, 12, 4, 16, 32, 0.25), torso());
         save("right_arm", Npc.limb(7, 4, 4, 6, 40, 16, 0, 0), Npc.limb(7, 4, 4, 6, 40, 32, 0, 0.27), cape(false));
         save("right_forearm", Npc.limb(7, 2, 4, 8, 40, 16, 4, 0), Npc.limb(7, 2, 4, 8, 40, 32, 4, 0.27), List.of());
@@ -65,13 +66,86 @@ final class Broker {
         PackGenerator.image("assets/oculus/textures/item/npc/" + CLOAK + ".png", WOVEN);
     }
 
-    /** The same head with its eyes shut; his mouth is under the shawl. */
-    private static void blink(List<String> curls) throws IOException {
-        BufferedImage face = Npc.face(skin());
-        Npc.dots(face, 0xFF52332A, 1, 5, 2, 5, 5, 5, 6, 5);
-        PackGenerator.image("assets/oculus/textures/item/npc/face/broker_blink_shut.png", face);
-        model("face_blink_shut", "\"face\": \"oculus:item/npc/face/broker_blink_shut\", ",
-                Npc.faced(Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0)) + ",\n" + Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5) + ",\n" + String.join(",\n", curls));
+    /** The fold of the shawl over his mouth, for every shape of it, see Mimic.java: lower edge, upper edge, how far it stands off, how wide. */
+    private static final Map<String, double[]> FOLDS = new LinkedHashMap<>();
+
+    static {
+        FOLDS.put("shut", new double[] {7.2, 9.95, 2.9, 4.7});
+        FOLDS.put("small", new double[] {7.2, 9.8, 2.6, 4.6});
+        FOLDS.put("half", new double[] {7, 9.6, 2.45, 4.65});
+        FOLDS.put("wide", new double[] {7.1, 9.75, 2.7, 4.95});
+        FOLDS.put("open", new double[] {6.4, 9, 2.2, 4.7});
+    }
+
+    /**
+     * His mouth is under the shawl, so the cloth over it moves when he speaks; the eyes and the brows above it are all
+     * that is seen of his face, and they have to say the rest.
+     */
+    private static void heads(List<String> curls) throws IOException {
+        int[] cloth = place(10, 3);
+        cloth(WOVEN, cloth[0], cloth[1], 10, 3, WOOL, false, 0.72, 9001);
+        for (int x = 0; x < 10; x++) { // its hem, so that one sees it move
+            set(WOVEN, cloth[0] + x, cloth[1], x % 3 == 1 ? THREAD : OCHRE[0]);
+        }
+        String upper = Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5) + ",\n" + String.join(",\n", curls);
+        for (String eyes : EYES) {
+            BufferedImage face = Npc.face(skin());
+            eyes(face, eyes);
+            PackGenerator.image("assets/oculus/textures/item/npc/face/broker_" + eyes + ".png", face);
+        }
+        for (Map.Entry<String, double[]> fold : FOLDS.entrySet()) {
+            double[] at = fold.getValue();
+            List<String> mask = new ArrayList<>();
+            sides(mask, 8 - at[3], at[0], at[2], 8 + at[3], at[1], 7.5, cloth[0], cloth[1], 10, 3, 3, false, false, "");
+            String head = ",\n" + upper + ",\n" + mask.getFirst();
+            if (fold.getKey().equals("shut")) {
+                model("head", Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0) + head);
+            }
+            model("talk_" + fold.getKey(), "\"face\": \"oculus:item/npc/face/broker_look\", ", Npc.faced(Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0)) + head);
+            for (String eyes : EYES) {
+                String name = "face_" + eyes + "_" + fold.getKey();
+                if (name.equals("face_look_shut")) {
+                    continue; // that is the head itself
+                }
+                PackGenerator.write("assets/oculus/models/item/npc/broker/" + name + ".json", """
+                        {
+                          "parent": "oculus:item/npc/broker/talk_%s",
+                          "textures": { "face": "oculus:item/npc/face/broker_%s" }
+                        }
+                        """.formatted(fold.getKey(), eyes));
+                item(name);
+            }
+        }
+    }
+
+    private static final List<String> EYES = List.of("look", "blink", "brow", "cross", "left", "right");
+
+    /** Left and right are his own. */
+    private static void eyes(BufferedImage face, String eyes) {
+        int brow = 0xFF000000 | BROWS;
+        int skin = 0xFF000000 | FACE[1];
+        int white = 0xFFB9B2A2;
+        int green = 0xFF2A3A3C;
+        switch (eyes) {
+            case "blink" -> Npc.dots(face, skin, 1, 5, 2, 5, 5, 5, 6, 5);
+            case "brow" -> {
+                Npc.dots(face, brow, 1, 3, 2, 3, 5, 3, 6, 3);
+                Npc.dots(face, skin, 1, 4, 2, 4, 5, 4, 6, 4);
+            }
+            case "cross" -> { // the brows meet, and the eyes are narrow
+                Npc.dots(face, brow, 2, 4, 3, 4, 4, 4, 5, 4);
+                Npc.dots(face, 0xFF8C8475, 1, 5, 6, 5);
+            }
+            case "left" -> {
+                Npc.dots(face, white, 1, 5, 5, 5);
+                Npc.dots(face, green, 2, 5, 6, 5);
+            }
+            case "right" -> {
+                Npc.dots(face, green, 1, 5, 5, 5);
+                Npc.dots(face, white, 2, 5, 6, 5);
+            }
+            default -> { }
+        }
     }
 
     // ── what is more than a skin ─────────────────────────────────
@@ -86,10 +160,11 @@ final class Broker {
             cloth(all, tuft[0], tuft[1], tuft[2], tuft[0] + tuft[3], tuft[1] + tuft[4], tuft[2] + tuft[5], HAIR, pieces % 2 == 0 ? 0.64 : 0.46, true, "");
         }
         // Below it, over the forehead: longer on his right.
-        cloth(all, 10.4, 11.3, 2.8, 12.4, 14, 3.5, HAIR, 0.5, true, tilt(11, 14, 3, 0, 6));
-        cloth(all, 8.3, 12.4, 2.6, 10.3, 14, 3.4, HAIR, 0.7, true, tilt(9, 14, 3, 0, 9));
-        cloth(all, 5.9, 12.3, 2.8, 7.6, 14, 3.5, HAIR, 0.5, true, tilt(7, 14, 3, 0, -10));
-        cloth(all, 3.7, 11.2, 2.8, 5.5, 14, 3.5, HAIR, 0.66, true, tilt(5, 14, 3, 0, -8));
+        // None of them over the brows, they have something to say.
+        cloth(all, 10.9, 11.3, 2.8, 12.7, 14, 3.5, HAIR, 0.5, true, tilt(11, 14, 3, 0, 6));
+        cloth(all, 8.3, 13, 2.6, 10.3, 14, 3.4, HAIR, 0.7, true, tilt(9, 14, 3, 0, 9));
+        cloth(all, 5.9, 12.9, 2.8, 7.6, 14, 3.5, HAIR, 0.5, true, tilt(7, 14, 3, 0, -10));
+        cloth(all, 3.4, 11.2, 2.8, 4.9, 14, 3.5, HAIR, 0.66, true, tilt(5, 14, 3, 0, -8));
         // Beside the face and behind: locks of different length. From the front to the back: z, depth, lower end, outwards.
         double[][] locks = {{3.8, 2.2, 9.2, 5}, {5.9, 2, 6.6, 9}, {7.8, 2.2, 8, 6}, {9.9, 2.4, 5.8, 10}};
         for (boolean left : new boolean[] {false, true}) {
@@ -113,7 +188,7 @@ final class Broker {
     private static List<String> torso() {
         List<String> all = new ArrayList<>();
         // The roll around the neck; the second one lies askew below it.
-        cloth(all, 3, 18.8, 2, 13, 22.1, 3.3, WOOL, 0.66, false, tilt(8, 20, 3, 0, -3));
+        cloth(all, 3, 18, 1.8, 13, 20.6, 3.1, WOOL, 0.5, false, tilt(8, 20, 3, 0, -3));
         cloth(all, 1.9, 18.6, 2.6, 3.1, 21.6, 13, WOOL, 0.55, false, "");
         cloth(all, 12.9, 18.6, 2.6, 14.1, 22, 13, WOOL, 0.55, false, "");
         cloth(all, 2.6, 18.6, 12.6, 13.4, 21.7, 13.8, WOOL, 0.55, false, "");
@@ -326,8 +401,8 @@ final class Broker {
 
     // ── pictures ─────────────────────────────────────────────────
 
-    /** a to e: hair; 0 to 3: skin; r, s: the headband; w, g: an eye; "." nothing. Only the front, the rest is all hair. */
-    private static final String[] BROW = {"bcbbcbba", "abcbabcb", "bbabbcab", "ba21b1ab", "b0112110", "1wg22gw1", "12222221", "01222210"};
+    /** a to e: hair; 0 to 3: skin; r, s: the headband; w, g: an eye; k: a brow; "." nothing. Only the front, the rest is all hair. */
+    private static final String[] BROW = {"bcbbcbba", "abcbabcb", "bbabbcab", "b112211b", "1kk12kk1", "1wg22gw1", "12222221", "01222210"};
     private static final String[] FRINGE = {"dcdcddcd", "srsrrsrs", "cd.ddc.d", "d...c..c", "c......d", "d......c", "c......b", "b......b"};
 
     private static BufferedImage skin() {
@@ -371,7 +446,7 @@ final class Broker {
             for (int x = 0; x < rows[y].length(); x++) {
                 char c = rows[y].charAt(x);
                 if (c != '.') {
-                    set(image, u + x, v + y, c == 'w' ? 0xB9B2A2 : c == 'g' ? 0x2A3A3C : c == 'r' ? SASH[2] : c == 's' ? SASH[3] : c >= 'a' ? HAIR[c - 'a'] : FACE[c - '0']);
+                    set(image, u + x, v + y, c == 'w' ? 0xB9B2A2 : c == 'g' ? 0x2A3A3C : c == 'k' ? BROWS : c == 'r' ? SASH[2] : c == 's' ? SASH[3] : c >= 'a' ? HAIR[c - 'a'] : FACE[c - '0']);
                 }
             }
         }

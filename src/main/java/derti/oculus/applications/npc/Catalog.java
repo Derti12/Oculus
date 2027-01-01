@@ -76,6 +76,10 @@ final class Catalog {
         gesture(gestures, "glad", Gesture.GLAD, "Сдержанно радуется (торговец)");
         gesture(gestures, "tune", Gesture.TUNE, "Крутит ручку колонки на плече (Амелия)");
         gesture(gestures, "mute", Gesture.MUTE, "Хлопает по колонке на плече (Амелия)");
+        gesture(gestures, "flinch", Gesture.FLINCH, "Отшатывается и держится за бок");
+        gesture(gestures, "scold", Gesture.SCOLD, "Потирает руку и грозит пальцем (механик)");
+        gesture(gestures, "huff", Gesture.HUFF, "Поправляет очки и возмущается (Амелия)");
+        gesture(gestures, "glare", Gesture.GLARE, "Отряхивает плечо и подаётся ближе (Брокер)");
         GESTURE_OPTIONS = List.copyOf(gestures);
 
         List<NpcOption> shots = new ArrayList<>();

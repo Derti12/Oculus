@@ -152,22 +152,65 @@ final class Amelie {
     /** How she looks while she talks and when she blinks, see Mimic.java: the same face with a few other dots, her glasses are over it. */
     private static void faces() throws IOException {
         BufferedImage skin = skin();
-        for (String eyes : new String[] {"look", "blink"}) {
+        for (String eyes : new String[] {"look", "blink", "brow", "wry", "wide", "smile", "cross", "left", "right"}) {
             for (String mouth : new String[] {"shut", "small", "half", "wide", "open"}) {
                 if (eyes.equals("look") && mouth.equals("shut")) {
                     continue; // that is the head itself
                 }
                 BufferedImage face = Npc.face(skin);
-                if (eyes.equals("blink")) {
-                    Npc.dots(face, 0xFFD3B09A, 1, 4, 2, 4, 5, 4, 6, 4);
-                    Npc.dots(face, 0xFF80523F, 1, 5, 2, 5, 5, 5, 6, 5); // the lashes
-                }
+                eyes(face, eyes);
                 Npc.mouth(face, mouth, 0xFF5E332E, 0xFF8E524C);
                 String picture = "face/amelie_" + eyes + "_" + mouth;
                 PackGenerator.image("assets/oculus/textures/item/npc/" + picture + ".png", face);
                 write("face_" + eyes + "_" + mouth, "\"face\": \"oculus:item/npc/" + picture + "\", ",
                         Npc.faced(Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0)) + ",\n" + Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5));
             }
+        }
+    }
+
+    /** Her lashes are her brows as well, as on most skins; above them there is one row of skin below the fringe. Left and right are her own. */
+    private static void eyes(BufferedImage face, String eyes) {
+        int dark = 0xFF2E1A15;
+        int lash = 0xFF80523F;
+        int white = 0xFFE8E5E0;
+        int lid = 0xFFD3B09A;
+        switch (eyes) {
+            case "blink" -> {
+                Npc.dots(face, lid, 1, 4, 2, 4, 5, 4, 6, 4);
+                Npc.dots(face, lash, 1, 5, 2, 5, 5, 5, 6, 5);
+            }
+            case "brow" -> {
+                Npc.dots(face, lid, 1, 4, 2, 4, 5, 4, 6, 4);
+                Npc.dots(face, dark, 2, 3, 5, 3);
+            }
+            case "wry" -> { // only one of them
+                Npc.dots(face, lid, 5, 4, 6, 4);
+                Npc.dots(face, dark, 5, 3);
+            }
+            case "wide" -> {
+                Npc.dots(face, white, 1, 4, 6, 4);
+                Npc.dots(face, lash, 2, 4, 5, 4);
+                Npc.dots(face, dark, 2, 3, 5, 3);
+            }
+            case "smile" -> {
+                Npc.dots(face, lash, 1, 4, 2, 4, 5, 4, 6, 4); // shut, and the cheeks push them up
+                Npc.dots(face, lid, 2, 5, 5, 5);
+                Npc.dots(face, 0xFFD9AE9E, 1, 5, 6, 5);
+            }
+            case "cross" -> { // they come down to each other
+                Npc.dots(face, lid, 1, 4, 6, 4);
+                Npc.dots(face, lash, 1, 3, 6, 3, 3, 4, 4, 4);
+                Npc.dots(face, dark, 2, 4, 5, 4);
+            }
+            case "left" -> {
+                Npc.dots(face, white, 1, 5, 5, 5);
+                Npc.dots(face, lash, 2, 5, 6, 5);
+            }
+            case "right" -> {
+                Npc.dots(face, lash, 1, 5, 5, 5);
+                Npc.dots(face, white, 2, 5, 6, 5);
+            }
+            default -> { }
         }
     }
 

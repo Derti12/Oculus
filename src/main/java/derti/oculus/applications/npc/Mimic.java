@@ -5,15 +5,20 @@ import java.util.random.RandomGenerator;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The face of somebody who talks: a few dots of his skin that become a mouth, eyes that blink and a brow, as far as they
- * can be seen, see {@link Bearing}. It also tells where a phrase begins, so that his hands and his head know it. No game
- * classes here.
+ * The face of somebody who talks: a few dots of his skin that become a mouth, eyes and brows, as far as they can be seen,
+ * see {@link Bearing}. It also tells where a phrase begins, so that his hands and his head know it. No game classes here.
  * <p>
  * The names of the looks are those of the models, see tools/Npc.java.
  */
 final class Mimic {
 
     enum Mouth { SHUT, SMALL, HALF, WIDE, OPEN }
+
+    /**
+     * Brows up; only one of them; a fright; shut because she is glad; brows that meet over narrow eyes; a look aside, to
+     * his own left or right, while the head stays where it is.
+     */
+    enum Eyes { LOOK, BLINK, BROW, WRY, WIDE, SMILE, CROSS, LEFT, RIGHT }
 
     /**
      * What his hands have to know about his words.
@@ -68,6 +73,10 @@ final class Mimic {
     private int nextBlink = 60;
     private int blink;
     private boolean again;
+    /** Ticks until he looks somewhere else though he says nothing, ticks of it, and whether to his left. */
+    private int nextGlance = 90;
+    private int glance;
+    private boolean left;
 
     Mimic(Bearing bearing, RandomGenerator random) {
         this(bearing, random, PHRASE);
@@ -183,6 +192,36 @@ final class Mimic {
             again = !again && random.nextInt(6) == 0;
             nextBlink = again ? BLINK + 4 : random.nextInt(50, 130);
         }
+        glance = Math.max(0, glance - 1);
+        if (bearing != null && bearing.eyes.contains(Eyes.LEFT) && --nextGlance <= 0) {
+            glance = random.nextInt(8, 26);
+            left = random.nextBoolean();
+            nextGlance = glance + random.nextInt(50, 170);
+        }
+    }
+
+    /** What his eyes do by themselves: in every phrase something else, and between them they wander. */
+    private Eyes plays() {
+        if (bearing == null || bearing == Bearing.MECHANIC) {
+            return Eyes.LOOK;
+        }
+        if (silent > HOLDS) {
+            return glance <= 0 ? Eyes.LOOK : left ? Eyes.LEFT : Eyes.RIGHT;
+        }
+        return bearing == Bearing.AMELIE ? switch (number % 6) {
+            case 1 -> since > 1 && since < 14 ? Eyes.BROW : Eyes.LOOK;
+            case 2 -> since > 5 && since < 15 ? Eyes.RIGHT : Eyes.LOOK; // for a word
+            case 3 -> since > 3 && since < 26 ? Eyes.WRY : Eyes.LOOK;
+            case 5 -> since < 9 || since > 16 && since < 26 ? Eyes.BROW : Eyes.LOOK;
+            default -> Eyes.LOOK;
+        } : switch (number % 6) {
+            case 0 -> since > 2 && since < 15 ? Eyes.BROW : Eyes.LOOK;
+            case 1 -> since > 3 && since < 30 ? Eyes.CROSS : Eyes.LOOK;
+            case 2 -> since > 4 && since < 24 ? Eyes.RIGHT : Eyes.LOOK; // his shoulder is turned away, see TalkPose
+            case 3 -> since < 22 ? Eyes.CROSS : Eyes.LOOK;
+            case 4 -> since > 2 && since < 10 ? Eyes.LEFT : since > 9 && since < 18 ? Eyes.RIGHT : Eyes.LOOK;
+            default -> since > 1 && since < 18 ? Eyes.BROW : Eyes.LOOK;
+        };
     }
 
     Beat beat() {
@@ -193,13 +232,19 @@ final class Mimic {
         return mouth;
     }
 
-    /** Model of his head now. @param asleep his eye is shut, @param raised the brow is up, whatever he says */
-    String model(boolean asleep, boolean raised) {
-        String eyes = asleep || blink > 0 ? "blink" : bearing != null && bearing.brow && (raised || asks) ? "brow" : "look";
-        return model(eyes, bearing != null && bearing.mouth ? mouth : Mouth.SHUT);
+    /** Model of his head now. @param wanted what his eyes do, whatever he says; {@code null}: what goes with his words */
+    String model(@Nullable Eyes wanted) {
+        if (bearing == null) {
+            return model(Eyes.LOOK, Mouth.SHUT);
+        }
+        Eyes eyes = wanted != null ? wanted : asks ? Eyes.BROW : plays();
+        if (blink > 0 && eyes != Eyes.SMILE) {
+            eyes = Eyes.BLINK;
+        }
+        return model(bearing.eyes.contains(eyes) ? eyes : Eyes.LOOK, mouth);
     }
 
-    static String model(String eyes, Mouth mouth) {
-        return eyes.equals("look") && mouth == Mouth.SHUT ? "head" : "face_" + eyes + "_" + mouth.name().toLowerCase(Locale.ROOT);
+    static String model(Eyes eyes, Mouth mouth) {
+        return eyes == Eyes.LOOK && mouth == Mouth.SHUT ? "head" : ("face_" + eyes + "_" + mouth).toLowerCase(Locale.ROOT);
     }
 }

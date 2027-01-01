@@ -151,33 +151,8 @@ class BrokerTest {
         int behind = (BrokerPose.BEHIND[0] + BrokerPose.BEHIND[1]) / 2;
         assertTrue(Math.abs(stands(behind, true).of(Part.HEAD)[1]) > 50);
         assertTrue(Math.abs(stands(behind, false).of(Part.HEAD)[1]) < 25, "he looks at whom he talks to");
-        int hood = (BrokerPose.HOOD[0] + BrokerPose.HOOD[1]) / 2;
-        assertTrue(stands(hood, true).hand(true).y > 4, "a hand at the hood");
-    }
-
-    private static Vector3f point(NpcPose pose) {
-        Placed forearm = pose.place(Part.RIGHT_FOREARM, 0);
-        return forearm.turn().transform(new Vector3f(0, -23, 0)).mul(Puppet.PIXEL).add(forearm.at()).mul(NpcPose.Build.BROKER.tall());
-    }
-
-    /** The blade is never in the ground, and when he talks its point never comes near the one he talks to. */
-    @Test
-    void hisBladeStaysOutOfTheGroundAndAwayFromTheGuest() {
-        for (int time = 0; time < BrokerPose.ROUND; time++) {
-            assertTrue(point(stands(time, true)).y > 0.01, "alone at " + time);
-            Vector3f point = point(stands(time, false));
-            assertTrue(point.y > 0.01 && point.y < 0.45 && point.z < 0.9 && point.x < -0.8, time + " " + point);
-        }
-        for (Gesture gesture : Set.copyOf(Catalog.GESTURES.values())) {
-            for (int age = 0; age < 60; age += 3) {
-                Vector3f point = point(BrokerPose.armed(NpcPose.of(gesture, age, age, 0, 0), 0));
-                assertTrue(point.y > -0.05 && (point.z < 1.05 || point.x < -0.9), gesture + " " + age + " " + point);
-            }
-        }
-        for (double phase = 0; phase < 1; phase += 0.05) {
-            Vector3f point = point(BrokerPose.armed(NpcPose.of(Gesture.STAND, 0, 0, 0, 0).walking(phase, 1, 3, true), 1));
-            assertTrue(point.y > -0.05 && point.z < 0, phase + " " + point);
-        }
+        int collar = (BrokerPose.COLLAR[0] + BrokerPose.COLLAR[1]) / 2;
+        assertTrue(stands(collar, true).hand(false).y > 0 && stands(60, true).hand(false).y < -6, "a hand at his shawl");
     }
 
     private static NpcPose stands(int time, boolean alone) {

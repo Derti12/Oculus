@@ -96,7 +96,7 @@ class BundledConfigTest {
             assertEquals(version < 7 ? 0.6 : 1.5, old.getDouble("npc.sounds.removal.tear.pitch"));
             assertEquals(List.of("Моё"), old.getStringList("npc.speech.harm-5"));
         }
-        assertEquals(7, load().getInt("config-version"));
+        assertEquals(8, load().getInt("config-version"));
     }
 
     /** Tiles of the previous layout move to the wires; tiles arranged by the admin stay. */

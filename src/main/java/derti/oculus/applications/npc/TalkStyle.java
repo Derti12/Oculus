@@ -16,8 +16,8 @@ public enum TalkStyle {
     GRIM("grim", "Тёмное фэнтези", 2, 136, 3, 38, 256, -130, -127, 82, 10),
     /** The dark blue body of the mycelium with its threads and mushrooms, like the windows of the infected. */
     MYCEL("mycel", "Грибница", 3, 136, 3, 38, 256, -130, -127, 82, 10),
-    /** Dark leather under a torn burgundy cloth, held by steel and bandages; a lamp with violet light hangs on it. For the Broker. */
-    CLOAK("cloak", "Плащ и сталь", 4, 136, 3, 38, 256, -130, -127, 82, 10);
+    /** Dark wool with a woven border and a fringe. For the Broker. */
+    CLOAK("cloak", "Тканая шаль", 4, 136, 3, 38, 256, -130, -127, 82, 10);
 
     public static final List<NpcOption> OPTIONS = Arrays.stream(values()).map(style -> new NpcOption(style.id, style.label)).toList();
 

@@ -34,7 +34,7 @@ final class ExtractionScene {
     private final ItemDisplay glow;
     private final ItemDisplay hole;
     private final ItemDisplay stain;
-    private final ItemDisplay blade;
+
     private final Extraction film;
     private boolean alive = true;
     private int shot = -1;
@@ -57,7 +57,7 @@ final class ExtractionScene {
         glow = own("glow");
         hole = stage.thing(SkinLibrary.item("dream/hole"));
         stain = own("stain");
-        blade = own("blade");
+
         film = new Extraction(stage.local(stands.toVector()), stage.local(place.toVector().add(camera.open())).x);
         figure.vanish(viewer, true);
         draw(0);
@@ -133,7 +133,7 @@ final class ExtractionScene {
         put(glow, film.glow(), film.glows(), ticks);
         put(hole, film.hole(), film.torn(), ticks);
         put(stain, film.glow(), film.stain(), ticks);
-        put(blade, film.blade(), Build.BROKER.scale, ticks);
+
         Vector3f[] ends = film.wires();
         if (ends == null) {
             stage.move(wires, film.implant().at(), new Quaternionf(), new Vector3f(), ticks);

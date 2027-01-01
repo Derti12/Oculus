@@ -55,7 +55,7 @@ class TalksTest {
         NpcCard amelie = without(Amelie.card(), "Чем вы занимаетесь?");
         assertSame(amelie, Talks.renew(amelie, 4), "her words were changed by an admin");
         assertFalse(Set.of(Talks.AMELIE_BEFORE, Talks.AMELIE_NAMELESS).contains(Talks.signature(Amelie.card())));
-        assertFalse(Set.of(Talks.BROKER_BEFORE, Talks.BROKER_CUTS).contains(Talks.signature(Broker.card())));
+        assertFalse(Set.of(Talks.BROKER_BEFORE, Talks.BROKER_CUTS, Talks.BROKER_ARMED).contains(Talks.signature(Broker.card())));
         // Exactly what she said in 1.32.0.
         NpcCard.Topic mechanic = Amelie.card().topic("механик");
         NpcCard nameless = Amelie.card().withTopic("механик", new NpcCard.Topic(mechanic.lines(),

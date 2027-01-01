@@ -196,8 +196,7 @@ final class NpcFigure {
     private Map<Part, NpcPose.Placed> drawn = Map.of();
     /** Whether he stands like the Broker. */
     private boolean broker;
-    /** Whether the blade is in his hand now. */
-    private boolean armed;
+
     /** Of Amélie: what she says to herself, the words over her head, and ticks the box on her shoulder still talks. */
     private @Nullable Chatter chatter;
     private @Nullable TextDisplay bubble;
@@ -265,7 +264,6 @@ final class NpcFigure {
         stump = build == Build.STUMP ? new StumpPose(ThreadLocalRandom.current().nextLong()) : null;
         grudge.forget();
         broker = models.equals(SkinLibrary.BROKER);
-        armed = false;
         chatter = models.equals(SkinLibrary.AMELIE) ? new Chatter() : null;
         airing = 0;
     }
@@ -698,9 +696,7 @@ final class NpcFigure {
             if (broker && (gesture == Gesture.STAND || gesture == Gesture.NOD) && !walks() && grip <= 0) {
                 return BrokerPose.stand(own, clock, partners.isEmpty());
             }
-            if (wields()) {
-                return BrokerPose.armed(own, 0);
-            }
+
             return radio() && OTHER_HAND.contains(gesture) ? own.otherHand() : own;
         }
         if (stance.upright && !StancePose.seated(gesture)) { // he talks already while his arms come down
@@ -709,19 +705,6 @@ final class NpcFigure {
         return StancePose.of(stance, moment());
     }
 
-    /** The Broker has a blade in his hand, unless he needs it for something else. */
-    private boolean wields() {
-        return broker && !down() && grip <= 0 && gesture != Gesture.WORK && gesture != Gesture.STOW && gesture != Gesture.SLEEP;
-    }
-
-    /** Draws it or puts it away. */
-    private void arm() {
-        ItemDisplay forearm = parts.get(Part.RIGHT_FOREARM);
-        if (forearm != null && armed != wields()) {
-            armed = !armed;
-            forearm.setItemStack(SkinLibrary.item(models + Part.RIGHT_FOREARM.model() + (armed ? "_armed" : "")));
-        }
-    }
 
     /** From where he lives to where he is. */
     private org.bukkit.util.Vector shift() {
@@ -838,7 +821,6 @@ final class NpcFigure {
             hidden.clear();
         }
         shown = null;
-        armed = false;
         entities.forEach(Entity::remove);
         entities.clear();
         parts.clear();
@@ -865,7 +847,6 @@ final class NpcFigure {
         if (!dressed && skins.ready(models)) {
             dressed = true;
             parts.forEach((part, display) -> display.setItemStack(skins.item(models, part)));
-            armed = false;
         }
         Set<UUID> present = new HashSet<>();
         for (Player player : near) {
@@ -1478,10 +1459,7 @@ final class NpcFigure {
         pose.approach(wanted);
         boolean free = gesture == Gesture.STAND || gesture == Gesture.NOD;
         NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : pose;
-        arm();
-        if (armed && walks()) {
-            BrokerPose.armed(now, walking); // it is changed itself
-        }
+
         if (walks() && held.kind().steady()) {
             HeldPose.arms(now, held.kind(), grip, -1, clock);
         }

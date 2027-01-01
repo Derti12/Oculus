@@ -89,7 +89,19 @@ public final class ConfigManager {
                     "[refuse]Знаю я, чьи это руки. [pause:10]Он только вынимать и умеет.")),
             new Replaced(7, "npc.speech.install-angry", List.of("Стой смирно. [pause:10]И не ной. К нему же ты ходил без нытья.",
                     "По живому шву ставлю. [pause:10]Позорище…")),
-            new Replaced(7, "npc.speech.installed-angry", List.of("[point]Готово. [pause:12]Увижу там ещё один надрез – будешь ходить с отвёрткой в голове.")));
+            new Replaced(7, "npc.speech.installed-angry", List.of("[point]Готово. [pause:12]Увижу там ещё один надрез – будешь ходить с отвёрткой в голове.")),
+            // He scolds instead of giving a lecture; and the window of the Broker is made of wool.
+            new Replaced(8, "npc.sounds.cloak.key", "minecraft:item.armor.equip_leather"),
+            new Replaced(8, "npc.speech.greeting-removed", List.of("<player>... [pause:12]Где имплант? Только не говори, что его вырвал этот, в капюшоне.",
+                    "Вырвали, значит. [pause:10]И ты на ногах. Это везение, а не его мастерство.")),
+            new Replaced(8, "npc.speech.scarred", List.of("[peer]Стой. [pause:16]Это что у тебя на виске?",
+                    "[crossed]Его вырвали. Рукой. С проводами! [pause:12]Ты понимаешь, чем это кончается?",
+                    "[point]Они идут к глазам и глубже. Чуть левее – и ты не видишь. Чуть глубже – не просыпаешься.",
+                    "[refuse]Я отключаю их по одному, целый час. А он дёргает, как гвоздь из доски!")),
+            new Replaced(8, "npc.speech.install-angry", List.of("Стой и молчи. [pause:10]Мне за ним ещё рваные концы искать.",
+                    "Больно? [pause:10]Это его работа болит, не моя.")),
+            new Replaced(8, "npc.speech.installed-angry", List.of("[point]Стоит. [pause:12]Второй раз это место может не зажить. Я не пугаю, я считаю.",
+                    "[crossed]И к нему больше ни ногой. [pause:10]В другой раз тебя оттуда принесут.")));
 
     /** Themes that a file from before config-version 6 cannot know: the mechanic sells them. */
     private static final List<String> DESIGNS = List.of("plush", "mimimi", "stationery");

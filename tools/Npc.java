@@ -238,7 +238,7 @@ final class Npc {
         paper(font, next);
         grown(font, next, "grim", 0xE200, new BufferedImage[] {Grim.window(0), Grim.window(1), Grim.window(2)}, Grim::tag, Grim.growth(), Grim.plate(PLATE_ROWS));
         grown(font, next, "mycel", 0xE300, new BufferedImage[] {Mycel.talk(0), Mycel.talk(1), Mycel.talk(2)}, Mycel::tag, Mycel.bud(), Mycel.plate(PLATE_ROWS));
-        grown(font, next, "cloak", 0xE400, new BufferedImage[] {Cloth.window(0), Cloth.window(1), Cloth.window(2)}, Cloth::tag, Cloth.rivet(), Cloth.plate(PLATE_ROWS));
+        grown(font, next, "cloak", 0xE400, new BufferedImage[] {Cloth.window(0), Cloth.window(1), Cloth.window(2)}, Cloth::tag, Cloth.knot(), Cloth.plate(PLATE_ROWS));
         PackGenerator.write("assets/oculus/font/talk.json", font.append("\n  ]\n}\n").toString());
 
         for (int i = 0; i < PANEL_LETTERS.length; i++) {

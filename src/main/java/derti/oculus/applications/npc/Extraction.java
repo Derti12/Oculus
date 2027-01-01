@@ -9,10 +9,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * The film in which an implant is torn out, like the one in {@link NightmarePath}: he leaves his blade in the ground,
- * comes up to the player, holds their head with one hand and takes hold of the wires at their temple with the other.
+ * The film in which an implant is torn out, like the one in {@link NightmarePath}: he comes up to the player, holds their head with one hand and takes hold of the wires at their temple with the other.
  * He pulls twice, sparks fly and the wires get longer; with the last pull the implant comes too and hangs on them from
- * his fist. He looks at it until its light has died, puts it away under his cloak and goes back.
+ * his fist. He looks at it until its light has died, puts it away under his shawl and goes back.
  */
 final class Extraction extends Visit {
 
@@ -174,10 +173,6 @@ final class Extraction extends Visit {
         return since < 6 || age() < DIES && (since % 11 < 6 - since / 9 || since > 30 && since < 33);
     }
 
-    /** His blade, in the ground beside the place he has come from; he takes it again. */
-    Placed blade() {
-        return new Placed(new Vector3f(start).add(0.7f, 23 * PIXEL, 0), new Quaternionf().rotateZ((float) Math.toRadians(13)).rotateY(0.5f));
-    }
 
     /** From where to where the wires go; {@code null}: there is nothing to see. */
     Vector3f @org.jspecify.annotations.Nullable [] wires() {

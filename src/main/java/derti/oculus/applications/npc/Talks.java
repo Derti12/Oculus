@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Talks {
 
     /** Of the dialogues in npcs.yml. */
-    public static final int VERSION = 7;
+    public static final int VERSION = 8;
     /** The dialogue of Gerbi in 1.26.0, if nobody has changed a word of it. */
     static final int GERBI_BEFORE = -863178205;
     /** The same for Amélie in 1.28.0. */
@@ -24,6 +24,8 @@ public final class Talks {
     /** Both in 1.32.0, before the mechanic had a name and the Broker put his knife away. */
     static final int AMELIE_NAMELESS = 107381322;
     static final int BROKER_CUTS = -176269844;
+    /** And the Broker in 1.33.0, when he still was in armor. */
+    static final int BROKER_ARMED = 801465588;
 
     /** What they said in 1.27.0, by the question; whoever still says it word by word says the new things instead. */
     private static final List<List<String>> OLD = List.of(
@@ -50,7 +52,7 @@ public final class Talks {
         }
         int words = signature(card);
         if (card.look().broker()) {
-            NpcCard his = words == BROKER_BEFORE || words == BROKER_CUTS ? replaced(card, Broker.card()) : card;
+            NpcCard his = words == BROKER_BEFORE || words == BROKER_CUTS || words == BROKER_ARMED ? replaced(card, Broker.card()) : card;
             // His own window instead of the paper, unless somebody has chosen another one.
             return version < 6 && his.style() == TalkStyle.PAPER ? his.withStyle(TalkStyle.CLOAK) : his;
         }

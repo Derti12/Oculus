@@ -344,14 +344,17 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
 
     /** The creature for the event with what it has to say; it has no goods yet. */
     public static NpcCard merchant() {
-        return new NpcCard(false, "Торговец", new Look(Skins.MERCHANT, null, null, false), ZOOM_USUAL, Route.NONE, Map.of(START, new Topic(
-                List.of(Line.of(Step.pause(2)).withEmotion("tilt")), List.of(
+        Map<String, Topic> topics = new LinkedHashMap<>();
+        topics.put(START, new Topic(List.of(Line.of(Step.pause(2)).withEmotion("tilt")), List.of(
                 new Answer("Кто ты?", List.of(said("Ах, любопытство... [pause:14]Осторожнее: оно обойдётся вам дороже моего товара.", "loom"),
                         said("Не бледнейте, вам это не к лицу. [pause:10]Я всего лишь торговец.", "bow")), AGAIN, ""),
                 new Answer("Что ты продаёшь?", List.of(said("Товар мой редкий. [pause:10]Не чета тому хламу, что звенит у вас в карманах.", "unveil"),
                         said("Увы, пока я его лишён. Но скоро вы увидите образцы... [pause:14]если умеете ждать.", "vial")), AGAIN, ""),
                 new Answer("Ты опасен?", List.of(said("Пока что нет... [pause:16]Цените это «пока».", "laugh"),
                         said("Не вижу повода... [pause:16]совершать глупости. И вам не советую.", "tilt")), AGAIN, ""),
+                others(),
+                new Answer("Уйти", List.of(), END, ""))));
+        topics.put(OTHERS, new Topic(List.of(), List.of(
                 new Answer(ABOUT_GERBI, List.of(said("Ах, мой маленький поставщик. [pause:12]Скрипит, как старая дверь.", "bow"),
                         said("Жалуется двести лет подряд. [pause:14]И опоздал всего однажды.", "tilt"),
                         said("Не говорите ему, что я доволен. [pause:10]Испортится.", "loom")), AGAIN, ""),
@@ -361,7 +364,17 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                 new Answer(ABOUT_AMELIE, List.of(said("Дама с говорящим ящиком на плече? [pause:14]Прошла мимо, не дыша.", "tilt"),
                         said("Ящик её болтает за тех, кого там нет. [pause:12]Невоспитанно.", "wrap"),
                         said("Пусть носит его на плече. [pause:12]Лишь бы не в голове.", "bow")), AGAIN, ""),
-                new Answer("Уйти", List.of(), END, "")))), TalkStyle.GRIM);
+                returns())));
+        return new NpcCard(false, "Торговец", new Look(Skins.MERCHANT, null, null, false), ZOOM_USUAL, Route.NONE, topics, TalkStyle.GRIM);
+    }
+
+    /** All the questions about somebody else are behind this one, so there are not too many at once. */
+    static Answer others() {
+        return new Answer(ABOUT_OTHERS, List.of(), OTHERS, "");
+    }
+
+    static Answer returns() {
+        return new Answer("Назад", List.of(), BACK, "");
     }
 
     /** The stump that brings the merchant his mushrooms, is tired of it and lets everybody feel that. */
@@ -376,7 +389,10 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                         said("Таскаю Торговцу грибы. Он кланяется, а ноги стираю я.", "point")), AGAIN, ""),
                 new Answer("Ты устал?", List.of(), "усталость", ""),
                 new Answer("Что за грибы?", List.of(), "грибы", ""),
-                new Answer("Ты боишься Торговца?", List.of(said("Я? Этой совы-переростка? [pause:14]Тише ты. Он всё слышит.", "nervous"),
+                others(),
+                new Answer("Мне пора", List.of(said("Ну наконец-то. [pause:10]Иди, иди. И плечо помой.", "refuse")), END, "")));
+        Topic others = new Topic(List.of(), List.of(
+                new Answer(AFRAID, List.of(said("Я? Этой совы-переростка? [pause:14]Тише ты. Он всё слышит.", "nervous"),
                         said("Однажды я опоздал. Он ничего не сказал. [pause:12]Только голову перевернул.", "whisper")), AGAIN, ""),
                 new Answer(ABOUT_MECHANIC, List.of(said("Этот, с паяльником? [pause:10]Мне с ним делить нечего.", "shrug"),
                         said("Но железки в головы совать... [pause:12]Голова вам что, дупло?", "crossed"),
@@ -384,7 +400,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                 new Answer(ABOUT_AMELIE, List.of(said("Ходячая болтовня с антенной? [pause:10]Мне она ничего не сделала.", "shrug"),
                         said("Но ящик её орёт на весь лес. [pause:12]Мох вянет.", "crossed"),
                         said("И я ей не мебель. [pause:10]Так и передай. Хотя нет, лень.", "refuse")), AGAIN, ""),
-                new Answer("Мне пора", List.of(said("Ну наконец-то. [pause:10]Иди, иди. И плечо помой.", "refuse")), END, "")));
+                returns()));
         Topic tired = new Topic(List.of(
                 said("Устал? [pause:12]Нет, я просто так ненавижу всех подряд.", "peer"),
                 said("Двести лет стоял, никого не трогал. И вот: мох, овраг, корзина.", "talk"),
@@ -409,9 +425,14 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         topics.put(START, start);
         topics.put("усталость", tired);
         topics.put("грибы", mushrooms);
+        topics.put(OTHERS, others);
         return new NpcCard(false, "Герби", new Look(Skins.STUMP, null, null, false), ZOOM_USUAL, Route.NONE, topics, TalkStyle.PAPER);
     }
 
+    /** A topic that only collects questions: nothing is said in it. */
+    static final String OTHERS = "другие";
+    static final String ABOUT_OTHERS = "О других…";
+    static final String AFRAID = "Ты боишься Торговца?";
     static final String ABOUT_GERBI = "Кто такой Герби?";
     static final String ABOUT_MECHANIC = "Что скажешь о механике?";
     static final String ABOUT_AMELIE = "Что скажешь об Амелии?";

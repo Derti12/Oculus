@@ -28,7 +28,6 @@ final class Amelie {
     private static final String BOX = "колонка";
     private static final String HERSELF = "о себе";
     private static final String MECHANIC = "механик";
-    private static final String FOREST = "лес";
 
     private Amelie() {
     }
@@ -50,15 +49,13 @@ final class Amelie {
                 said("Амелия Роше, коммуникационный отдел. Руку, с вашего позволения, не подам.", "crossed", grown, stranger),
                 said("Не обижайтесь. [pause:8]Просто у вас что-то светится под кожей.", "peer", grown)), List.of(
                 new Answer("Чем вы занимаетесь?", List.of(), WORK, ""),
-                new Answer("Что это у вас на плече?", List.of(), BOX, ""),
                 new Answer("Расскажите о себе", List.of(), HERSELF, ""),
-                new Answer("Вы знаете механика?", List.of(), MECHANIC, ""),
                 new Answer("Механик сказал, что зайдёт", List.of(
                         said("Правда? [pause:12]Когда? То есть... разумеется. Из-за колонки.", "start"),
                         said("Погодите, она ведь работает. [tune]Вот. [pause:16]Теперь этот винт не держится.", "think"),
                         said("Merci! [pause:10]И ни слова ему про винт.", "hush")), NpcCard.AGAIN, "")
                         .withTerms(when(marked(ASKS), marked(COMES), unmarked(GLAD)).withMemory(0, GLAD, "")),
-                new Answer("Как вам лесные жители?", List.of(), FOREST, ""),
+                NpcCard.others(),
                 new Answer("До свидания", List.of(
                         said("Уже? Ну что ж, не держу. [pause:8]Хотя очень хотелось.", "shrug", clean),
                         said("Заходите ещё. И осторожнее там, снаружи. Au revoir!", "wave", clean),
@@ -66,6 +63,7 @@ final class Amelie {
         topics.put(WORK, new Topic(List.of(
                 said("Слежу, чтобы все друг друга слышали. Этажи, вышки, дальние посты.", "open"),
                 said("Звучит важно, правда? А на деле полдня прошу людей говорить в микрофон, а не рядом с ним.", "laugh")), List.of(
+                new Answer("Что это у вас на плече?", List.of(), BOX, ""),
                 new Answer("Что за «Спарк Индастрис»?", List.of(
                         said("Импланты, связь, свет в окнах. Если здесь что-то гудит, скорее всего, это наше.", "chest"),
                         said("Подробности были в буклете. [pause:12]Буклеты, правда, отозвали. [shrug]Опечатка, наверное.", "think")), NpcCard.AGAIN, ""),
@@ -128,9 +126,10 @@ final class Amelie {
                         // What he promised before she forgot the player does not count any more.
                         .withTerms(when(unmarked(ASKS)).withMemory(0, ASKS, COMES)),
                 back())));
-        topics.put(FOREST, new Topic(List.of(
-                said("По инструкции их следует избегать. Обычно я с инструкциями спорю. [pause:10]С этой – нет.", "crossed")), List.of(
+        topics.put(NpcCard.OTHERS, new Topic(List.of(), List.of(
+                new Answer("Вы знаете механика?", List.of(), MECHANIC, ""),
                 new Answer("Вы видели Торговца?", List.of(
+                        said("По инструкции лесных жителей следует избегать. Обычно я с инструкциями спорю. [pause:10]С этой – нет.", "crossed"),
                         said("Издали. Он поклонился. [pause:12]Голова при этом смотрела в другую сторону.", "nervous"),
                         said("Я вежливо кивнула и ушла. Очень быстро. [pause:8]Почти бегом.", "refuse")), NpcCard.AGAIN, ""),
                 new Answer("А пенька Герби?", List.of(
@@ -139,7 +138,7 @@ final class Amelie {
                 new Answer("Чем плох мицелий?", List.of(
                         said("Люди с ним в голове замолкают посреди фразы и слушают. [pause:14]Не вас.", "nervous"),
                         said("Я всю жизнь работаю со связью. [pause:10]Такой связи я не пожелаю никому.", "refuse")), NpcCard.AGAIN, ""),
-                back())));
+                NpcCard.returns())));
         return new NpcCard(false, "Амелия Роше", new NpcCard.Look(Skins.AMELIE, null, null, true), NpcCard.ZOOM_USUAL, NpcCard.Route.NONE, topics,
                 TalkStyle.OCULUS);
     }

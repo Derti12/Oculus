@@ -96,7 +96,22 @@ class BundledConfigTest {
             assertEquals(version < 7 ? 0.6 : 1.5, old.getDouble("npc.sounds.removal.tear.pitch"));
             assertEquals(List.of("Моё"), old.getStringList("npc.speech.harm-5"));
         }
-        assertEquals(8, load().getInt("config-version"));
+        assertEquals(9, load().getInt("config-version"));
+    }
+
+    /** It was the default until 1.37.0, so only whoever writes it into a new file wants it. */
+    @Test
+    void anAnswerIsNotRepeatedAnyMore() throws Exception {
+        for (int version : new int[] {8, 9}) {
+            YamlConfiguration old = new YamlConfiguration();
+            old.loadFromString("config-version: " + version + "\nnpc: { player-speaks: true, options: { who: \"Моё\" } }\n");
+            old.setDefaults(load());
+            ConfigManager.fillMissing(old);
+            ConfigManager.upgrade(old);
+            assertEquals(version == 9, old.getBoolean("npc.player-speaks"));
+            assertEquals("Моё", old.getString("npc.options.who"));
+            assertEquals("Другое…", old.getString("npc.options.more"));
+        }
     }
 
     /** Tiles of the previous layout move to the wires; tiles arranged by the admin stay. */

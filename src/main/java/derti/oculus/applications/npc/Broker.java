@@ -53,20 +53,25 @@ final class Broker {
                         said("И сразу предупреждаю: обратно я его вставлять не собираюсь.", "point")), NpcCard.AGAIN, Catalog.REMOVE)
                         .withTerms(when(implant)),
                 new Answer("Чем вы занимаетесь?", List.of(), WORK, ""),
-                new Answer("Что думаете о «Спарк»?", List.of(), SPARK, ""),
-                new Answer("А о лесных жителях?", List.of(), FOREST, ""),
-                new Answer("На чьей вы стороне?", List.of(
-                        said("На своей. [pause:14]И советую вам однажды попробовать то же самое.", "crossed")), NpcCard.AGAIN, ""),
+                NpcCard.others(),
                 new Answer("До свидания", List.of(
                         said("Идите. Только постарайтесь не потерять голову раньше, чем решите избавиться от железки внутри неё.", "nod", implant),
                         said("Идите. [pause:10]И берегите голову. Она теперь целиком ваша.", "nod", none, marked(FREED)),
                         said("Идите. [pause:10]И не давайте ничего в себя вставлять. Сэкономите.", "nod", none, unmarked(FREED))), NpcCard.END, ""))));
+        topics.put(NpcCard.OTHERS, new Topic(List.of(), List.of(
+                new Answer("Что думаете о «Спарк»?", List.of(), SPARK, ""),
+                new Answer("А о лесных жителях?", List.of(), FOREST, ""),
+                new Answer("На чьей вы стороне?", List.of(
+                        said("На своей. [pause:14]И советую вам однажды попробовать то же самое.", "crossed")), NpcCard.AGAIN, ""),
+                NpcCard.returns())));
         topics.put(HIMSELF, new Topic(List.of(
                 said("Кто я? Никто особенный. Хожу, где ходится, сплю, где не дует.", "shrug"),
                 said("Снимать импланты я умею. За это кормят. [pause:10]Остальное неинтересно.", "stand")), List.of(
                 new Answer("Вы живёте один?", List.of(
                         said("Один. Никто не храпит и не уговаривает.", "stand"),
                         said("Бывает голодно, бывает холодно. [pause:12]Зато никому не должен.", "shrug")), NpcCard.AGAIN, ""),
+                new Answer("Почему вы помогаете людям?", List.of(
+                        said("Помогаю? Не обольщайтесь. [pause:10]Вы платите – я работаю. Всё довольно просто.", "shrug")), NpcCard.AGAIN, ""),
                 new Answer("Откуда у вас эта шаль?", List.of(
                         said("Старая. Ночью одеяло, днём дверь. [pause:10]Стены я с собой не ношу.", "chest"),
                         said("Греет без подписки. И обновлений не просит.", "stand")), NpcCard.AGAIN, ""),
@@ -92,8 +97,6 @@ final class Broker {
                 back())));
         topics.put(WORK, new Topic(List.of(
                 said("Снимаю импланты. Не ставлю, не чиню, не улучшаю. [pause:10]Снимаю.", "stand")), List.of(
-                new Answer("Почему вы помогаете людям?", List.of(
-                        said("Помогаю? Не обольщайтесь. [pause:10]Вы платите – я работаю. Всё довольно просто.", "shrug")), NpcCard.AGAIN, ""),
                 new Answer("Чем вам платить?", List.of(
                         said("Деньгами. Или находкой, какой нет на каждом прилавке.", "open"),
                         said("Рассказы о дружбе не принимаю. [pause:10]Уже пробовали.", "refuse")), NpcCard.AGAIN, ""),
@@ -103,8 +106,6 @@ final class Broker {
                 new Answer("Куда вы их деваете?", List.of(
                         said("Под шаль. Молчат, ничего не советуют. [pause:10]Лучшая компания за неделю.", "chest"),
                         said("Нет, не продаю. Хозяева заплатили, чтобы их больше никто не носил.", "refuse")), NpcCard.AGAIN, ""),
-                new Answer("А мицелий вы убираете?", List.of(
-                        said("Я достаю железо, а не пропалываю грядки. [pause:10]Это не ко мне.", "refuse")), NpcCard.AGAIN, ""),
                 new Answer("Может, поработаем вместе?", List.of(
                         said("Сотрудничество? Звучит как начало очередной проблемы. [pause:10]Нет, благодарю.", "refuse")), NpcCard.AGAIN, ""),
                 back())));
@@ -124,6 +125,8 @@ final class Broker {
                 new Answer("Кто такая Мать Мицелий?", List.of(
                         said("Та, что никогда не просит. [pause:12]Она ждёт, пока вы сочтёте её мысль своей.", "stand"),
                         said("«Спарк» хотя бы берёт подпись. [pause:10]Хватит о ней.", "turn")), NpcCard.AGAIN, ""),
+                new Answer("А мицелий вы убираете?", List.of(
+                        said("Я достаю железо, а не пропалываю грядки. [pause:10]Это не ко мне.", "refuse")), NpcCard.AGAIN, ""),
                 new Answer("Грибы хотя бы живые", List.of(
                         said("Плесень тоже живая. В гости вы её не зовёте.", "shrug")), NpcCard.AGAIN, ""),
                 new Answer("Вы видели Торговца?", List.of(

@@ -48,6 +48,8 @@ final class TalkScreen {
     private static final int SEEN = 3;
     private static final int UNFOLD = 4;
     private static final float FOLDED = 0.02f;
+    /** Ticks a chosen answer stays. */
+    private static final int KEPT = 12;
 
     private final JavaPlugin plugin;
     private final Player viewer;
@@ -60,6 +62,10 @@ final class TalkScreen {
     private final List<TextDisplay> numbers = new ArrayList<>();
     private final List<TextDisplay> answers = new ArrayList<>();
     private List<String> options = List.of();
+    /** Answers the player has heard already. */
+    private List<Boolean> known = List.of();
+    /** Ticks since one was chosen; 0: none is yet. */
+    private int kept;
     private int width;
     private int selected;
     private int age;
@@ -78,8 +84,14 @@ final class TalkScreen {
     }
 
     void openMenu(List<String> texts, int choice) {
+        openMenu(texts, texts.stream().map(text -> false).toList(), choice);
+    }
+
+    /** @param heard for every answer whether the player knows already what follows: such a one is dim */
+    void openMenu(List<String> texts, List<Boolean> heard, int choice) {
         closeMenu();
         options = texts;
+        known = heard;
         selected = choice;
         age = 0;
         brightAt = SEEN + choice;
@@ -96,7 +108,13 @@ final class TalkScreen {
     }
 
     void tick() {
-        if (options.isEmpty() || age > SEEN + UNFOLD + options.size()) {
+        if (kept > 0 && ++kept == KEPT - UNFOLD) {
+            write(numbers.get(selected), Component.empty());
+            write(answers.get(selected), Component.empty());
+            move(bright.getFirst(), plate(selected, FOLDED, 1), UNFOLD);
+            move(plates.get(selected), plate(selected, FOLDED, 0), UNFOLD);
+        }
+        if (kept > 0 || options.isEmpty() || age > SEEN + UNFOLD + options.size()) {
             return;
         }
         age++;
@@ -121,6 +139,23 @@ final class TalkScreen {
         return selected;
     }
 
+    /** It is chosen: all the others go away, and a moment later this one, too. */
+    void keep() {
+        kept = 1;
+        for (int i = 0; i < options.size(); i++) {
+            if (i != selected) {
+                write(numbers.get(i), Component.empty());
+                write(answers.get(i), Component.empty());
+                move(plates.get(i), plate(i, FOLDED, 0), UNFOLD);
+            }
+        }
+    }
+
+    /** Whether nothing is left to be seen of it. */
+    boolean gone() {
+        return kept >= KEPT;
+    }
+
     /** Whether all answers can be read: a click that was meant for the words before must not choose one. */
     boolean open() {
         return !options.isEmpty() && age >= SEEN + UNFOLD + options.size() - 1;
@@ -130,8 +165,12 @@ final class TalkScreen {
     private void paint() {
         for (int i = 0; i < Math.min(options.size(), age - SEEN - UNFOLD + 1); i++) {
             boolean chosen = i == selected && age >= brightAt + UNFOLD;
-            write(numbers.get(i), Component.text(i + 1, chosen ? look.chosen() : pack ? look.accent() : look.plain()));
-            write(answers.get(i), Component.text(options.get(i), chosen ? look.chosen() : pack ? look.answer() : NamedTextColor.WHITE));
+            boolean dim = known.get(i);
+            TextColor number = pack ? look.accent() : look.plain();
+            TextColor text = pack ? look.answer() : NamedTextColor.WHITE;
+            TextColor faint = pack ? look.hint() : NamedTextColor.GRAY;
+            write(numbers.get(i), Component.text(i + 1, chosen ? look.chosen() : dim ? faint : number));
+            write(answers.get(i), Component.text(options.get(i), chosen ? look.chosen() : dim ? faint : text));
         }
     }
 
@@ -147,6 +186,8 @@ final class TalkScreen {
             pieces.clear();
         }
         options = List.of();
+        known = List.of();
+        kept = 0;
     }
 
     // ── pieces ───────────────────────────────────────────────────

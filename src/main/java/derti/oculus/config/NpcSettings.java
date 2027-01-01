@@ -42,7 +42,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
             "cut", "dose", "leave-it", "gerbi", "merchant", "amelie", "amelie-news", "refuse", "bye", "take", "leave", "diagnose", "silent-ask",
-            "removal-pay", "removal-give", "removal-finds", "removal-refuse");
+            "removal-pay", "removal-give", "removal-finds", "removal-refuse", "talk", "people", "back", "more");
     /** Whoever is full of mycelium hears another line instead of the one with this id, if there is one. */
     public static final String SCORN = "-scorn";
     /** What must be there; an empty one is skipped. */
@@ -185,7 +185,7 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                         reader.string(catalog + ".hint", "")),
                 reader.intIn(base + ".letters-per-second", 32, 5, 200),
                 reader.config().getBoolean(base + ".camera-moves", true),
-                reader.config().getBoolean(base + ".player-speaks", true),
+                reader.config().getBoolean(base + ".player-speaks", false),
                 reader.string(base + ".hint", ""),
                 Map.copyOf(options), Map.copyOf(speech),
                 Map.copyOf(toasts),

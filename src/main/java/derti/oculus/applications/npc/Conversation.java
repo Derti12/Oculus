@@ -19,10 +19,13 @@ import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Input;
@@ -137,6 +140,20 @@ final class Conversation {
     private boolean choosing;
     private List<String> asked = List.of();
     private IntConsumer picked = index -> { };
+    /** Of {@link #asked}: what is dim, and the one that turns the page; -1: there is none. */
+    private List<Boolean> dim = List.of();
+    private int turns = -1;
+    /** The one that is chosen and still to be seen; -1: none. */
+    private int kept = -1;
+    /** What the player has asked in this conversation, see {@link Choices#key}. */
+    private final Set<String> heard = new HashSet<>();
+    /** Which questions to the mechanic are open, see {@link Workshop#ASIDE}; empty: the first ones. */
+    private String opened = "";
+    /** The keys are explained once in a conversation. */
+    private boolean explained;
+    private boolean explains;
+    /** Ticks the panel has unfolded; -1: there is none. */
+    private int panel;
     /** The question on the panel while the player chooses; empty: which keys to use. */
     private String prompt = "";
     /** When the player does not choose. */
@@ -174,8 +191,6 @@ final class Conversation {
     private int choice;
     private int menuAge;
     private boolean leaving;
-    /** Ticks since then. */
-    private int leftAge;
     private boolean stepping;
     private int worked;
     private boolean twinShown;
@@ -304,6 +319,7 @@ final class Conversation {
         rehearsal = from.rest().rehearsal();
         met = from.rest().met();
         trail.addAll(from.rest().trail());
+        heard.addAll(from.rest().heard());
         play(from.rest().lines(), from.rest().topic(), from.rest().answer());
     }
 
@@ -573,30 +589,69 @@ final class Conversation {
         }
     }
 
-    /** Only the panel. */
+    /** Only the panel, as far as it has unfolded. */
     private void quiet() {
-        actionBar.held(player, pack ? TalkText.panel(look, Math.min(TalkText.OPEN, age / UNFOLD)) : Component.empty());
+        int step = Math.floorDiv(panel, UNFOLD);
+        actionBar.held(player, !pack || step < 0 ? Component.empty() : TalkText.panel(look, step));
     }
 
-    /** The panel goes together with the camera. */
-    private void fold() {
-        int step = TalkText.OPEN - 1 - leftAge / UNFOLD;
-        if (pack && leftAge % UNFOLD == 0 && step >= -1) {
-            actionBar.held(player, step < 0 ? Component.empty() : TalkText.panel(look, step));
+    /** One tick of the panel. It is there for words: while the player only chooses, and when the camera goes back, it folds. */
+    private void unfold(boolean open) {
+        int before = Math.floorDiv(panel, UNFOLD);
+        panel = Math.clamp(panel + (open ? 1 : -1), -1, TalkText.OPEN * UNFOLD);
+        if (pack && Math.floorDiv(panel, UNFOLD) != before) {
+            quiet();
         }
-        leftAge++;
+    }
+
+    private boolean unfolded() {
+        return !pack || panel == TalkText.OPEN * UNFOLD;
     }
 
     // ── answers ──────────────────────────────────────────────────
 
+    /** An answer as the player sees it. @param known whether they have heard already what follows; @param does more than a question */
+    private record Choice(String label, boolean known, boolean does, Runnable then) {
+    }
+
     private void ask() {
         price = settings.curePrice();
-        ask(workshop.options(player));
+        ask(Workshop.ASIDE.getOrDefault(opened, workshop.options(player)));
     }
 
     private void ask(List<String> answers) {
-        List<String> labels = answers.stream().map(this::label).toList();
-        ask("", labels, index -> aloud(labels.get(index), () -> answer(answers.get(index))), () -> answer("bye"));
+        present(answers.stream().map(option -> {
+            String label = label(option);
+            boolean opens = Workshop.ASIDE.containsKey(option) || option.equals("back"); // only other questions
+            return new Choice(label, known(option), !opens && !Workshop.asks(option), opens ? () -> answer(option) : () -> aloud(label, () -> answer(option)));
+        }).toList(), answers.size() - 1, 0, () -> answer("bye"));
+    }
+
+    /** Whether the mechanic has nothing new to say to it. */
+    private boolean known(String option) {
+        return Workshop.ASIDE.containsKey(option) ? Workshop.ASIDE.get(option).stream().allMatch(each -> each.equals("back") || known(each))
+                : Workshop.asks(option) && heard.contains(key(option));
+    }
+
+    /** What he would say to it: about the harm he says more every time. */
+    private String key(String option) {
+        return option.equals("harm") && !scorn ? Workshop.harm(workshop.doubts(player) + 1, settings) : option;
+    }
+
+    /** At most {@link Choices#MOST} of them at once. @param leaving the one that is always there, the last one; -1: none */
+    private void present(List<Choice> all, int leaving, int page, Runnable unanswered) {
+        List<Integer> shown = Choices.page(all.size(), index -> all.get(index).known(), leaving, page);
+        List<String> labels = shown.stream().map(each -> Text.fit(each == Choices.MORE ? label("more") : all.get(each).label(), ANSWER_WIDTH)).toList();
+        ask("", labels, index -> {
+            if (shown.get(index) == Choices.MORE) {
+                present(all, leaving, page + 1, unanswered);
+            } else {
+                all.get(shown.get(index)).then().run();
+            }
+        }, unanswered);
+        dim = shown.stream().map(each -> each != Choices.MORE && each != leaving && all.get(each).known()).toList();
+        turns = shown.indexOf(Choices.MORE);
+        choice = Choices.first(shown, leaving, index -> !all.get(index).does(), index -> all.get(index).known());
     }
 
     /** What the player has chosen, in their own voice. */
@@ -616,20 +671,34 @@ final class Conversation {
     private void ask(String question, List<String> labels, IntConsumer then, Runnable unanswered) {
         prompt = question;
         asked = labels;
+        dim = labels.stream().map(each -> false).toList();
+        turns = -1;
+        choice = 0;
         picked = then;
         silence = unanswered;
         choosing = true;
+        kept = -1;
+        explains = !explained;
         menuAge = 0;
         show(Shot.FACE, NpcCard.ZOOM_USUAL);
     }
 
     private void choose() {
-        if (menuAge == 0) {
-            screen().openMenu(asked, Math.min(choice, asked.size() - 1));
+        if (kept >= 0) {
+            if (screen == null || screen.gone()) {
+                pick(kept);
+            }
+            return;
         }
-        if (menuAge % REFRESH == 0) {
+        if (menuAge == 0) {
+            screen().openMenu(asked, dim, Math.min(choice, asked.size() - 1));
+            explained = true;
+        }
+        if (menuAge % REFRESH == 0 && !(prompt.isEmpty() && !explains)) {
             actionBar.held(player, prompt.isEmpty() ? TalkText.hint(look, name, settings.hint(), pack)
                     : TalkText.speech(look, name, prompt, prompt.length(), false, pack));
+        } else if (menuAge == 0 && !pack) {
+            quiet();
         }
         if (++menuAge > MENU_TIMEOUT) {
             closeMenu();
@@ -662,15 +731,31 @@ final class Conversation {
         say(why, this::ask);
     }
 
+    /** What was chosen happens now. */
+    private void pick(int chosen) {
+        closeMenu();
+        picked.accept(chosen);
+    }
+
     private void closeMenu() {
         choosing = false;
+        kept = -1;
         if (screen != null) {
             screen.closeMenu();
         }
     }
 
     private void answer(String option) {
+        heard.add(key(option));
         switch (option) {
+            case "talk", "people" -> {
+                opened = option;
+                ask();
+            }
+            case "back" -> {
+                opened = opened.equals("people") ? "talk" : "";
+                ask();
+            }
             case "who" -> say(option, this::ask);
             case "harm" -> say(scorn ? "harm" : workshop.doubt(player), this::ask); // he tells secrets only to those he likes
             case "cure" -> say("cure-offer", () -> ask(List.of("cure-yes", "refuse")));
@@ -714,7 +799,6 @@ final class Conversation {
             }
             default -> say("bye", this::leave);
         }
-        choice = 0;
     }
 
     // ── what is in the head of the player ────────────────────────
@@ -758,7 +842,7 @@ final class Conversation {
 
     private void bargain(Runnable then) {
         List<String> labels = new ArrayList<>(List.of(label("removal-pay")));
-        List<NpcSettings.Find> finds = workshop.finds(player).stream().limit(NpcCard.MAX_ANSWERS - 2).toList();
+        List<NpcSettings.Find> finds = workshop.finds(player);
         for (NpcSettings.Find each : finds) {
             find = each;
             labels.add(label("removal-give"));
@@ -769,8 +853,7 @@ final class Conversation {
             labels.add(label("removal-finds"));
         }
         labels.add(label("removal-refuse"));
-        choice = 0;
-        ask("", labels.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), index -> aloud(labels.get(index), () -> {
+        IntConsumer chosen = index -> aloud(labels.get(index), () -> {
             if (index == labels.size() - 1) {
                 say("removal-declined", then);
             } else if (asks && index == 1) {
@@ -790,7 +873,13 @@ final class Conversation {
                     });
                 }
             }
-        }), () -> leave(CloseReason.TIMEOUT));
+        });
+        List<Choice> all = new ArrayList<>();
+        for (int i = 0; i < labels.size(); i++) {
+            int index = i;
+            all.add(new Choice(labels.get(i), false, !asks || i != 1, () -> chosen.accept(index)));
+        }
+        present(all, all.size() - 1, 0, () -> leave(CloseReason.TIMEOUT));
     }
 
     /** As a scene; without the pack he only works. */
@@ -1025,28 +1114,32 @@ final class Conversation {
     }
 
     private void choose(String id) {
-        List<NpcCard.Answer> answers = card.topic(id).answers().stream().filter(answer -> !answer.text().isBlank())
-                .filter(answer -> workshop.memory().open(answer.terms(), player, met)).toList();
+        Predicate<NpcCard.Answer> open = answer -> workshop.memory().open(answer.terms(), player, met);
+        List<NpcCard.Answer> answers = card.topic(id).answers().stream().filter(answer -> !answer.text().isBlank()).filter(open).toList();
         if (answers.isEmpty()) {
             leave(CloseReason.FINISHED);
             return;
         }
-        List<String> texts = answers.stream().map(answer -> Markup.parse(fill(answer.text())).text()).toList();
-        List<String> shown = new ArrayList<>(texts);
-        int wonders = silent && id.equals(NpcCard.START) && answers.size() < NpcCard.MAX_ANSWERS ? answers.size() - 1 : -1;
-        if (wonders >= 0) { // before the last one, with which they go
-            shown.add(wonders, label("silent-ask"));
+        List<Choice> all = new ArrayList<>();
+        for (NpcCard.Answer answer : answers) {
+            String text = Markup.parse(fill(answer.text())).text();
+            Runnable then = () -> {
+                heard.add(Choices.key(id, answer));
+                deal(id, answer);
+            };
+            boolean opens = NpcCard.leads(answer) && answer.reply().isEmpty() && card.topic(answer.then()).lines().isEmpty(); // only more questions
+            all.add(new Choice(text, Choices.known(card, id, answer, heard, open), Choices.does(answer), opens ? then : () -> aloud(text, then)));
         }
-        ask("", shown.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), picked -> {
-            choice = 0;
-            if (picked == wonders) {
-                aloud(shown.get(picked), () -> play(written("silent-why"), () -> choose(id)));
-                return;
-            }
-            int index = wonders >= 0 && picked > wonders ? picked - 1 : picked;
-            NpcCard.Answer answer = answers.get(index);
-            aloud(texts.get(index), () -> deal(id, answer));
-        }, () -> leave(CloseReason.TIMEOUT));
+        int leaving = Choices.leaving(answers);
+        if (silent && id.equals(NpcCard.START)) { // before the one with which they go
+            String wonders = label("silent-ask");
+            all.add(leaving < 0 ? all.size() : leaving, new Choice(wonders, heard.contains(wonders), false, () -> aloud(wonders, () -> {
+                heard.add(wonders);
+                play(written("silent-why"), () -> choose(id));
+            })));
+            leaving += leaving < 0 ? 0 : 1;
+        }
+        present(all, leaving, 0, () -> leave(CloseReason.TIMEOUT));
     }
 
     /** They exchange before he says anything to it, so whoever leaves in the middle has lost nothing. */
@@ -1101,6 +1194,10 @@ final class Conversation {
         afterScene = () -> choose(id);
         prompt = "";
         asked = List.of(label("take"), label("leave"));
+        dim = List.of(false, false);
+        turns = -1;
+        kept = -1;
+        explains = true; // it is a choice of its own, and it costs
         picked = index -> {
             if (index == 0) {
                 take(id, terms, then);
@@ -1296,7 +1393,7 @@ final class Conversation {
             there++;
         }
         List<NpcCard.Step> way = written.subList(walk, there).stream().map(NpcCard.Line::step).toList();
-        Errand.Rest rest = new Errand.Rest(card, written.subList(there, written.size()), topic, answer, trail, rehearsal, met);
+        Errand.Rest rest = new Errand.Rest(card, written.subList(there, written.size()), topic, answer, trail, rehearsal, met, heard);
         play(written.subList(0, walk), () -> {
             errand = new Errand(player.getUniqueId(), way, rest, installed, curtain);
             leave(CloseReason.FINISHED);
@@ -1375,7 +1472,6 @@ final class Conversation {
 
     /** What does not fit on the panel is said before the answers appear. */
     void question(String text, List<String> answers, IntConsumer then) {
-        choice = 0;
         IntConsumer chosen = index -> {
             onward();
             then.accept(index);
@@ -1491,9 +1587,8 @@ final class Conversation {
         leaving = true;
         clearScreen();
         plate.hide();
-        if (pack && !parting) {
-            fold();
-        } else {
+        if (!pack || parting) {
+            panel = -1;
             actionBar.held(player, Component.empty());
         }
         figure.dismiss(player, settings);
@@ -1555,10 +1650,8 @@ final class Conversation {
             screen.tick();
         }
         plate.tick();
-        if (leaving && !parting) {
-            fold();
-        } else if (age <= TalkText.OPEN * UNFOLD && age % UNFOLD == 0) {
-            quiet(); // the camera is still on its way, nobody has begun to speak
+        if (!parting && checkup == null && extraction == null && scene == null) { // at first the camera is still on its way, nobody has begun to speak
+            unfold(!leaving && !browsing && (!choosing || explains || !prompt.isEmpty()));
         }
         if (perch != null && climb(perch)) {
             return true;
@@ -1600,7 +1693,7 @@ final class Conversation {
             leaf();
         } else if (choosing) {
             choose();
-        } else if (line != null) {
+        } else if (line != null && (unfolded() || line.text().isEmpty())) {
             speak(line);
         }
         return true;
@@ -1683,11 +1776,16 @@ final class Conversation {
             return;
         }
         if (choosing) {
-            if (menuAge > 0 && screen != null && screen.open()) {
+            if (kept >= 0) { // they do not want to wait
+                pick(kept);
+            } else if (menuAge > 0 && screen != null && screen.open()) {
                 play(clicks().confirm());
-                int selected = screen.selected();
-                closeMenu();
-                picked.accept(selected);
+                if (screen.selected() == turns) {
+                    pick(turns);
+                } else {
+                    kept = screen.selected();
+                    screen.keep();
+                }
             }
         } else if (line != null && lineAge > 0) {
             if (pack && !complete(line)) {
@@ -1701,7 +1799,7 @@ final class Conversation {
 
     /** The wheel or a number key. */
     void slot(int wanted) {
-        if (!choosing || menuAge == 0 || screen == null || wanted == NEUTRAL_SLOT) {
+        if (!choosing || kept >= 0 || menuAge == 0 || screen == null || wanted == NEUTRAL_SLOT) {
             return;
         }
         if (wanted < NEUTRAL_SLOT - 1) {
@@ -1714,7 +1812,7 @@ final class Conversation {
     }
 
     void input(Input input) {
-        if (choosing && menuAge > 0 && screen != null) {
+        if (choosing && kept < 0 && menuAge > 0 && screen != null) {
             if (input.isForward() && !forward) {
                 select(screen.selected() - 1);
             }

@@ -4,6 +4,7 @@ import derti.oculus.applications.npc.NpcCard.Answer;
 import derti.oculus.applications.npc.NpcCard.Line;
 import derti.oculus.applications.npc.NpcCard.Step;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -19,16 +20,18 @@ final class Errand {
      * @param trail     topics that led to this one
      * @param rehearsal only the lines, without what follows
      * @param met       whether they knew each other before all of it
+     * @param heard     what the player has asked already, see {@link Choices#key}
      */
-    record Rest(NpcCard card, List<Line> lines, String topic, @Nullable Answer answer, List<String> trail, boolean rehearsal, boolean met) {
+    record Rest(NpcCard card, List<Line> lines, String topic, @Nullable Answer answer, List<String> trail, boolean rehearsal, boolean met, Set<String> heard) {
 
         Rest(NpcCard card, List<Line> lines, String topic, @Nullable Answer answer, List<String> trail, boolean rehearsal) {
-            this(card, lines, topic, answer, trail, rehearsal, false);
+            this(card, lines, topic, answer, trail, rehearsal, false, Set.of());
         }
 
         Rest {
             lines = List.copyOf(lines);
             trail = List.copyOf(trail);
+            heard = Set.copyOf(heard);
         }
 
         /** Whether anything would be said or asked. */

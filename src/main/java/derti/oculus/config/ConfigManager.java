@@ -101,7 +101,9 @@ public final class ConfigManager {
             new Replaced(8, "npc.speech.install-angry", List.of("Стой и молчи. [pause:10]Мне за ним ещё рваные концы искать.",
                     "Больно? [pause:10]Это его работа болит, не моя.")),
             new Replaced(8, "npc.speech.installed-angry", List.of("[point]Стоит. [pause:12]Второй раз это место может не зажить. Я не пугаю, я считаю.",
-                    "[crossed]И к нему больше ни ногой. [pause:10]В другой раз тебя оттуда принесут.")));
+                    "[crossed]И к нему больше ни ногой. [pause:10]В другой раз тебя оттуда принесут.")),
+            // An answer that was chosen stays to be seen for a moment and is not repeated with a line of its own.
+            new Replaced(9, "npc.player-speaks", true));
 
     /** Themes that a file from before config-version 6 cannot know: the mechanic sells them. */
     private static final List<String> DESIGNS = List.of("plush", "mimimi", "stationery");

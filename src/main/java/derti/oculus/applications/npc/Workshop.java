@@ -17,6 +17,7 @@ import derti.oculus.storage.PlayerProfile;
 import derti.oculus.storage.PlayerStorage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.concurrent.ThreadLocalRandom;
@@ -149,12 +150,21 @@ public final class Workshop {
 
     // ── what he offers ───────────────────────────────────────────
 
-    /** Answers that make sense for this player now; at most nine, the last one ends the conversation. */
+    /** Questions that are not among the first answers, by the one that leads to them; the last one leads back. */
+    static final Map<String, List<String>> ASIDE = Map.of("talk", List.of("who", "harm", "people", "back"),
+            "people", List.of("gerbi", "merchant", "amelie", "back"));
+
+    /** Whether it is only a question, and nothing is done. */
+    static boolean asks(String option) {
+        return option.equals("amelie-news") || ASIDE.values().stream().anyMatch(options -> options.contains(option));
+    }
+
+    /** Answers that make sense for this player now; at most five, the last one ends the conversation. */
     List<String> options(Player player) {
         UUID id = player.getUniqueId();
-        List<String> options = new ArrayList<>(List.of("who", "harm", "gerbi", "merchant", "amelie", "diagnose"));
+        List<String> options = new ArrayList<>(List.of("talk", "diagnose"));
         if (memory.marked(player, Amelie.ASKS) && !memory.marked(player, Amelie.COMES)) {
-            options.add(options.indexOf("amelie"), "amelie-news");
+            options.addFirst("amelie-news");
         }
         if (!implants.hasImplant(id)) {
             options.add("install");

@@ -132,8 +132,9 @@ final class Broker {
                 Npc.dots(face, brow, 1, 3, 2, 3, 5, 3, 6, 3);
                 Npc.dots(face, skin, 1, 4, 2, 4, 5, 4, 6, 4);
             }
-            case "cross" -> { // the brows meet, and the eyes are narrow
-                Npc.dots(face, brow, 2, 4, 3, 4, 4, 4, 5, 4);
+            case "cross" -> { // only the inner ends of the brows come down; if they met, they would be one. The eyes are narrow
+                Npc.dots(face, brow, 1, 3, 6, 3);
+                Npc.dots(face, skin, 1, 4, 6, 4);
                 Npc.dots(face, 0xFF8C8475, 1, 5, 6, 5);
             }
             case "left" -> {

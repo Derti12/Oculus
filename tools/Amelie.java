@@ -24,9 +24,9 @@ final class Amelie {
     private static final String TILT = ", \"rotation\": { \"origin\": [8, 18, 5.75], \"x\": 15, \"y\": 0, \"z\": 0 }";
 
     private static final Map<Character, Integer> COLORS = Map.ofEntries(
-            // face and arms from light to dark, a cheek, a lash, the white of an eye, the eye
+            // face and arms from light to dark, a cheek, a lash, the white of an eye, the end of a lash, the eye: nothing else of her is green
             e('1', 0xEBD5C2), e('2', 0xDFC2AC), e('3', 0xC7A08D), e('4', 0xA87E70), e('5', 0xD9AE9E),
-            e('8', 0x2E1A15), e('9', 0xE8E5E0), e('0', 0x80523F),
+            e('8', 0x2E1A15), e('9', 0xE8E5E0), e('0', 0x80523F), e('7', 0x4F7058),
             // hair from dark to light: a warm chestnut whose shadows turn to red
             e('a', 0x472822), e('b', 0x5F382D), e('c', 0x774A3A), e('d', 0x8C5E4B), e('e', 0xA0725B), e('f', 0xB3886D),
             // the thin golden frame of her glasses, only below the eyes
@@ -47,7 +47,7 @@ final class Amelie {
     /** The lower layer of the hair: all of it, darker, with the parting, and her ears. */
     private static final String[][] HEAD = {
             {"cddcdcdd", "ccdccdcd", "bcdcbcdc", "bccab3bc", "abcb24ab", "bcbb23ba", "abcab4ba", "aabaaaba"},
-            {"ddcdaddc", "dccbbcdd", "cc4334cc", "b332433b", "b082380b", "39013093", "51222215", "32222223"},
+            {"ddcdaddc", "dccbbcdd", "cc4334cc", "b332433b", "b082380b", "39713793", "51222215", "32222223"},
             {"ddcdcddc", "dcdccdcc", "cdcbcdcb", "cb3baccb", "ba42bcba", "ab32bbcb", "ab4bacba", "abaaabaa"},
             {"dcddcdcd", "cdcdcddc", "cdccbdcc", "bcdcbccb", "bccbabcb", "abcbabca", "abbaabba", "aabaabaa"}};
     private static final String[] HEAD_TOP = {"deedeefd", "eebeeeee", "eebcbbed", "dccbeede", "eeecbcee", "efedbbce", "eeecbeee", "dceebeed"};
@@ -64,12 +64,17 @@ final class Amelie {
     private static final String[] LOCK = {"cd", "dc", "cd", "bd", "cb", "b."};
     private static final String[] LOCK_OVER = {"ed", "ee", "fe", ".e", "de", ".."};
 
+    /*
+     * Shirt and trousers are shaded as in the picture the user has chosen for that: patches that run down the cloth and
+     * hang together, each only one tone away from its neighbours. Light lies on the shoulders, the outer front and the
+     * thighs; under the arms, between the legs and right above a hem it is darkest.
+     */
     private static final String[][] SHIRT = {
-            {"qppq", "rqpq", "rqqr", "srqr", "rqqr", "rrqq", "srqr", "rqrr", "srqr", "srrs", "tuut", "lmml"},
-            {"pq3223qp", "qpp43ppq", "qqpnnpqq", "rqpmnqqr", "rqqnmqqr", "srqqqqrs", "rqrqqrqr", "srqrqqrs", "rrqqrqrr", "ssrrrrss", "tuuCEuut", "lmnllnml"},
-            {"qppq", "qpqr", "rqqr", "rqrs", "rqqr", "qqrr", "rqrs", "rrqr", "rqrs", "srrs", "tuut", "lmml"},
-            {"qpppqppq", "qppqqppq", "rqqqqqqr", "rqqrrqqr", "srqqqqrs", "rqrqqrqr", "srqrrqrs", "rqrqqrqr", "srrqqrrs", "ssrrrrss", "tuvuuvut", "lmnmmnml"}};
-    private static final String[] SHOULDERS = {"qppqqppq", "qpprrppq", "qpp33ppq", "pq3223qp"};
+            {"qqqp", "rqqp", "rrqq", "rrqq", "srrq", "srrq", "ssrr", "ssrr", "sssr", "ssss", "tuut", "lmml"},
+            {"pp3223pp", "qpp43ppq", "qqpnnppq", "rqpmnqpq", "rqqnmqqr", "rqqppqqr", "srqpqqrr", "srqqqqrs", "srrqqrrs", "ssrrrrss", "tuuCEuut", "lmnllnml"},
+            {"pqqq", "pqqr", "qqrr", "qqrr", "qrrs", "qrrs", "rrss", "rrss", "rsss", "ssss", "tuut", "lmml"},
+            {"qqppppqq", "qpppqppq", "qqppqpqq", "rqpqqpqr", "rqqqqpqr", "rrqqrqqr", "srqqrqrr", "srrqrrrs", "ssrrrrss", "ssssssss", "tuvuuvut", "lmnmmnml"}};
+    private static final String[] SHOULDERS = {"qqppppqq", "qpprrppq", "qpp33ppq", "pp3223pp"};
     private static final String[] HIPS = {"lmmllmml", "lmlllmml", "mmllllmm", "lmllllml"};
     private static final String[][] WAISTCOAT = {
             {"kj.j", "j..j", "i..i", "ji.j", "ijji", "iijj", "hiii", "jjih", "iijj", "hiii", "hhih", "h.gh"},
@@ -78,54 +83,54 @@ final class Amelie {
             {"jkjjjjkj", "ijkjjkji", "jjiiCCjj", "ijiCCiji", "jiCCCDij", "ijiCDiji", "hiCDiiih", "iiDiijji", "ijjiijii", "uuvuuvuu", "hiihhiih", "h.gh.hg."}};
     private static final String[] YOKE = {"kjjjjjjk", "jj....jj", "kj....jk", "kj....jk"};
 
-    /** Sleeves are rolled up to the elbow. Slim arms: 4, 3, 4, 3 pixels. */
+    /** Sleeves are rolled up to the elbow, the hem is in the upper layer. Slim arms: 4, 3, 4, 3 pixels. */
     private static final String[][] RIGHT_ARM = {
-            {"qpqq", "rqpq", "qqrr", "srqq", "rqqr", "3223", "3213", "2223", "3222", "3212", "4322", "4332"},
-            {"qpq", "qpq", "rqq", "qrr", "rqr", "323", "221", "212", "321", "221", "322", "433"},
-            {"qqpq", "rqqr", "srqq", "rqrs", "srrs", "4334", "3323", "3233", "4332", "3233", "4333", "4434"},
-            {"qpq", "pqr", "qqr", "rrq", "srr", "433", "322", "323", "232", "323", "333", "443"}};
+            {"qqpp", "rqqp", "rrqp", "srrr", "ssrr", "3223", "3213", "2223", "3222", "3212", "4322", "4332"},
+            {"pqq", "ppq", "qpq", "rrs", "rrs", "323", "221", "212", "321", "221", "322", "433"},
+            {"qrrr", "rrsr", "rssr", "ssss", "ssss", "4334", "3323", "3233", "4332", "3233", "4333", "4434"},
+            {"rqq", "rrq", "srq", "ssr", "sss", "433", "322", "323", "232", "323", "333", "443"}};
     private static final String[][] LEFT_ARM = {
-            {"qpqq", "rqqr", "qqrs", "srqr", "srrs", "4334", "3233", "3323", "2334", "3323", "3334", "4344"},
-            {"qpq", "qpq", "qqr", "rrq", "rqr", "323", "122", "212", "123", "122", "223", "334"},
-            {"qqpq", "qpqr", "rrqq", "qqrs", "rqqr", "3223", "3123", "3222", "2223", "2123", "2234", "2334"},
-            {"qpq", "rqp", "rqq", "qrr", "rrs", "334", "223", "323", "232", "323", "333", "344"}};
-    private static final String[] SHOULDER = {"rqr", "qpq", "qpq", "qqq"};
+            {"rrrq", "rsrr", "rssr", "ssss", "ssss", "4334", "3233", "3323", "2334", "3323", "3334", "4344"},
+            {"qqp", "qpp", "qpq", "srr", "srr", "323", "122", "212", "123", "122", "223", "334"},
+            {"ppqq", "pqqr", "pqrr", "rrrs", "rrss", "3223", "3123", "3222", "2223", "2123", "2234", "2334"},
+            {"qqr", "qrr", "qrs", "rss", "sss", "334", "223", "323", "232", "323", "333", "344"}};
+    private static final String[] SHOULDER = {"qqr", "ppq", "ppq", "qpp"};
     private static final String[] PALM = {"343", "434", "343", "444"};
     private static final String[][] RIGHT_SLEEVE = {
-            {"....", "....", "....", "....", "pq.q", "qpqq", "rrqr", "r..r", "....", "....", "....", "...."},
-            {"...", "...", "...", "...", "qp.", "pqq", "qrr", ".r.", "...", "...", "...", "..."},
-            {"....", "....", "....", "....", "q.qp", "qqrq", "rrsr", "..r.", "....", "....", "....", "...."},
-            {"...", "...", "...", "...", ".qp", "qrq", "rsr", "r..", "...", "...", "...", "..."}};
+            {"....", "....", "....", "....", "qppp", "rqqr", "....", "....", "....", "....", "....", "...."},
+            {"...", "...", "...", "...", "ppq", "qqr", "...", "...", "...", "...", "...", "..."},
+            {"....", "....", "....", "....", "qqrq", "rrsr", "....", "....", "....", "....", "....", "...."},
+            {"...", "...", "...", "...", "qqp", "rrq", "...", "...", "...", "...", "...", "..."}};
     /** With the strap of the box and a watch. */
     private static final String[][] LEFT_SLEEVE = {
-            {"....", "mnnm", "....", "....", "qp.q", "qqpq", "rsrr", "..r.", "....", "tuvt", "....", "...."},
-            {"...", "nEn", "...", "...", ".pq", "qqp", "rqr", "r..", "...", "vuv", "...", "..."},
-            {"....", "nmnn", "....", "....", "pq.p", "pqqq", "rqrr", ".r.r", ".MM.", "uMpv", ".NM.", "...."},
-            {"...", "mnm", "...", "...", "qp.", "qrq", "srr", "..r", "...", "uvt", "...", "..."}};
+            {"....", "mnnm", "....", "....", "qrqq", "rsrr", "....", "....", "....", "tuvt", "....", "...."},
+            {"...", "nEn", "...", "...", "qpp", "rqq", "...", "...", "...", "vuv", "...", "..."},
+            {"....", "nmnn", "....", "....", "pppq", "rqqr", "....", "....", ".MM.", "uMpv", ".NM.", "...."},
+            {"...", "mnm", "...", "...", "pqq", "qrr", "...", "...", "...", "uvt", "...", "..."}};
 
     private static final String[][] RIGHT_LEG = {
-            {"mnnm", "nnom", "mnnn", "lmmn", "nnmm", "mnon", "lmnm", "mlmm", "uvvu", "vvwv", "uvvu", "tuut"},
-            {"mnnm", "nonm", "nnmm", "mmnn", "nonm", "mnnm", "nmml", "lmmn", "uvwv", "vwvu", "uvvv", "tuut"},
-            {"mmml", "mnml", "lmmm", "mlmm", "mmnl", "lmml", "mmlm", "llmm", "tuvu", "uvuu", "uuvt", "ttut"},
-            {"mnnm", "mnom", "nmmn", "mnnm", "llmm", "nonn", "mnml", "mmll", "uvuu", "uvvu", "vuuv", "tutt"}};
+            {"mmmm", "mmnn", "lmnn", "lmnm", "lmmm", "llml", "llll", "llll", "uvvu", "vvwv", "uvvu", "tuut"},
+            {"mnml", "nnml", "nonl", "noom", "mnom", "lmnl", "llml", "llll", "uvwv", "vwvu", "uvvv", "tuut"},
+            {"llll", "lmll", "lmml", "mmll", "lmll", "llll", "llll", "llll", "tuvu", "uvuu", "uuvt", "ttut"},
+            {"lmmm", "lmnm", "lnnm", "mnnm", "lnmm", "llmm", "llll", "llll", "uvuu", "uvvu", "vuuv", "tutt"}};
     private static final String[][] LEFT_LEG = {
-            {"lmmm", "lmnm", "mmml", "mmlm", "lnmm", "lmml", "mlmm", "mmll", "uvut", "uuvu", "tvuu", "tutt"},
-            {"mnnm", "mnon", "mmnn", "nnmm", "mnon", "mnnm", "lmmn", "nmml", "vwvu", "uvwv", "vvvu", "tuut"},
-            {"mnnm", "monn", "nnnm", "nmml", "mmnn", "nonm", "mnml", "mmlm", "uvvu", "vwvv", "uvvu", "tuut"},
-            {"mnnm", "monm", "nmmn", "mnnm", "mmll", "nnon", "lmnm", "llmm", "uuvu", "uvvu", "vuuv", "ttut"}};
+            {"llll", "llml", "lmml", "llmm", "llml", "llll", "llll", "llll", "uvut", "uuvu", "tvuu", "tutt"},
+            {"lmnm", "lmnn", "mnon", "lnon", "lnom", "lmnl", "lmll", "llll", "vwvu", "uvwv", "vvvu", "tuut"},
+            {"mnmm", "nnmm", "nmml", "mnml", "mmml", "lmll", "llll", "llll", "uvvu", "vwvv", "uvvu", "tuut"},
+            {"mmml", "mnml", "mnnl", "mnmm", "mmnl", "mmll", "llll", "llll", "uuvu", "uvvu", "vuuv", "ttut"}};
     private static final String[] THIGH = {"mmnm", "mnnm", "mnnm", "mmmm"};
     private static final String[] SOLE = {"tttt", "tutt", "tttt", "ttut"};
-    /** Folds that stand out, and the edge of the boots. */
+    /** Where the trousers bulge over the boots, and the edge of the boots. */
     private static final String[][] RIGHT_FOLDS = {
-            {"....", "....", "....", "nnm.", ".nnm", "....", "mnnm", "m.nn", "wv.w", "vwvv", "....", "uvvu"},
-            {"....", "....", "....", ".nnm", "nm..", "....", "nnm.", ".mnm", "wvwv", ".wv.", "....", "vwvu"},
-            {"....", "....", "....", "....", "mnm.", "....", "mm.m", "lmm.", "v.uv", "uvu.", "....", "uuvu"},
-            {"....", "....", "....", "mm..", "nnmm", "....", ".mnm", "nm.m", "vwv.", "v.vu", "....", "uvuu"}};
+            {"....", "....", "....", "....", "....", "....", "mnnn", "lmnm", "wv.w", "vwvv", "....", "uvvu"},
+            {"....", "....", "....", "....", "....", "....", "nnom", "mnml", "wvwv", ".wv.", "....", "vwvu"},
+            {"....", "....", "....", "....", "....", "....", "mmll", "lmll", "v.uv", "uvu.", "....", "uuvu"},
+            {"....", "....", "....", "....", "....", "....", "lmnm", "lmml", "vwv.", "v.vu", "....", "uvuu"}};
     private static final String[][] LEFT_FOLDS = {
-            {"....", "....", "....", ".mm.", "nm..", "....", "m.mm", ".mml", "vu.v", ".uvu", "....", "uvuu"},
-            {"....", "....", "....", "mn..", ".mnn", "....", ".mnn", "mnm.", "vwvw", ".vw.", "....", "uvwv"},
-            {"....", "....", "....", ".mnn", "mnn.", "....", "mnnm", "nn.m", "w.vw", "vvwv", "....", "uvvu"},
-            {"....", "....", "....", "..mm", "mmnn", "....", "mnm.", "m.mn", ".vwv", "uv.v", "....", "uuvu"}};
+            {"....", "....", "....", "....", "....", "....", "llmm", "llml", "vu.v", ".uvu", "....", "uvuu"},
+            {"....", "....", "....", "....", "....", "....", "mnon", "lmnm", "vwvw", ".vw.", "....", "uvwv"},
+            {"....", "....", "....", "....", "....", "....", "nnnm", "mnml", "w.vw", "vvwv", "....", "uvvu"},
+            {"....", "....", "....", "....", "....", "....", "mnml", "lmml", ".vwv", "uv.v", "....", "uuvu"}};
 
     private Amelie() {
     }
@@ -172,12 +177,14 @@ final class Amelie {
     private static void eyes(BufferedImage face, String eyes) {
         int dark = 0xFF2E1A15;
         int lash = 0xFF80523F;
+        int shut = 0xFF4A2F28;
+        int green = 0xFF4F7058;
         int white = 0xFFE8E5E0;
         int lid = 0xFFD3B09A;
         switch (eyes) {
             case "blink" -> {
                 Npc.dots(face, lid, 1, 4, 2, 4, 5, 4, 6, 4);
-                Npc.dots(face, lash, 1, 5, 2, 5, 5, 5, 6, 5);
+                Npc.dots(face, shut, 1, 5, 2, 5, 5, 5, 6, 5);
             }
             case "brow" -> {
                 Npc.dots(face, lid, 1, 4, 2, 4, 5, 4, 6, 4);
@@ -189,25 +196,25 @@ final class Amelie {
             }
             case "wide" -> {
                 Npc.dots(face, white, 1, 4, 6, 4);
-                Npc.dots(face, lash, 2, 4, 5, 4);
+                Npc.dots(face, green, 2, 4, 5, 4);
                 Npc.dots(face, dark, 2, 3, 5, 3);
             }
             case "smile" -> {
-                Npc.dots(face, lash, 1, 4, 2, 4, 5, 4, 6, 4); // shut, and the cheeks push them up
-                Npc.dots(face, lid, 2, 5, 5, 5);
-                Npc.dots(face, 0xFFD9AE9E, 1, 5, 6, 5);
+                Npc.dots(face, lid, 1, 4, 2, 4, 5, 4, 6, 4); // shut, with the brows up: that is no blink
+                Npc.dots(face, shut, 1, 5, 2, 5, 5, 5, 6, 5);
+                Npc.dots(face, dark, 2, 3, 5, 3);
             }
-            case "cross" -> { // they come down to each other
+            case "cross" -> { // only their inner ends come down; if they met, they would be one brow
                 Npc.dots(face, lid, 1, 4, 6, 4);
-                Npc.dots(face, lash, 1, 3, 6, 3, 3, 4, 4, 4);
-                Npc.dots(face, dark, 2, 4, 5, 4);
+                Npc.dots(face, lash, 1, 3, 6, 3);
+                Npc.dots(face, 0xFFC9B8AC, 1, 5, 6, 5); // and the eyes are narrow
             }
             case "left" -> {
                 Npc.dots(face, white, 1, 5, 5, 5);
-                Npc.dots(face, lash, 2, 5, 6, 5);
+                Npc.dots(face, green, 2, 5, 6, 5);
             }
             case "right" -> {
-                Npc.dots(face, lash, 1, 5, 5, 5);
+                Npc.dots(face, green, 1, 5, 5, 5);
                 Npc.dots(face, white, 2, 5, 6, 5);
             }
             default -> { }
@@ -216,12 +223,19 @@ final class Amelie {
 
     private static void arm(String side, double x, int u, int v, int u2, int v2, List<String> more, String name) throws IOException {
         save(name, Npc.limb(x, 4, 3, 6, u, v, 0, 0), Npc.limb(x, 4, 3, 6, u2, v2, 0, 0.27), more);
-        save(side + "_forearm", Npc.limb(x, 2, 3, 8, u, v, 4, 0), Npc.limb(x, 2, 3, 8, u2, v2, 4, 0.27), List.of());
+        save(side + "_forearm", Npc.limb(x, 2, 3, 8, u, v, 4, 0), open(Npc.limb(x, 2, 3, 8, u2, v2, 4, 0.27), u2, v2 + 4 + 6), List.of());
+    }
+
+    /** The upper layer of a lower half without its upper side: that would stand out of the cloth like a plate. @param v a row without pixels */
+    private static Npc.Cube open(Npc.Cube half, int u, int v) {
+        int[][] faces = half.faces().clone();
+        faces[4] = new int[] {u + 4, v, u + 4 + half.w(), v + 1};
+        return new Npc.Cube(half.x(), half.y(), half.z(), half.w(), half.h(), half.d(), half.grow(), faces);
     }
 
     private static void leg(String side, int u, int v, int u2, int v2, double grow) throws IOException {
         save(side + "_leg", Npc.limb(6, 2, 4, 6, u, v, 0, 0), Npc.limb(6, 2, 4, 6, u2, v2, 0, grow), List.of());
-        save(side + "_shin", Npc.limb(6, 2, 4, 8, u, v, 4, 0), Npc.limb(6, 2, 4, 8, u2, v2, 4, grow), List.of());
+        save(side + "_shin", Npc.limb(6, 2, 4, 8, u, v, 4, 0), open(Npc.limb(6, 2, 4, 8, u2, v2, 4, grow), u2, v2 + 4 + 4), List.of());
     }
 
     // ── what flies out of the box ────────────────────────────────

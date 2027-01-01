@@ -15,7 +15,7 @@
   "north": { "uv": [1.0, 10.0, 2.0, 12.0], "texture": "#skin" },
   "west": { "uv": [2.0, 10.0, 3.0, 12.0], "texture": "#skin" },
   "south": { "uv": [3.0, 10.0, 4.0, 12.0], "texture": "#skin" },
-  "up": { "uv": [1.0, 10.0, 2.0, 11.0], "texture": "#skin" },
+  "up": { "uv": [1.0, 10.0, 2.0, 10.25], "texture": "#skin" },
   "down": { "uv": [3.0, 8.0, 2.0, 9.0], "texture": "#skin" }
 } }
   ]

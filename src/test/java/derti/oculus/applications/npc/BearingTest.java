@@ -178,7 +178,8 @@ class BearingTest {
                     int changed = 0;
                     for (int y = 0; y < 8; y++) {
                         for (int x = 0; x < 8; x++) {
-                            boolean eyes = look != Eyes.LOOK && y >= 3 && y <= 5 && x >= 1 && x <= 6;
+                            // never the two dots between the eyes: there two brows would become one
+                            boolean eyes = look != Eyes.LOOK && y >= 3 && y <= 5 && (x == 1 || x == 2 || x == 5 || x == 6);
                             boolean mouth = who == Bearing.AMELIE && shape != Mouth.SHUT && y >= 6 && x >= 3 && x <= 5;
                             boolean same = other.getRGB(x, y) == skin.getRGB(8 + x, 8 + y);
                             assertTrue(eyes || mouth || same, model + " at " + x + " " + y);
@@ -190,6 +191,18 @@ class BearingTest {
             }
             assertEquals(who == Bearing.AMELIE ? 9 * 5 - 1 : 6, pictures.size());
             assertEquals(who == Bearing.AMELIE ? 1 : 5, cloth.size(), "the shawl moves with his words, and only his");
+        }
+    }
+
+    /** Hair, brows and lashes of Amélie are brown, so her eyes are not: in the same colour they became one dark stripe. */
+    @Test
+    void herEyesAreNoBrows() throws Exception {
+        BufferedImage skin = ImageIO.read(PACK.resolve("textures/item/npc/amelie.png").toFile());
+        for (int x : new int[] {2, 5}) {
+            int eye = skin.getRGB(8 + x, 8 + 5);
+            int brow = skin.getRGB(8 + x, 8 + 4);
+            assertTrue((eye >> 8 & 255) > (eye >> 16 & 255) + 20, "green");
+            assertTrue((brow >> 8 & 255) < (brow >> 16 & 255), "brown");
         }
     }
 

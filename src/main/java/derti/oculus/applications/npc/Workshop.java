@@ -46,6 +46,7 @@ public final class Workshop {
     private final MyceliumManager mycelium;
     private final GuiManager gui;
     private final Memory memory;
+    private final Radio radio = new Radio();
     private Consumer<Player> onUpgrade = player -> { };
 
     public Workshop(ConfigManager config, PlayerStorage storage, ImplantManager implants, VirusManager virus,
@@ -58,7 +59,7 @@ public final class Workshop {
         this.bank = bank;
         this.mycelium = mycelium;
         this.gui = gui;
-        memory = new Memory(storage, implants, bank);
+        memory = new Memory(storage, implants, bank, this::scorns);
     }
 
     /** Lets somebody else comment on new firmware. */
@@ -71,12 +72,32 @@ public final class Workshop {
         return memory;
     }
 
+    // ── Amélie ───────────────────────────────────────────────────
+
+    /** What he says when somebody asks about her: he has been there since she waited for him. */
+    String aboutAmelie(Player player) {
+        return memory.marked(player, Amelie.GLAD) && !scorns(player) ? "about-amelie-after" : "about-amelie";
+    }
+
+    /** He has heard that she would like him to come. */
+    void promise(Player player) {
+        memory.mark(player, Amelie.COMES);
+    }
+
+    /** What her box picks up after an answer. */
+    List<Radio.Word> overhear(Player player) {
+        return radio.after(player.getUniqueId(), settings().radio(), System.currentTimeMillis(), ThreadLocalRandom.current());
+    }
+
     // ── what he offers ───────────────────────────────────────────
 
-    /** Answers that make sense for this player now; at most seven, the last one ends the conversation. */
+    /** Answers that make sense for this player now; at most nine, the last one ends the conversation. */
     List<String> options(Player player) {
         UUID id = player.getUniqueId();
-        List<String> options = new ArrayList<>(List.of("who", "harm", "gerbi", "merchant", "diagnose"));
+        List<String> options = new ArrayList<>(List.of("who", "harm", "gerbi", "merchant", "amelie", "diagnose"));
+        if (memory.marked(player, Amelie.ASKS) && !memory.marked(player, Amelie.COMES)) {
+            options.add(options.indexOf("amelie"), "amelie-news");
+        }
         if (!implants.hasImplant(id)) {
             options.add("install");
         } else if (!implants.isActivationPending(id)) {

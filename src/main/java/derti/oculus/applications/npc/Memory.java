@@ -8,6 +8,7 @@ import derti.oculus.storage.PlayerStorage;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -28,8 +29,10 @@ final class Memory {
     private final PlayerStorage storage;
     private final ImplantManager implants;
     private final BankManager bank;
+    private final Predicate<Player> overgrown;
 
-    Memory(PlayerStorage storage, ImplantManager implants, BankManager bank) {
+    Memory(PlayerStorage storage, ImplantManager implants, BankManager bank, Predicate<Player> overgrown) {
+        this.overgrown = overgrown;
         this.storage = storage;
         this.implants = implants;
         this.bank = bank;
@@ -41,6 +44,14 @@ final class Memory {
 
     boolean met(Player player, String npc) {
         return of(player).containsKey(MET + npc);
+    }
+
+    boolean marked(Player player, String mark) {
+        return of(player).containsKey(MARK + mark);
+    }
+
+    void mark(Player player, String mark) {
+        storage.updateProfile(player.getUniqueId(), profile -> profile.npcMemory().put(MARK + mark, System.currentTimeMillis()));
     }
 
     /** From now on they know each other. */
@@ -74,7 +85,7 @@ final class Memory {
 
             @Override
             public boolean marked(String mark) {
-                return of(player).containsKey(MARK + mark);
+                return Memory.this.marked(player, mark);
             }
 
             @Override
@@ -91,6 +102,11 @@ final class Memory {
             @Override
             public boolean implant() {
                 return implants.hasImplant(player.getUniqueId());
+            }
+
+            @Override
+            public boolean overgrown() {
+                return overgrown.test(player);
             }
         };
     }

@@ -18,6 +18,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import derti.oculus.config.SoundSpec;
@@ -31,6 +34,7 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Transformation;
@@ -48,6 +52,10 @@ final class NpcFigure {
     /** Ticks in which the client reaches a pose. The next one comes sooner, so a late packet is no jerk. */
     private static final int GLIDE = 3;
     private static final int SECOND = 20;
+    /** What the left hand does high up; with a box on that shoulder it is for the right one. */
+    private static final Set<Gesture> OTHER_HAND = java.util.EnumSet.of(Gesture.WAVE, Gesture.GOODBYE, Gesture.NERVOUS, Gesture.SCRATCH);
+    /** Blocks from the feet to the words over the head. */
+    private static final float OVERHEAD = 2.15f;
     /** The same player gets a nod not more often than this. */
     private static final int NOD_PAUSE = 60 * SECOND;
     private static final long NIGHT_BEGINS = 13_000;
@@ -180,6 +188,13 @@ final class NpcFigure {
     private final List<Player> struck = new ArrayList<>();
     /** Of the merchant, as they were drawn last. */
     private Map<Part, NpcPose.Placed> drawn = Map.of();
+    /** Of Amélie: what she says to herself, the words over her head, and ticks the box on her shoulder still talks. */
+    private @Nullable Chatter chatter;
+    private @Nullable TextDisplay bubble;
+    private int airing;
+    /** Ticks since it began. */
+    private int onAir;
+    private boolean lit;
     /** Players he talks to; he looks at the first one. */
     private final List<Player> partners = new ArrayList<>();
 
@@ -235,6 +250,13 @@ final class NpcFigure {
         owl = build == Build.MERCHANT ? new MerchantPose(ThreadLocalRandom.current().nextLong()) : null;
         stump = build == Build.STUMP ? new StumpPose(ThreadLocalRandom.current().nextLong()) : null;
         grudge.forget();
+        chatter = models.equals(SkinLibrary.AMELIE) ? new Chatter() : null;
+        airing = 0;
+    }
+
+    /** Whether there is a box on the shoulder that talks when it wants to. */
+    boolean radio() {
+        return chatter != null;
     }
 
     Build build() {
@@ -653,7 +675,8 @@ final class NpcFigure {
 
     private NpcPose wanted() {
         if (!down()) {
-            return NpcPose.of(gesture, age, clock, headYaw, headPitch);
+            NpcPose own = NpcPose.of(gesture, age, clock, headYaw, headPitch);
+            return radio() && OTHER_HAND.contains(gesture) ? own.otherHand() : own;
         }
         if (stance.upright && !StancePose.seated(gesture)) { // he talks already while his arms come down
             return NpcPose.of(gesture, age, clock, headYaw, headPitch);
@@ -790,6 +813,8 @@ final class NpcFigure {
         grip = 0;
         plain = null;
         box = null;
+        bubble = null;
+        lit = false;
     }
 
     /** Shows every player near the body their client can draw. */
@@ -1092,6 +1117,8 @@ final class NpcFigure {
                         : owl != null
                         ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.SWIVEL, Gesture.SWIVEL, Gesture.RUFFLE, Gesture.BOB, Gesture.GROAN, Gesture.GROAN,
                                 Gesture.VIAL, Gesture.TILT, Gesture.WRAP, Gesture.KNOCK, Gesture.HANDS, Gesture.STRETCH}
+                        : radio()
+                        ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.TUNE, Gesture.TUNE, Gesture.HANDS, Gesture.PONDER, Gesture.STRETCH}
                         : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
                 ThreadLocalRandom random = ThreadLocalRandom.current();
                 if (grip > 0) {
@@ -1103,6 +1130,10 @@ final class NpcFigure {
                 }
                 patience = gesture.ticks + (int) (settings.idlePause() * 20 * random.nextDouble(0.7, 1.4) * (owl != null ? RESTLESS : manner.temper().pause));
             }
+        }
+        if (chatter != null) {
+            chat(chatter, settings);
+            air(settings);
         }
         Player seen = partner;
         if (seen == null && (gesture == Gesture.STAND || gesture.looks || preview > 0)) {
@@ -1124,6 +1155,86 @@ final class NpcFigure {
     }
 
     /** Whether the one who made him angry is still near. */
+    // ── the box on the shoulder ──────────────────────────────────
+
+    /** It talks now; has to be called every tick while it does. */
+    void transmit() {
+        airing = 2;
+    }
+
+    /** What she says while nobody talks to her. */
+    private void chat(Chatter chatter, NpcSettings settings) {
+        if (!partners.isEmpty() || gesture == Gesture.SLEEP) {
+            chatter.hush();
+            say(null, settings);
+            return;
+        }
+        List<Player> near = watchers.stream().map(plugin.getServer()::getPlayer).filter(java.util.Objects::nonNull).toList();
+        if (chatter.tick(settings.radio(), near, parts.get(Part.BODY).getLocation())) {
+            say(chatter.word(), settings);
+        }
+        if (chatter.word() != null && chatter.word().strange()) {
+            transmit();
+        }
+    }
+
+    private void say(Radio.@Nullable Word word, NpcSettings settings) {
+        if (bubble != null) {
+            entities.remove(bubble);
+            bubble.remove();
+            bubble = null;
+        }
+        if (word == null || shown == null) {
+            return;
+        }
+        Markup markup = Markup.parse(word.text());
+        bubble = shown.getWorld().spawn(shown, TextDisplay.class, created -> {
+            created.setPersistent(false);
+            created.setBillboard(Display.Billboard.VERTICAL);
+            created.setTeleportDuration(STEP_GLIDE);
+            created.setLineWidth(170);
+            created.setViewRange(0.25f);
+            created.setShadowed(true);
+            created.setBackgroundColor(Color.fromARGB(120, 24, 16, 20));
+            created.setBrightness(new Display.Brightness(15, 15));
+            created.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f((float) shift().getX(), OVERHEAD + (float) shift().getY(), (float) shift().getZ()),
+                    new org.joml.Quaternionf(), new org.joml.Vector3f(0.7f), new org.joml.Quaternionf()));
+            created.text(word.strange()
+                    ? Component.text(word.speaker(), TextColor.color(0xE0A868)).appendNewline().append(Component.text(markup.text(), TextColor.color(0xF2D9AE)))
+                    : Component.text(markup.text(), TextColor.color(0xEBDFC3)));
+        });
+        entities.add(bubble);
+        Gesture first = markup.cues().stream().map(Markup.Cue::gesture).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        if (first != null && !down() && !walks() && grip <= 0 && gesture != Gesture.STOW) {
+            focus = nearest(settings.lookRange());
+            perform(first);
+            preview = first.ticks > 0 ? first.ticks : 2 * SECOND;
+        }
+    }
+
+    /** Its lamps blink and it crackles while it talks. */
+    private void air(NpcSettings settings) {
+        ItemDisplay arm = parts.get(Part.LEFT_ARM);
+        boolean talks = airing > 0;
+        if (talks) {
+            airing--;
+            if (onAir == 0) {
+                sound(settings.radio().sounds().get("static"), build.talking);
+            } else if (onAir % 26 == 0) {
+                sound(settings.radio().sounds().get("crackle"), build.talking);
+            }
+            onAir++;
+        } else if (onAir > 0) {
+            onAir = 0;
+            sound(settings.radio().sounds().get("beep"), build.talking);
+        }
+        boolean bright = talks && onAir % 11 < 8;
+        if (arm != null && bright != lit) {
+            lit = bright;
+            arm.setItemStack(SkinLibrary.item(models + Part.LEFT_ARM.model() + (bright ? "_live" : "")));
+        }
+    }
+
     private boolean glares(NpcSettings settings) {
         return focus != null && focus.isOnline() && !focus.isDead() && focus.getWorld().equals(world())
                 && focus.getLocation().distance(parts.get(Part.BODY).getLocation()) <= settings.range();

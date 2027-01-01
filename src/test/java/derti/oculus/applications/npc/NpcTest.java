@@ -99,6 +99,10 @@ class NpcTest {
             assertTrue(Files.isRegularFile(ASSETS.resolve("items/" + SkinLibrary.STUMP + part.model() + ".json")), part.model());
             assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/" + SkinLibrary.STUMP + part.model() + ".json")), part.model());
         }
+        for (String part : List.of("head", "body", "right_arm", "left_arm", "left_arm_live", "right_forearm", "left_forearm", "right_leg", "left_leg", "right_shin", "left_shin")) {
+            assertTrue(Files.isRegularFile(ASSETS.resolve("items/" + SkinLibrary.AMELIE + part + ".json")), part);
+            assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/" + SkinLibrary.AMELIE + part + ".json")), part);
+        }
         for (Part part : Part.MERCHANT) {
             assertTrue(Files.isRegularFile(ASSETS.resolve("items/" + SkinLibrary.MERCHANT + part.model() + ".json")), part.model());
             assertTrue(Files.isRegularFile(ASSETS.resolve("models/item/" + SkinLibrary.MERCHANT + part.model() + ".json")), part.model());

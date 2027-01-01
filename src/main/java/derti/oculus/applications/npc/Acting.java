@@ -76,6 +76,10 @@ record Acting(Shot shot, Gesture gesture) {
         play("greeting-glitch", of(WIDE, POINT), of(CLOSE, PEER));
         play("about-gerbi", of(NPC, CROSSED), of(WIDE, TALK), of(CLOSE, REFUSE));
         play("about-merchant", of(NPC, CROSSED), of(CLOSE, TALK), of(NPC, REFUSE));
+        play("about-amelie", of(NPC, CROSSED), of(WIDE, SCRATCH), of(CLOSE, HUSH));
+        play("about-amelie-after", of(NPC, SCRATCH), of(CLOSE, CHEST), of(WIDE, SHRUG));
+        play("about-amelie-scorn", of(NPC, CROSSED), of(CLOSE, REFUSE));
+        play("amelie-news", of(CLOSE, THINK), of(NPC, HANDS), of(CLOSE, CONFIDE));
         play("tincture-offer", of(CLOSE, CONFIDE), of(NPC, POINT), of(WIDE, SHRUG));
         play("tincture-offer-scorn", of(NPC, TURN), of(WIDE, SHRUG));
         play("tincture-sold", of(NPC, POINT), of(FACE, TALK));

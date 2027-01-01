@@ -356,7 +356,7 @@ public final class NpcEditor {
         String skin = Skins.label(card.look());
         Window window = new Window(player, "Внешность");
         window.field(NAME, "Имя", name(id), NpcCard.NAME_LENGTH);
-        window.field(SKIN, "Скин: ник, ссылка на PNG, «" + Skins.MECHANIC + "», «" + Skins.USUAL + "», «" + Skins.MERCHANT + "» или «" + Skins.STUMP + "»", skin, LINK_LENGTH);
+        window.field(SKIN, "Скин: ник, ссылка на PNG, «" + Skins.MECHANIC + "», «" + Skins.USUAL + "», «" + Skins.MERCHANT + "», «" + Skins.STUMP + "» или «" + Skins.AMELIE + "»", skin, LINK_LENGTH);
         window.input(styles(card.style()));
         window.range(ZOOM, "Зум камеры, %", NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX, 10, card.zoom());
         window.text("Плашки: «Окулус» – голограммы в цветах темы игрока, «Бумага» – старые листы, будто импланта нет.\nЗум: больше 100 – камера ближе к NPC, меньше – дальше. Ракурсы плагин выбирает сам.");
@@ -1187,7 +1187,7 @@ public final class NpcEditor {
                     }
                     Condition made = new Condition(kind, not, value, amount);
                     when(id, owner, all -> all.add(made));
-                    if (kind == Kind.MET || kind == Kind.IMPLANT) {
+                    if (kind == Kind.MET || kind == Kind.IMPLANT || kind == Kind.MYCELIUM) {
                         conditions(p, id, owner);
                     } else {
                         condition(p, id, owner, when(id, owner).size() - 1);
@@ -1269,13 +1269,14 @@ public final class NpcEditor {
             case ITEM -> not ? "Нет предмета" : "Есть предмет";
             case MONEY -> not ? "Мало денег" : "Есть деньги";
             case IMPLANT -> not ? "Импланта нет" : "Имплант стоит";
+            case MYCELIUM -> not ? "Мицелия мало или нет" : "Зарос мицелием";
         };
     }
 
     private Component describe(Condition condition) {
         Component kind = Component.text(kind(condition.kind(), condition.not()));
         return switch (condition.kind()) {
-            case MET, IMPLANT -> kind;
+            case MET, IMPLANT, MYCELIUM -> kind;
             case TALKED -> Component.text((condition.not() ? "Не говорил с: " : "Говорил с: ")
                     + (npcs.find(condition.value()) == null ? "NPC, которого уже нет" : label(name(condition.value()), 30)));
             case MARK -> kind.append(Component.text(" «" + condition.value() + "»"));

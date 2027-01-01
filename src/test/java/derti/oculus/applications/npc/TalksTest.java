@@ -37,10 +37,13 @@ class TalksTest {
     @Test
     void theyGetNewQuestionsOnce() {
         NpcCard merchant = NpcCard.merchant();
-        NpcCard old = without(merchant, NpcCard.ABOUT_GERBI, NpcCard.ABOUT_MECHANIC);
+        NpcCard old = without(merchant, NpcCard.ABOUT_GERBI, NpcCard.ABOUT_MECHANIC, NpcCard.ABOUT_AMELIE);
         assertEquals(questions(merchant), questions(Talks.renew(old, 0)));
         assertSame(merchant, Talks.renew(merchant, 0));
         NpcCard gerbi = NpcCard.gerbi();
+        NpcCard before = without(merchant, NpcCard.ABOUT_AMELIE);
+        assertEquals(merchant, Talks.renew(before, 3));
+        assertSame(before, Talks.renew(before, Talks.VERSION));
         assertFalse(Talks.signature(gerbi) == Talks.GERBI_BEFORE);
         NpcCard changed = Talks.renew(without(gerbi, NpcCard.ABOUT_MECHANIC, "Ты устал?"), 0);
         assertEquals("Мне пора", questions(changed).getLast());

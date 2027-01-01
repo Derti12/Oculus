@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 /** When an answer is there and what is remembered. */
 class TermsTest {
 
-    private record Known(boolean met, Set<String> talked, Set<String> marks, int count, long money, boolean implant) implements Terms.Facts {
+    private record Known(boolean met, Set<String> talked, Set<String> marks, int count, long money, boolean implant, boolean overgrown) implements Terms.Facts {
 
         @Override
         public boolean talked(String npc) {
@@ -34,8 +34,8 @@ class TermsTest {
         }
     }
 
-    private static final Known STRANGER = new Known(false, Set.of(), Set.of(), 0, 0, false);
-    private static final Known FRIEND = new Known(true, Set.of("npc-1"), Set.of("принёс деталь"), 3, 50, true);
+    private static final Known STRANGER = new Known(false, Set.of(), Set.of(), 0, 0, false, false);
+    private static final Known FRIEND = new Known(true, Set.of("npc-1"), Set.of("принёс деталь"), 3, 50, true, false);
 
     private static Condition when(Kind kind, String value, int amount) {
         return new Condition(kind, false, value, amount);

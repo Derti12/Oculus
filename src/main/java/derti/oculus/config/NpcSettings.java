@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  * @param playerSpeaks the answer that was chosen is said by the player before he goes on
  * @param options      texts of the answers of the player by id
  * @param anger        how the merchant answers blows
+ * @param radio        the box on the shoulder of Amélie, and what she says while nobody talks to her
  * @param speech       what he says by id; {@code harm-2}, {@code harm-3} and so on are for those who keep asking
  */
 public record NpcSettings(boolean enabled, String name, int range, int lookRange,
@@ -35,10 +36,10 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           @Nullable SoundSpec voice, @Nullable SoundSpec select, @Nullable SoundSpec confirm,
                           @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper,
                           @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Map<String, SoundSpec> stump, Anger anger,
-                          List<List<String>> thoughts, Tincture tincture) {
+                          List<List<String>> thoughts, Tincture tincture, Radio radio) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
-            "cut", "dose", "leave-it", "gerbi", "merchant", "refuse", "bye", "take", "leave", "diagnose", "silent-ask");
+            "cut", "dose", "leave-it", "gerbi", "merchant", "amelie", "amelie-news", "refuse", "bye", "take", "leave", "diagnose", "silent-ask");
     /** Whoever is full of mycelium hears another line instead of the one with this id, if there is one. */
     public static final String SCORN = "-scorn";
     /** What must be there; an empty one is skipped. */
@@ -48,7 +49,8 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
             "upgrade-work", "upgraded", "designed", "upgrade-poor", "purge-work", "purged", "declined", "bye",
             "greeting-scorn", "who-scorn", "harm-scorn", "declined-scorn", "bye-scorn",
             "diagnose", "diagnose-look", "diagnose-clean", "diagnose-implant", "diagnose-virus", "found-fight", "found-early",
-            "diagnose-late", "diagnose-calm", "tincture-offer", "tincture-sold", "offer-both", "offer-cut", "left-alone", "greeting-glitch", "about-gerbi", "about-merchant", "silent", "silent-why", "silent-bye");
+            "diagnose-late", "diagnose-calm", "tincture-offer", "tincture-sold", "offer-both", "offer-cut", "left-alone", "greeting-glitch", "about-gerbi", "about-merchant",
+            "about-amelie", "about-amelie-after", "amelie-news", "silent", "silent-why", "silent-bye");
     /** He says only one line of these. */
     public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake", "diagnose-look", "silent-bye");
     /** Sounds of the merchant: names of MerchantPose.Cue. */
@@ -56,6 +58,10 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
             "snap", "hiss", "swing", "blow", "toss", "catch", "shine", "heart", "warning", "thought");
     /** Sounds of Gerbi: what he says and names of Perch.Cue. */
     public static final List<String> STUMP = List.of("mutter", "step", "jump", "land");
+    /** Sounds of the box of Amélie: it begins, goes on, is over; letters of a strange voice. */
+    public static final List<String> RADIO = List.of("static", "crackle", "beep", "voice");
+    /** What is said in one message at most. */
+    public static final int MESSAGE = 8;
     /** Thoughts that are before the eyes at the same time. */
     public static final int THOUGHTS = 3;
     public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged", "mutation", "tincture");
@@ -75,6 +81,17 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
      * @param disdain percent from which on he despises the player
      */
     public record Purge(boolean enabled, int price, int until, int disdain) {
+    }
+
+    /**
+     * @param chance        percent, after every answer in a conversation with her; 0: never
+     * @param pauseMinutes  between two messages for the same player
+     * @param murmurSeconds between two things she says to herself, about; 0: she is silent
+     * @param messages      every one is a list of {@code Who | what}; without {@code |} she says it herself
+     * @param lingering     to somebody who stands beside her for long
+     */
+    public record Radio(int chance, int pauseMinutes, int murmurSeconds, List<List<String>> messages, List<String> murmurs, List<String> lingering,
+                        Map<String, SoundSpec> sounds) {
     }
 
     /** What the mechanic sells to those whom he cannot help any more. */
@@ -152,8 +169,14 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                         reader.intIn(base + ".anger.calm-seconds", 30, 1, 3600),
                         reader.doubleIn(base + ".anger.damage", 5, 0, 1000),
                         reader.doubleIn(base + ".anger.push", 1.1, 0, 4)),
-                thoughts(reader.config().getList(base + ".thoughts")),
-                new Tincture(reader.config().getBoolean(base + ".tincture.enabled", true), reader.intIn(base + ".tincture.price", 12, 0, 1_000_000)));
+                lists(reader.config().getList(base + ".thoughts"), THOUGHTS),
+                new Tincture(reader.config().getBoolean(base + ".tincture.enabled", true), reader.intIn(base + ".tincture.price", 12, 0, 1_000_000)),
+                new Radio(reader.intIn(base + ".amelie.radio-chance", 10, 0, 100), reader.intIn(base + ".amelie.radio-pause-minutes", 4, 0, 1440),
+                        reader.intIn(base + ".amelie.murmur-seconds", 70, 0, 3600),
+                        lists(reader.config().getList(base + ".amelie.messages"), MESSAGE),
+                        List.copyOf(reader.config().getStringList(base + ".amelie.murmurs")),
+                        List.copyOf(reader.config().getStringList(base + ".amelie.lingering")),
+                        sounds(reader, base + ".sounds.radio.", RADIO)));
     }
 
     private static Map<String, SoundSpec> sounds(ConfigReader reader, String path, List<String> ids) {
@@ -167,12 +190,12 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
         return sounds;
     }
 
-    /** Lists of thoughts that belong together; a single text is one thought. */
-    private static List<List<String>> thoughts(@Nullable List<?> written) {
+    /** Lists of texts that belong together; a single text is a list of one. */
+    private static List<List<String>> lists(@Nullable List<?> written, int most) {
         List<List<String>> all = new ArrayList<>();
         for (Object each : written == null ? List.of() : written) {
             List<String> some = (each instanceof List<?> list ? list : List.of(String.valueOf(each))).stream()
-                    .map(String::valueOf).filter(text -> !text.isBlank()).limit(THOUGHTS).toList();
+                    .map(String::valueOf).filter(text -> !text.isBlank()).limit(most).toList();
             if (!some.isEmpty()) {
                 all.add(some);
             }

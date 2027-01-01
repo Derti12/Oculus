@@ -64,6 +64,11 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         boolean stump() {
             return texture == null && picture == null && label.equals(Skins.STUMP);
         }
+
+        /** Whether it is the body of Amélie with the box on her shoulder. */
+        boolean amelie() {
+            return texture == null && picture == null && label.equals(Skins.AMELIE);
+        }
     }
 
     /**
@@ -348,6 +353,9 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                 new Answer(ABOUT_MECHANIC, List.of(said("Зла я на него не держу. [pause:12]У него своё ремесло, у меня своё.", "bow"),
                         said("Но железо в голове... [pause:14]Оно глушит всё, что стоило бы услышать.", "tilt"),
                         said("Мне это не по душе. [pause:12]Такие умелые руки, и на что он их тратит.", "wrap")), AGAIN, ""),
+                new Answer(ABOUT_AMELIE, List.of(said("Дама с говорящим ящиком на плече? [pause:14]Прошла мимо, не дыша.", "tilt"),
+                        said("Ящик её болтает за тех, кого там нет. [pause:12]Невоспитанно.", "wrap"),
+                        said("Пусть носит его на плече. [pause:12]Лишь бы не в голове.", "bow")), AGAIN, ""),
                 new Answer("Уйти", List.of(), END, "")))), TalkStyle.GRIM);
     }
 
@@ -368,6 +376,9 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
                 new Answer(ABOUT_MECHANIC, List.of(said("Этот, с паяльником? [pause:10]Мне с ним делить нечего.", "shrug"),
                         said("Но железки в головы совать... [pause:12]Голова вам что, дупло?", "crossed"),
                         said("Не нравится мне это. [pause:10]А так пусть живёт, мне-то что.", "refuse")), AGAIN, ""),
+                new Answer(ABOUT_AMELIE, List.of(said("Ходячая болтовня с антенной? [pause:10]Мне она ничего не сделала.", "shrug"),
+                        said("Но ящик её орёт на весь лес. [pause:12]Мох вянет.", "crossed"),
+                        said("И я ей не мебель. [pause:10]Так и передай. Хотя нет, лень.", "refuse")), AGAIN, ""),
                 new Answer("Мне пора", List.of(said("Ну наконец-то. [pause:10]Иди, иди. И плечо помой.", "refuse")), END, "")));
         Topic tired = new Topic(List.of(
                 said("Устал? [pause:12]Нет, я просто так ненавижу всех подряд.", "peer"),
@@ -398,6 +409,7 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
 
     static final String ABOUT_GERBI = "Кто такой Герби?";
     static final String ABOUT_MECHANIC = "Что скажешь о механике?";
+    static final String ABOUT_AMELIE = "Что скажешь об Амелии?";
 
     /** Whether it is that creature. */
     public boolean isMerchant() {

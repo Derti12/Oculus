@@ -58,6 +58,7 @@ public final class SkinLibrary {
     static final String USUAL = "npc/alex/";
     static final String MERCHANT = "npc/merchant/";
     static final String STUMP = "npc/stump/";
+    static final String AMELIE = "npc/amelie/";
 
     private static final String OWN = "skin/";
 

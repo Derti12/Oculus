@@ -76,8 +76,13 @@ final class Conversation {
      * @param first runs when he begins to say it
      * @param hold  ticks it stays longer than usual
      * @param zoom  percent
+     * @param strange a voice from the box on her shoulder
      */
-    private record Line(Markup words, String speaker, Acting acting, @Nullable Runnable first, int hold, int zoom) {
+    private record Line(Markup words, String speaker, Acting acting, @Nullable Runnable first, int hold, int zoom, boolean strange) {
+
+        Line(Markup words, String speaker, Acting acting, @Nullable Runnable first, int hold, int zoom) {
+            this(words, speaker, acting, first, hold, zoom, false);
+        }
 
         String text() {
             return words.text();
@@ -148,6 +153,8 @@ final class Conversation {
     /** Only some lines are played, to see how they look, and what happens after that. */
     private boolean rehearsal;
     private @Nullable Runnable curtain;
+    /** The box on her shoulder may say something during the next lines. */
+    private boolean listens;
     /** He goes somewhere, and there it goes on. */
     private @Nullable Errand errand;
     /** The firmware or theme he talks about, and what he wants for that or for his work. */
@@ -458,6 +465,9 @@ final class Conversation {
             }
         }
         lineAge++;
+        if (now.strange() && !complete(now)) {
+            figure.transmit();
+        }
         if (aside > 0 && --aside == 0) {
             act(gesture);
         }
@@ -469,7 +479,7 @@ final class Conversation {
             write(now);
         }
         if (spoken != before && lineAge % 3 == 1) {
-            play(settings.voice());
+            play(now.strange() ? settings.radio().sounds().getOrDefault("voice", settings.voice()) : settings.voice());
         }
         if (gesture == Gesture.WORK && ++worked >= NpcPose.TOOL_READY && (worked - NpcPose.TOOL_READY) % 14 == 0) {
             play(settings.work());
@@ -658,6 +668,8 @@ final class Conversation {
             }
             case "leave-it" -> refuse("left-alone");
             case "gerbi", "merchant" -> say("about-" + option, this::ask);
+            case "amelie" -> say(workshop.aboutAmelie(player), this::ask);
+            case "amelie-news" -> say(option, () -> workshop.promise(player), this::ask);
             case "refuse" -> refuse("declined");
             case "install" -> {
                 if (workshop.hasImplant(player)) {
@@ -1120,6 +1132,7 @@ final class Conversation {
             walk++;
         }
         if (walk == written.size()) {
+            listens = figure.radio() && (answer != null || !topic.equals(NpcCard.START)) && !rehearsal && !written.isEmpty();
             play(written, () -> goOn(topic, answer));
             return;
         }
@@ -1137,7 +1150,14 @@ final class Conversation {
 
     /** The camera is not written down: the {@link Director} chooses. */
     private void play(List<NpcCard.Line> written, Runnable then) {
+        List<Radio.Word> strange = listens ? workshop.overhear(player) : List.of();
+        listens = false;
+        int when = strange.isEmpty() ? -1 : ThreadLocalRandom.current().nextInt(written.size()) + 1;
+        int said = 0;
         for (NpcCard.Line each : written) {
+            if (said++ == when) {
+                overhear(strange);
+            }
             Gesture gesture = Catalog.GESTURES.getOrDefault(each.emotion(), Gesture.STAND);
             int zoom = Math.clamp((long) card.zoom() * each.zoom() / NpcCard.ZOOM_USUAL, NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX);
             Runnable first = each.plate() == null ? null : () -> showPlate(each.plate());
@@ -1162,8 +1182,21 @@ final class Conversation {
                 gesture = gesture.ticks > 0 ? Gesture.STAND : gesture; // a nod is not for every piece of the line
             }
         }
+        if (when == said) {
+            overhear(strange);
+        }
         afterwards = then;
         next();
+    }
+
+    /** The box on her shoulder interrupts, and she says something to that or nothing. */
+    private void overhear(List<Radio.Word> strange) {
+        for (Radio.Word word : strange) {
+            Shot shot = !settings.cameraMoves() ? Shot.WIDE : word.strange() ? Shot.NPC : director.next(Gesture.THINK, word.text());
+            for (Markup piece : pieces(Markup.parse(fill(word.text())))) {
+                lines.add(new Line(piece, word.strange() ? word.speaker() : name, new Acting(shot, Gesture.STAND), null, 0, card.zoom(), word.strange()));
+            }
+        }
     }
 
     // ── led by another plugin ────────────────────────────────────

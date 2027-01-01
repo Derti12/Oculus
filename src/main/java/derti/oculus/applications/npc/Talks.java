@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Talks {
 
     /** Of the dialogues in npcs.yml. */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     /** The dialogue of Gerbi in 1.26.0, if nobody has changed a word of it. */
     static final int GERBI_BEFORE = -863178205;
 
@@ -36,7 +36,14 @@ public final class Talks {
      * @return the same card when there is nothing to change
      */
     public static NpcCard renew(NpcCard card, int version) {
-        return version < 2 ? added(card) : version < VERSION ? reworded(card) : card;
+        NpcCard now = version < 2 ? added(card) : version < 3 ? reworded(card) : card;
+        return version < 4 ? aboutAmelie(now) : now;
+    }
+
+    private static NpcCard aboutAmelie(NpcCard card) {
+        boolean stump = card.look() != null && card.look().stump();
+        return !stump && !card.isMerchant() ? card
+                : with(card, (stump ? NpcCard.gerbi() : NpcCard.merchant()).topic(NpcCard.START).answers(), NpcCard.ABOUT_AMELIE);
     }
 
     private static NpcCard reworded(NpcCard card) {

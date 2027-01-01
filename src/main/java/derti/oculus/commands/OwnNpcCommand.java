@@ -29,6 +29,7 @@ import derti.oculus.applications.npc.NpcEditor;
 import derti.oculus.applications.npc.NpcManager;
 import derti.oculus.applications.npc.Skins;
 import derti.oculus.applications.npc.Stance;
+import derti.oculus.applications.npc.Story;
 import derti.oculus.applications.npc.TalkStyle;
 import derti.oculus.config.Messages;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -106,7 +107,7 @@ public final class OwnNpcCommand {
         Npc merchant = selected != null && npcs.find(selected) != null && npcs.card(selected).isMerchant()
                 ? npcs.find(selected) : npcs.nearest(player.getLocation(), REACH, NpcCard::isMerchant);
         if (merchant == null) {
-            return "Рядом (до " + REACH + " блоков) нет торговца. Поставить нового, сразу с товаром: /onpc merchant.";
+            return "Рядом (до " + REACH + " блоков) нет торговца. Поставить нового, сразу с товаром: /onpc story merchant.";
         }
         select(player, merchant);
         NpcCard before = npcs.card(merchant.id());
@@ -123,6 +124,20 @@ public final class OwnNpcCommand {
 
     // ── tree ─────────────────────────────────────────────────────
 
+    private LiteralArgumentBuilder<CommandSourceStack> story() {
+        LiteralArgumentBuilder<CommandSourceStack> story = Commands.literal("story");
+        for (Story who : Story.values()) {
+            story.then(Commands.literal(who.id()).executes(context -> withPlayer(context, player -> place(player, who))));
+        }
+        return story;
+    }
+
+    private String place(Player player, Story who) {
+        NpcCard card = who.card();
+        select(player, npcs.create(player.getLocation(), who == Story.MERCHANT && mycelium.settings().enabled() ? withMushroom(card) : card));
+        return who.placed();
+    }
+
     private LiteralArgumentBuilder<CommandSourceStack> build() {
         return Commands.literal("onpc").requires(OwnNpcCommand::allowed)
                 .executes(context -> withPlayer(context, player -> {
@@ -134,14 +149,14 @@ public final class OwnNpcCommand {
                     return null;
                 })))
                 .then(Commands.literal("create").then(words("name").executes(context -> withPlayer(context, player -> create(context, player)))))
+                .then(story())
+                // As it was before there was a command for everybody of the story.
                 .then(Commands.literal("merchant").executes(context -> withPlayer(context, player -> {
-                    select(player, npcs.create(player.getLocation(), mycelium.settings().enabled() ? withMushroom(NpcCard.merchant()) : NpcCard.merchant()));
-                    return "Торговец на месте и выбран. Поговорить – ПКМ, настроить – присядь и ПКМ.";
+                    return place(player, Story.MERCHANT);
                 }))
                         .then(Commands.literal("goods").executes(context -> withPlayer(context, this::goods))))
                 .then(Commands.literal("gerbi").executes(context -> withPlayer(context, player -> {
-                    select(player, npcs.create(player.getLocation(), NpcCard.gerbi()));
-                    return "Герби на месте и выбран. Поговорить – ПКМ, настроить – присядь и ПКМ.";
+                    return place(player, Story.GERBI);
                 })))
                 .then(Commands.literal("list").executes(context -> withPlayer(context, this::list)))
                 .then(Commands.literal("select")
@@ -168,7 +183,7 @@ public final class OwnNpcCommand {
                     npcs.update(job.npc(), card -> card.withName(name));
                     return "Теперь его зовут " + name + ".";
                 }))))
-                .then(Commands.literal("skin").then(words("nick").suggests(suggest(context -> Stream.of(Skins.MECHANIC, Skins.USUAL, Skins.MERCHANT, Skins.STUMP)))
+                .then(Commands.literal("skin").then(words("nick").suggests(suggest(context -> Stream.of(Skins.MECHANIC, Skins.USUAL, Skins.MERCHANT, Skins.STUMP, Skins.AMELIE)))
                         .executes(run(this::skin))))
                 .then(Commands.literal("zoom").then(Commands.argument("percent", IntegerArgumentType.integer(NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX))
                         .executes(run((context, job) -> {

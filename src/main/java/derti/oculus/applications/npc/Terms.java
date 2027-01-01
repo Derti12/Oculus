@@ -100,7 +100,7 @@ public record Terms(List<Condition> when, Goods takes, Goods gives, int every, S
 
         /** Whether an admin has filled in everything. */
         boolean whole() {
-            return !value.isEmpty() || kind == Kind.MET || kind == Kind.MONEY || kind == Kind.IMPLANT;
+            return !value.isEmpty() || kind == Kind.MET || kind == Kind.MONEY || kind == Kind.IMPLANT || kind == Kind.MYCELIUM;
         }
 
         boolean holds(Facts facts) {
@@ -111,6 +111,7 @@ public record Terms(List<Condition> when, Goods takes, Goods gives, int every, S
                 case ITEM -> facts.items(value) >= amount;
                 case MONEY -> facts.money() >= amount;
                 case IMPLANT -> facts.implant();
+                case MYCELIUM -> facts.overgrown();
             };
         }
     }
@@ -119,7 +120,9 @@ public record Terms(List<Condition> when, Goods takes, Goods gives, int every, S
     public enum Kind {
         /** With this NPC, before this conversation. */
         MET,
-        TALKED, MARK, ITEM, MONEY, IMPLANT;
+        TALKED, MARK, ITEM, MONEY, IMPLANT,
+        /** There is so much of it that everybody sees it. */
+        MYCELIUM;
 
         String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -149,6 +152,8 @@ public record Terms(List<Condition> when, Goods takes, Goods gives, int every, S
         long money();
 
         boolean implant();
+
+        boolean overgrown();
     }
 
     static boolean hold(List<Condition> when, Facts facts) {

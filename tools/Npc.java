@@ -69,6 +69,7 @@ final class Npc {
         Canvas.finish();
         Merchant.write();
         Stump.write();
+        Amelie.write();
         PackGenerator.write("assets/minecraft/atlases/items.json", """
                 {
                   "sources": [ { "type": "minecraft:single", "resource": "%s" } ]
@@ -170,7 +171,7 @@ final class Npc {
     }
 
     /** A piece of an arm or a leg. @param first row of it on the skin where the piece begins, @param h rows */
-    private static Cube limb(double x, double y, int w, int h, int u, int v, int first, double grow) {
+    static Cube limb(double x, double y, int w, int h, int u, int v, int first, double grow) {
         int side = v + 4 + first;
         int[] cap = face(u + 4, side, u + 4 + w, side + 4);
         return new Cube(x, y, 6, w, h, 4, grow, new int[][] {face(u, side, u + 4, side + h), face(u + 4, side, u + 4 + w, side + h),
@@ -178,7 +179,7 @@ final class Npc {
                 first == 0 ? face(u + 4 + w, side, u + 4, v) : cap, first == 0 ? cap : face(u + 4 + 2 * w, v, u + 4 + w, v + 4)});
     }
 
-    private static Cube box(double x, double y, double z, int w, int h, int d, int u, int v, double grow) {
+    static Cube box(double x, double y, double z, int w, int h, int d, int u, int v, double grow) {
         int side = v + d;
         return new Cube(x, y, z, w, h, d, grow, new int[][] {
                 face(u, side, u + d, side + h),

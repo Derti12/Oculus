@@ -82,7 +82,7 @@ class PerchTest {
                     whole(perch.player(0), player, 0.3, when);
                     stump = perch.stump(0);
                     player = perch.player(0);
-                    outside(stump, player.get(Part.HEAD), perch.since() == 0 && age > Perch.TALKS && age % 60 > 25 ? 0.3 : 1, when);
+                    outside(stump, player.get(Part.HEAD), perch.since() == 0 && age > Perch.TALKS && age % 60 > 25 ? 0.3 : 1.1, when);
                     if (perch.since() == 0 && age > Perch.TALKS && age % 60 == 55) { // he has arrived
                         Vector3f spot = perch.spot().div(PIXEL);
                         places.add(perch.hangs() ? "hangs" : perch.perched() > 0 ? "left" : "right");

@@ -103,7 +103,9 @@ final class NpcPose {
         /** Takes something from under his wing and throws it to the player. */
         TOSS(150, true, POINT),
         /** Holds out something from behind his back, and waits; puts it back again; is a little glad. */
-        OFFER(0, true, POINT), WITHDRAW(76, true, REFUSE), GLAD(64, true, LAUGH);
+        OFFER(0, true, POINT), WITHDRAW(76, true, REFUSE), GLAD(64, true, LAUGH),
+        /** The right hand goes to the box on the left shoulder, see tools/Amelie.java: turns its knob; slaps it. */
+        TUNE(72), MUTE(36);
 
         final int ticks;
         /** What a human does instead; {@code null}: the same. */
@@ -390,6 +392,16 @@ final class NpcPose {
                 pose.add(Part.BODY, 5, 0, 0);
                 pose.set(Part.LEFT_ARM, -205 + 9 * Math.sin(age * 0.6), 0, 22);
             }
+            case TUNE -> {
+                double busy = hold * Math.sin(age * 0.7) * 5;
+                pose.box(hold, 0, yaw, pitch);
+                pose.add(Part.RIGHT_FOREARM, busy, busy, 0);
+                pose.add(Part.HEAD, 0, 0, 4 * hold * Math.sin(age * 0.12));
+            }
+            case MUTE -> {
+                double slap = age < 10 || age > 24 ? 0 : Math.abs(Math.sin((age - 10) * Math.PI / 7)); // twice
+                pose.box(hold, slap, yaw, pitch);
+            }
             default -> { } // those of the merchant
         }
         return pose;
@@ -518,6 +530,25 @@ final class NpcPose {
     /** The weight goes from one leg to the other. */
     private void sway(int age, double much) {
         add(Part.BODY, 1.5 * much * Math.sin(age * 0.13), 5 * much * Math.sin(age * 0.09), 1.5 * much * Math.sin(age * 0.07));
+    }
+
+    /** The right hand at the outer side of the left shoulder, which comes to meet it. @param away how far the hand is from it, 0 to 1 */
+    private void box(double part, double away, float yaw, float pitch) {
+        set(Part.HEAD, mix(pitch, 16, part), mix(-yaw, 44, part), 0);
+        add(Part.BODY, 2 * part, -16 * part, 0);
+        arms(part, -74 - 6 * away, 48 - 20 * away, 0, 22 + 26 * away, 48 - 20 * away, -26, 32, 0, 34, 10);
+    }
+
+    /** With the arms of the other side: the box on the left shoulder is no thing to wave about. */
+    NpcPose otherHand() {
+        NpcPose pose = copy();
+        for (Part[] pair : new Part[][] {{Part.RIGHT_ARM, Part.LEFT_ARM}, {Part.RIGHT_FOREARM, Part.LEFT_FOREARM}}) {
+            float[] right = of(pair[0]);
+            float[] left = of(pair[1]);
+            pose.set(pair[0], left[0], -left[1], -left[2]);
+            pose.set(pair[1], right[0], -right[1], -right[2]);
+        }
+        return pose;
     }
 
     /** The left hand at the pocket, the eyes on it. It is the left one because the camera sees that side of him. */

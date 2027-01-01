@@ -124,15 +124,15 @@ class PerchTest {
         for (int side : new int[] {1, -1}) {
             for (float far : new float[] {1.8f, 2.4f, 4}) {
                 Checkup checkup = new Checkup(new Vector3f(0, 0, far), side);
-                Map<Part, Placed> mechanic = checkup.mechanic(0);
+                Map<Part, Placed> mechanic = checkup.visitor(0);
                 Map<Part, Placed> player = checkup.player(0);
                 double nearest = 9;
                 while (!checkup.over()) {
                     checkup.tick();
                     String when = side + " " + far + " " + checkup.age();
-                    whole(checkup.mechanic(0), mechanic, 0.4, when);
+                    whole(checkup.visitor(0), mechanic, 0.4, when);
                     whole(checkup.player(0), player, 0.12, when);
-                    mechanic = checkup.mechanic(0);
+                    mechanic = checkup.visitor(0);
                     player = checkup.player(0);
                     if (checkup.age() == Checkup.SEES + 10) {
                         Placed arm = mechanic.get(side > 0 ? Part.RIGHT_FOREARM : Part.LEFT_FOREARM);

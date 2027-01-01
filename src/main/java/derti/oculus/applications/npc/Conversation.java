@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Input;
 import org.bukkit.Location;
@@ -186,6 +187,14 @@ final class Conversation {
     private final String models;
     private @Nullable GiftScene scene;
     private @Nullable CheckupScene checkup;
+    /** An implant is taken out. */
+    private @Nullable ExtractionScene extraction;
+    /** Pays for it and takes it out; {@code null}: that is done. */
+    private @Nullable Supplier<@Nullable String> pulled;
+    /** What comes after it, with the id of what he says when it could not be done after all. */
+    private Consumer<@Nullable String> extracted = problem -> { };
+    /** What the player gives for that instead of money. */
+    private NpcSettings.@Nullable Find find;
     /** Gerbi on the shoulders of the player; {@code null}: somebody else, or the player has no pack. */
     private @Nullable PerchScene perch;
     /** He jumps off, and only then it is over. */
@@ -402,7 +411,8 @@ final class Conversation {
     }
 
     private String fill(String text) {
-        return workshop.fill(text, player, daysAway, firmware, price);
+        return workshop.fill(text, player, daysAway, firmware, price).replace("<find>", find == null ? "" : find.label())
+                .replace("<finds>", String.join(", ", settings.removal().finds().stream().map(NpcSettings.Find::label).toList()));
     }
 
     private void next() {
@@ -716,6 +726,123 @@ final class Conversation {
             remarks.clear();
             checkup.remove();
             checkup = null;
+        }
+    }
+
+    // ── an implant is taken out ──────────────────────────────────
+
+    /** He names his price, and the player chooses what to pay with. */
+    private void remove(Runnable then) {
+        String problem = workshop.idle(player);
+        price = settings.removal().price();
+        if (problem != null) {
+            say(problem, then);
+        } else {
+            say("removal-offer", () -> bargain(then));
+        }
+    }
+
+    private void bargain(Runnable then) {
+        List<String> labels = new ArrayList<>(List.of(label("removal-pay")));
+        List<NpcSettings.Find> finds = workshop.finds(player).stream().limit(NpcCard.MAX_ANSWERS - 2).toList();
+        for (NpcSettings.Find each : finds) {
+            find = each;
+            labels.add(label("removal-give"));
+        }
+        find = null;
+        boolean asks = finds.isEmpty() && !settings.removal().finds().isEmpty();
+        if (asks) {
+            labels.add(label("removal-finds"));
+        }
+        labels.add(label("removal-refuse"));
+        choice = 0;
+        ask("", labels.stream().map(text -> Text.fit(text, ANSWER_WIDTH)).toList(), index -> aloud(labels.get(index), () -> {
+            if (index == labels.size() - 1) {
+                say("removal-declined", then);
+            } else if (asks && index == 1) {
+                say("removal-finds", () -> bargain(then));
+            } else {
+                find = index == 0 ? null : finds.get(index - 1);
+                String problem = workshop.hinders(player, find);
+                if (problem != null) {
+                    say(problem, then);
+                } else {
+                    extract(failed -> {
+                        if (failed == null) {
+                            say("removed", () -> done("removed"), then);
+                        } else {
+                            say(failed, then);
+                        }
+                    });
+                }
+            }
+        }), () -> leave(CloseReason.TIMEOUT));
+    }
+
+    /** As a scene; without the pack he only works. */
+    private void extract(Consumer<@Nullable String> then) {
+        NpcSettings.Find gives = find;
+        Supplier<@Nullable String> pull = () -> {
+            String problem = workshop.remove(player, gives, name);
+            installed &= problem != null;
+            return problem;
+        };
+        if (pack && settings.cameraMoves() && figure.build() == NpcPose.Build.HUMAN && figure.minds(player)) {
+            clearScreen();
+            actionBar.held(player, Component.empty());
+            remarks.clear();
+            remarkAge = 0;
+            written("removal-look").forEach(line -> pieces(Markup.parse(fill(line.text()))).forEach(piece -> remarks.add(piece.text())));
+            pulled = pull;
+            extracted = then;
+            extraction = new ExtractionScene(plugin, player, figure, camera, skins, worn(), stood, stands, settings);
+        } else {
+            work("removal-work", () -> then.accept(pull.get()));
+        }
+    }
+
+    /** One tick of that. */
+    private void perform(ExtractionScene now) {
+        if (now.works()) {
+            remark();
+        }
+        boolean goesOn = now.tick();
+        if (now.out() && pulled != null) {
+            actionBar.held(player, Component.empty());
+            goesOn &= pull();
+        }
+        if (!goesOn) {
+            finish();
+        }
+    }
+
+    /** It is out now, and only now it is paid. @return false when something has changed meanwhile: then it is over */
+    private boolean pull() {
+        String problem = pulled == null ? null : pulled.get();
+        pulled = null;
+        if (problem != null) {
+            Consumer<@Nullable String> then = extracted;
+            extracted = nothing -> then.accept(problem);
+        }
+        return problem == null;
+    }
+
+    private void finish() {
+        if (pulled != null) { // the player does not want to see the rest of it
+            pull();
+        }
+        endExtraction();
+        extracted.accept(null);
+    }
+
+    /** Whoever goes away before it is out keeps the implant and what they wanted to give for that. */
+    private void endExtraction() {
+        pulled = null;
+        if (extraction != null) {
+            remarks.clear();
+            actionBar.held(player, Component.empty());
+            extraction.remove();
+            extraction = null;
         }
     }
 
@@ -1095,6 +1222,10 @@ final class Conversation {
             then.run();
             return;
         }
+        if (answer.action().equals(Catalog.REMOVE)) {
+            remove(then);
+            return;
+        }
         ActionResult possible = check(answer.action());
         if (possible == ActionResult.SUCCESS) {
             act(answer.action(), result -> then.run());
@@ -1251,6 +1382,19 @@ final class Conversation {
             soon = () -> then.accept(possible);
             return;
         }
+        if (action.equals(Catalog.REMOVE)) {
+            find = null;
+            extract(problem -> {
+                if (problem != null) {
+                    then.accept(ActionResult.FAILED);
+                    return;
+                }
+                lines.add(silent(Shot.FACE, Gesture.STAND, () -> done("removed"), PLATE_TICKS));
+                afterwards = () -> then.accept(ActionResult.SUCCESS);
+                next();
+            });
+            return;
+        }
         worked = 0;
         lines.add(silent(Shot.WIDE, Gesture.WORK, null, 0));
         afterwards = () -> {
@@ -1303,6 +1447,7 @@ final class Conversation {
         }
         endScene();
         endCheckup();
+        endExtraction();
         endShelf();
         reason = why;
         lines.clear();
@@ -1378,7 +1523,7 @@ final class Conversation {
         if (stood != came && age >= STEP_AT && age <= STEP_AT + STEP_TICKS) {
             stepBack();
         }
-        boolean inside = scene != null || checkup != null || perch != null && age >= SCENE_AT || camera.insideHead(twin.getLocation());
+        boolean inside = scene != null || checkup != null || extraction != null || perch != null && age >= SCENE_AT || camera.insideHead(twin.getLocation());
         if (inside == twinShown) { // a head right in front of the camera is no good sight
             twinShown = !inside;
             if (twinShown) {
@@ -1410,6 +1555,10 @@ final class Conversation {
                 endCheckup();
                 afterScene.run();
             }
+            return true;
+        }
+        if (extraction != null) {
+            perform(extraction);
             return true;
         }
         if (scene != null) {
@@ -1444,7 +1593,7 @@ final class Conversation {
             soon = null;
             now.run();
         }
-        if (leaving || line != null || choosing || browsing) {
+        if (leaving || line != null || choosing || browsing || extraction != null) {
             idle = 0;
         } else if (++idle > MENU_TIMEOUT) {
             leave(CloseReason.TIMEOUT);
@@ -1474,6 +1623,7 @@ final class Conversation {
     void close(boolean connected) {
         endScene();
         endCheckup();
+        endExtraction();
         endPerch();
         endShelf();
         clearScreen();
@@ -1510,7 +1660,7 @@ final class Conversation {
     }
 
     private void confirm() {
-        if (leaving || parting || checkup != null || perch != null && perch.films() || (scene != null ? !choosing : !figure.risen() || (choosing ? !camera.arrived() : !camera.ready()))) {
+        if (leaving || parting || checkup != null || extraction != null || perch != null && perch.films() || (scene != null ? !choosing : !figure.risen() || (choosing ? !camera.arrived() : !camera.ready()))) {
             return;
         }
         if (choosing) {
@@ -1566,6 +1716,8 @@ final class Conversation {
         } else if (jumped && checkup != null) {
             endCheckup();
             afterScene.run();
+        } else if (jumped && extraction != null) {
+            finish();
         } else if (jumped && scene != null && !choosing) {
             if (!scene.decided()) {
                 return; // the player has to see what they are asked

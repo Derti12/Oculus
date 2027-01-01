@@ -8,7 +8,8 @@ public enum Story {
     MECHANIC("Механик", "механику", () -> NpcCard.MECHANIC),
     MERCHANT("Торговец", "торговцу", NpcCard::merchant),
     GERBI("Герби", "Герби", NpcCard::gerbi),
-    AMELIE("Амелия Роше", "Амелии", Amelie::card);
+    AMELIE("Амелия Роше", "Амелии", Amelie::card),
+    BROKER("Брокер", "Брокеру", Broker::card);
 
     private final String label;
     private final String whom;

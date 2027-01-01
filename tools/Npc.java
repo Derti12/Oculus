@@ -70,6 +70,7 @@ final class Npc {
         Merchant.write();
         Stump.write();
         Amelie.write();
+        Broker.write();
         PackGenerator.write("assets/minecraft/atlases/items.json", """
                 {
                   "sources": [ { "type": "minecraft:single", "resource": "%s" } ]

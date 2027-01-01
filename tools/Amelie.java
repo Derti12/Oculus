@@ -143,6 +143,7 @@ final class Amelie {
         arm("right", 7, 40, 16, 40, 32, List.of(), "right_arm");
         arm("left", 6, 32, 48, 48, 48, box(false), "left_arm");
         save("left_arm_live", Npc.limb(6, 4, 3, 6, 32, 48, 0, 0), Npc.limb(6, 4, 3, 6, 48, 48, 0, 0.27), box(true));
+        marks();
         leg("right", 0, 16, 0, 32, 0.22);
         leg("left", 16, 48, 0, 48, 0.21);
     }
@@ -155,6 +156,52 @@ final class Amelie {
     private static void leg(String side, int u, int v, int u2, int v2, double grow) throws IOException {
         save(side + "_leg", Npc.limb(6, 2, 4, 6, u, v, 0, 0), Npc.limb(6, 2, 4, 6, u2, v2, 0, grow), List.of());
         save(side + "_shin", Npc.limb(6, 2, 4, 8, u, v, 4, 0), Npc.limb(6, 2, 4, 8, u2, v2, 4, grow), List.of());
+    }
+
+    // ── what flies out of the box ────────────────────────────────
+
+    /** Two notes and two signals, flat; the dark edge is added. */
+    private static void marks() throws IOException {
+        mark("note", 0xF2C66D, 0xC08A4E, "....xx...", "....xxx..", "....x.xx.", "....x..x.", "....x....", "..xxx....", ".xxxo....", ".xxoo....", "..oo.....");
+        mark("notes", 0xF0DCC0, 0xC2A08A, "...xxxxxx", "...xxxxxx", "...x....x", "...x....x", "...x....x", ".xxx..xxx", "xxxo.xxxo", "xxoo.xxoo", ".oo...oo.");
+        mark("signal", 0x8FD6C8, 0x4E8F8C, "..xxxxx..", ".x.....x.", "x..xxx..x", "..x...x..", ".........", "....x....", "...xxx...", "...ooo...", "....o....");
+        mark("pulse", 0xFF8A66, 0xB84E48, ".........", "...x.....", "...x.....", "..xxx.x..", "xxx.x.xxx", "ooo.xxooo", "....xx...", ".....x...", ".........");
+    }
+
+    /** @param rows x: light, o: dark */
+    private static void mark(String name, int light, int dark, String... rows) throws IOException {
+        BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int pass = 0; pass < 2; pass++) {
+            for (int y = 0; y < rows.length; y++) {
+                for (int x = 0; x < rows[y].length(); x++) {
+                    if (rows[y].charAt(x) == '.') {
+                        continue;
+                    }
+                    for (int i = 0; pass == 0 && i < 9; i++) {
+                        image.setRGB(3 + x + i % 3 - 1, 3 + y + i / 3 - 1, 0xFF2A1A24);
+                    }
+                    if (pass == 1) {
+                        image.setRGB(3 + x, 3 + y, 0xFF000000 | (rows[y].charAt(x) == 'x' ? light : dark));
+                    }
+                }
+            }
+        }
+        PackGenerator.image("assets/oculus/textures/item/npc/mark_" + name + ".png", image);
+        PackGenerator.write("assets/oculus/models/item/npc/amelie/" + name + ".json", """
+                {
+                  "textures": { "mark": "oculus:item/npc/mark_%s", "particle": "oculus:item/npc/mark_%s" },
+                  "elements": [
+                    { "from": [0, 0, 8], "to": [16, 16, 8], "light_emission": 15, "shade": false, "faces": {
+                      "north": { "uv": [0, 0, 16, 16], "texture": "#mark" },
+                      "south": { "uv": [0, 0, 16, 16], "texture": "#mark" } } }
+                  ]
+                }
+                """.formatted(name, name));
+        PackGenerator.write("assets/oculus/items/npc/amelie/" + name + ".json", """
+                {
+                  "model": { "type": "minecraft:model", "model": "oculus:item/npc/amelie/%s" }
+                }
+                """.formatted(name));
     }
 
     // ── what is more than a skin ─────────────────────────────────

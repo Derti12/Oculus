@@ -156,7 +156,7 @@ class AmelieTest {
         messages.forEach(each -> assertTrue(each.size() <= NpcSettings.MESSAGE && Radio.Word.of(each.getFirst()).strange(), each.toString()));
         assertEquals(new Radio.Word("Голос", "[slow]Кто здесь?"), Radio.Word.of("Голос | [slow]Кто здесь?"));
         assertEquals(new Radio.Word("", "Хм?"), Radio.Word.of("Хм?"));
-        NpcSettings.Radio settings = new NpcSettings.Radio(10, 4, 70, messages, List.of(), List.of(), Map.of());
+        NpcSettings.Radio settings = new NpcSettings.Radio(10, 4, 70, 50, messages, List.of(), List.of(), Map.of());
         Radio radio = new Radio();
         Random random = new Random(4);
         UUID player = new UUID(1, 2);
@@ -174,7 +174,7 @@ class AmelieTest {
             }
         }
         assertTrue(asked > 15 * times, asked + " answers");
-        NpcSettings.Radio off = new NpcSettings.Radio(0, 0, 70, messages, List.of(), List.of(), Map.of());
+        NpcSettings.Radio off = new NpcSettings.Radio(0, 0, 70, 0, messages, List.of(), List.of(), Map.of());
         for (int i = 0; i < 500; i++) {
             assertTrue(new Radio().after(player, off, i, random).isEmpty());
         }

@@ -185,6 +185,7 @@ public final class Oculus extends JavaPlugin {
         Workshop workshop = new Workshop(configManager, playerStorage, implantManager, virusManager, firmwareManager, bankManager,
                 myceliumManager, guiManager);
         workshop.onUpgrade(player -> npcManager.afterTalk(player, () -> lumyApp.react(player, "upgrade")));
+        workshop.onRemoval(implantActivation::cancel);
         npcManager = new NpcManager(this, configManager, messages, new NpcStorage(getDataPath(), fileWriter, getLogger()), workshop,
                 implantActivation, packTracker, skins, actionBar, guardManager);
         myceliumManager.mechanic(npcManager::wayToMechanic);

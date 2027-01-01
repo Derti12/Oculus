@@ -1,0 +1,24 @@
+{
+  "texture_size": [64, 64],
+  "textures": { "skin": "oculus:item/npc/broker", "gear": "oculus:item/npc/broker_gear", "cloak": "oculus:item/npc/broker_cloak", "particle": "oculus:item/npc/broker_cloak" },
+  "elements": [
+{ "from": [7.0, 2.0, 6.0], "to": [11.0, 10.0, 10.0], "faces": {
+  "east": { "uv": [10.0, 6.0, 11.0, 8.0], "texture": "#skin" },
+  "north": { "uv": [11.0, 6.0, 12.0, 8.0], "texture": "#skin" },
+  "west": { "uv": [12.0, 6.0, 13.0, 8.0], "texture": "#skin" },
+  "south": { "uv": [13.0, 6.0, 14.0, 8.0], "texture": "#skin" },
+  "up": { "uv": [11.0, 6.0, 12.0, 7.0], "texture": "#skin" },
+  "down": { "uv": [13.0, 4.0, 12.0, 5.0], "texture": "#skin" }
+} },
+{ "from": [6.7, 1.7, 5.7], "to": [11.3, 10.3, 10.3], "faces": {
+  "east": { "uv": [10.0, 10.0, 11.0, 12.0], "texture": "#skin" },
+  "north": { "uv": [11.0, 10.0, 12.0, 12.0], "texture": "#skin" },
+  "west": { "uv": [12.0, 10.0, 13.0, 12.0], "texture": "#skin" },
+  "south": { "uv": [13.0, 10.0, 14.0, 12.0], "texture": "#skin" },
+  "up": { "uv": [11.0, 10.0, 12.0, 11.0], "texture": "#skin" },
+  "down": { "uv": [13.0, 8.0, 12.0, 9.0], "texture": "#skin" }
+} },
+    { "from": [11.00, 4.40, 6.30], "to": [11.80, 8.60, 9.70], "faces": { "north": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "south": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "east": { "uv": [4.0, 0.0, 8.0, 4.0], "texture": "#gear" }, "west": { "uv": [4.0, 0.0, 8.0, 4.0], "texture": "#gear" }, "up": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "down": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" } } },
+    { "from": [6.60, 3.10, 5.50], "to": [11.50, 3.90, 10.50], "faces": { "north": { "uv": [0.0, 4.0, 2.5, 4.5], "texture": "#gear" }, "south": { "uv": [0.0, 4.0, 2.5, 4.5], "texture": "#gear" }, "east": { "uv": [0.0, 4.0, 2.5, 4.5], "texture": "#gear" }, "west": { "uv": [0.0, 4.0, 2.5, 4.5], "texture": "#gear" }, "up": { "uv": [0.0, 4.0, 2.5, 6.5], "texture": "#gear" }, "down": { "uv": [0.0, 4.0, 2.5, 6.5], "texture": "#gear" } } }
+  ]
+}

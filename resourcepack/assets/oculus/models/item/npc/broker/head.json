@@ -1,0 +1,27 @@
+{
+  "texture_size": [64, 64],
+  "textures": { "skin": "oculus:item/npc/broker", "gear": "oculus:item/npc/broker_gear", "cloak": "oculus:item/npc/broker_cloak", "particle": "oculus:item/npc/broker_cloak" },
+  "elements": [
+{ "from": [4.0, 8.0, 4.0], "to": [12.0, 16.0, 12.0], "faces": {
+  "east": { "uv": [0.0, 2.0, 2.0, 4.0], "texture": "#skin" },
+  "north": { "uv": [2.0, 2.0, 4.0, 4.0], "texture": "#skin" },
+  "west": { "uv": [4.0, 2.0, 6.0, 4.0], "texture": "#skin" },
+  "south": { "uv": [6.0, 2.0, 8.0, 4.0], "texture": "#skin" },
+  "up": { "uv": [4.0, 2.0, 2.0, 0.0], "texture": "#skin" },
+  "down": { "uv": [6.0, 0.0, 4.0, 2.0], "texture": "#skin" }
+} },
+{ "from": [3.4, 7.4, 3.4], "to": [12.6, 16.6, 12.6], "faces": {
+  "east": { "uv": [8.0, 2.0, 10.0, 4.0], "texture": "#skin" },
+  "north": { "uv": [10.0, 2.0, 12.0, 4.0], "texture": "#skin" },
+  "west": { "uv": [12.0, 2.0, 14.0, 4.0], "texture": "#skin" },
+  "south": { "uv": [14.0, 2.0, 16.0, 4.0], "texture": "#skin" },
+  "up": { "uv": [12.0, 2.0, 10.0, 0.0], "texture": "#skin" },
+  "down": { "uv": [14.0, 0.0, 12.0, 2.0], "texture": "#skin" }
+} },
+    { "from": [3.10, 15.30, 2.30], "to": [12.90, 17.10, 6.00], "faces": { "north": { "uv": [0.0, 10.0, 2.5, 10.5], "texture": "#cloak" }, "south": { "uv": [0.0, 10.0, 2.5, 10.5], "texture": "#cloak" }, "east": { "uv": [0.0, 10.0, 2.5, 10.5], "texture": "#cloak" }, "west": { "uv": [0.0, 10.0, 2.5, 10.5], "texture": "#cloak" }, "up": { "uv": [0.0, 10.0, 2.5, 10.25], "texture": "#cloak" }, "down": { "uv": [0.0, 10.0, 2.5, 10.25], "texture": "#cloak" } } },
+    { "from": [3.70, 16.20, 4.60], "to": [12.30, 17.50, 12.00], "faces": { "north": { "uv": [0.0, 10.75, 2.25, 12.75], "texture": "#cloak" }, "south": { "uv": [0.0, 10.75, 2.25, 12.75], "texture": "#cloak" }, "east": { "uv": [0.0, 10.75, 2.25, 12.75], "texture": "#cloak" }, "west": { "uv": [0.0, 10.75, 2.25, 12.75], "texture": "#cloak" }, "up": { "uv": [0.0, 10.75, 2.25, 11.0], "texture": "#cloak" } } },
+    { "from": [3.00, 8.10, 2.70], "to": [4.20, 15.40, 5.20], "faces": { "north": { "uv": [2.75, 10.0, 3.0, 12.0], "texture": "#cloak" }, "south": { "uv": [3.0, 10.0, 3.25, 12.0], "texture": "#cloak" }, "east": { "uv": [2.75, 10.0, 3.25, 12.0], "texture": "#cloak" }, "west": { "uv": [2.75, 10.0, 3.25, 12.0], "texture": "#cloak" }, "up": { "uv": [2.75, 10.0, 3.25, 10.25], "texture": "#cloak" } } },
+    { "from": [11.80, 7.40, 2.70], "to": [13.00, 15.40, 5.20], "faces": { "north": { "uv": [3.5, 10.0, 3.75, 12.0], "texture": "#cloak" }, "south": { "uv": [3.75, 10.0, 4.0, 12.0], "texture": "#cloak" }, "east": { "uv": [3.5, 10.0, 4.0, 12.0], "texture": "#cloak" }, "west": { "uv": [3.5, 10.0, 4.0, 12.0], "texture": "#cloak" }, "up": { "uv": [3.5, 10.0, 4.0, 10.25], "texture": "#cloak" } } },
+    { "from": [4.10, 9.60, 12.30], "to": [11.90, 16.60, 13.90], "rotation": { "origin": [8.0, 16.6, 12.3], "x": -7.0, "y": 0, "z": 0.0 }, "faces": { "north": { "uv": [4.25, 10.0, 6.25, 11.75], "texture": "#cloak" }, "south": { "uv": [4.25, 10.0, 6.25, 11.75], "texture": "#cloak" }, "east": { "uv": [4.25, 10.0, 4.5, 11.75], "texture": "#cloak" }, "west": { "uv": [6.0, 10.0, 6.25, 11.75], "texture": "#cloak" }, "up": { "uv": [4.25, 10.0, 6.25, 10.25], "texture": "#cloak" } } }
+  ]
+}

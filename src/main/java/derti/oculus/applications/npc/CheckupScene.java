@@ -118,7 +118,7 @@ final class CheckupScene {
 
     private void draw(int ticks) {
         stage.pose(checkup.player(stage.yaw), ticks);
-        stage.pose(mechanic, checkup.mechanic(stage.yaw), Build.HUMAN, ticks);
+        stage.pose(mechanic, checkup.visitor(stage.yaw), Build.HUMAN, ticks);
         if (mushroom != null) {
             float size = MUSHROOM * (float) checkup.seen();
             var turn = checkup.temples();

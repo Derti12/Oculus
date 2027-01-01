@@ -89,6 +89,15 @@ record Acting(Shot shot, Gesture gesture) {
         play("declined-scorn", of(WIDE, SHRUG));
         play("bye-scorn", of(WIDE, TURN));
         play("upgrade-poor", of(NPC, REFUSE));
+        play("greeting-removed", of(CLOSE, PEER));
+        play("removal-offer", of(NPC, STAND), of(CLOSE, PEER));
+        play("removal-finds", of(NPC, OPEN), of(WIDE, STAND));
+        play("removal-work", of(WIDE, WORK), of(NPC, WORK));
+        play("removed", of(CLOSE, STAND), of(NPC, CROSSED));
+        play("removal-none", of(NPC, CROSSED));
+        play("removal-poor", of(NPC, REFUSE));
+        play("removal-closed", of(NPC, SHRUG));
+        play("removal-declined", of(NPC, SHRUG));
         play("declined", of(WIDE, SHRUG));
         play("bye", of(WIDE, WAVE));
     }

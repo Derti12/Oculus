@@ -67,6 +67,8 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Торговец | `items/npc/merchant/`, `models/item/npc/merchant/`, `textures/item/npc/merchant.png` (рисует `tools/Merchant.java`) |
 | Герби, пенёк | `items/npc/stump/`, `models/item/npc/stump/`, `textures/item/npc/stump.png` (рисует `tools/Stump.java`) |
 | Амелия Роше | `items/npc/amelie/`, `models/item/npc/amelie/`, `textures/item/npc/amelie.png` (скин), `amelie_hair.png` (длинные волосы на спине и груди, два слоя) и `amelie_gear.png` (колонка, бейдж); очки – во втором слое скина; рисует `tools/Amelie.java` |
+| Брокер | `items/npc/broker/`, `models/item/npc/broker/` (ещё `tongs` – щипцы, `implant` – погасший имплант), `textures/item/npc/broker.png` (скин), `broker_cloak.png` (плащ и капюшон), `broker_gear.png` (сталь, кожа, бинты). Рисует `tools/Broker.java` |
+| Ноты и сигналы из колонки Амелии | `items/npc/amelie/` и `models/item/npc/amelie/`: `note`, `notes`, `signal`, `pulse`; `textures/item/npc/mark_*.png` |
 | Тело для любого скина | `items/npc/any/`, `models/item/npc/any/`, карта пикселей `skin_map.json` (делает `tools/Canvas.java`) |
 | Механик | `items/npc/`, `models/item/npc/`, скин `textures/item/npc/mechanic.png` (исходник — `tools/npc/mechanic.png`) |
 | Разговор с NPC | `textures/talk/`, шрифты `font/talk.json` и `font/talk/`; ответы — `textures/holo/option_*.png`; вид «Грибница» (сон заражённых) — `mycel_*.png` и `option_mycel_*.png` |

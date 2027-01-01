@@ -196,7 +196,8 @@ class NpcTest {
     }
 
     private static String filled(String text) {
-        String filled = text.replace("<player>", "Player_012345678").replace("<firmware>", "СИНГУЛЯРНОСТЬ").replace("<price>", "1 000 АР").replace("<left>", "11 ч 59 мин").replace("<cut>", "1 000 АР").replace("<dose>", "1 000 АР")
+        String filled = text.replace("<player>", "Player_012345678").replace("<firmware>", "СИНГУЛЯРНОСТЬ").replace("<price>", "1 000 АР").replace("<left>", "11 ч 59 мин").replace("<find>", "раковины наутилуса – 3")
+                .replace("<finds>", "осколки эха – 2, сердце моря, обломки пластинки – 3, раковины наутилуса – 3").replace("<cut>", "1 000 АР").replace("<dose>", "1 000 АР")
                 .replaceAll("<(visits|cures|days|integrity|percent)>", "100");
         assertFalse(filled.contains("<"), filled);
         return filled;

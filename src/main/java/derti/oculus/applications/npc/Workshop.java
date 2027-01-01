@@ -24,6 +24,8 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /** What a mechanic can do with an implant and what he remembers of a player. All mechanics share one memory. */
 public final class Workshop {
@@ -48,6 +50,7 @@ public final class Workshop {
     private final Memory memory;
     private final Radio radio = new Radio();
     private Consumer<Player> onUpgrade = player -> { };
+    private Consumer<Player> onRemoval = player -> { };
 
     public Workshop(ConfigManager config, PlayerStorage storage, ImplantManager implants, VirusManager virus,
                     FirmwareManager firmware, BankManager bank, MyceliumManager mycelium, GuiManager gui) {
@@ -87,6 +90,60 @@ public final class Workshop {
     /** What her box picks up after an answer. */
     List<Radio.Word> overhear(Player player) {
         return radio.after(player.getUniqueId(), settings().radio(), System.currentTimeMillis(), ThreadLocalRandom.current());
+    }
+
+    // ── an implant is taken out ──────────────────────────────────
+
+    /** Whoever must know that somebody has no implant any more. */
+    public void onRemoval(Consumer<Player> listener) {
+        onRemoval = listener;
+    }
+
+    /** Things in the bag of the player that are taken instead of money, as many as are wanted. */
+    List<NpcSettings.Find> finds(Player player) {
+        return settings().removal().finds().stream()
+                .filter(each -> Memory.count(player.getInventory().getStorageContents(), new ItemStack(each.item())) >= each.amount()).toList();
+    }
+
+    /** The same as {@link #hinders}, whatever they pay with. */
+    @Nullable String idle(Player player) {
+        return !settings().removal().enabled() ? "removal-closed" : !implants.hasImplant(player.getUniqueId()) ? "removal-none" : null;
+    }
+
+    /** Why it cannot be done now, as an id of what he says; {@code null}: it can. @param find instead of money */
+    @Nullable String hinders(Player player, NpcSettings.@Nullable Find find) {
+        String idle = idle(player);
+        if (idle != null) {
+            return idle;
+        }
+        if (find != null) {
+            return finds(player).contains(find) ? null : "removal-poor";
+        }
+        return unpaid(afford(player, settings().removal().price()));
+    }
+
+    private static @Nullable String unpaid(BankManager.Payment payment) {
+        return payment == BankManager.Payment.OK ? null : payment == BankManager.Payment.POOR ? "removal-poor" : "removal-closed";
+    }
+
+    /** It is paid for and out, or nothing of both. @param name of the one who does it @return as {@link #hinders} */
+    @Nullable String remove(Player player, NpcSettings.@Nullable Find find, String name) {
+        String problem = hinders(player, find);
+        if (problem == null && find == null) {
+            problem = unpaid(bank.pay(player, settings().removal().price(), "npc", name));
+        }
+        if (problem != null) {
+            return problem;
+        }
+        if (find != null) {
+            Memory.take(player.getInventory(), new ItemStack(find.item()), find.amount());
+        }
+        implants.remove(player.getUniqueId());
+        virus.clear(player.getUniqueId());
+        memory.mark(player, Broker.FREED);
+        player.saveData(); // together with the money
+        onRemoval.accept(player);
+        return null;
     }
 
     // ── what he offers ───────────────────────────────────────────
@@ -252,6 +309,8 @@ public final class Workshop {
             case Catalog.UPGRADE -> !settings().upgrade() || !firmware.sold() || !works ? ActionResult.FAILED
                     : firmware.level(id) >= firmware.max() ? ActionResult.CANCELLED
                     : canUpgrade(player) ? ActionResult.SUCCESS : ActionResult.FAILED;
+            case Catalog.REMOVE -> !settings().removal().enabled() ? ActionResult.FAILED : !implants.hasImplant(id) ? ActionResult.CANCELLED
+                    : hinders(player, null) == null ? ActionResult.SUCCESS : ActionResult.FAILED;
             default -> ActionResult.FAILED;
         };
     }
@@ -386,6 +445,9 @@ public final class Workshop {
         UUID id = player.getUniqueId();
         if (!implants.isActivationPending(id) && sick(id) && mycelium.fights(id)) {
             return new Greeting("greeting-glitch", 0);
+        }
+        if (!same && visits > 0 && !implants.hasImplant(id) && memory.marked(player, Broker.FREED) && !scorns(player)) {
+            return new Greeting("greeting-removed", 0);
         }
         long days = visits == 0 ? 0 : away / DAY;
         return new Greeting(greeting(implants.hasImplant(id), !implants.isActivationPending(id) && sick(id), same, visits, days,

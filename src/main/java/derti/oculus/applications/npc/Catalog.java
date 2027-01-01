@@ -16,11 +16,13 @@ final class Catalog {
     static final String IMPLANT = "implant";
     static final String CURE = "cure";
     static final String UPGRADE = "upgrade";
+    static final String REMOVE = "remove";
 
     static final List<NpcOption> GESTURE_OPTIONS;
     static final List<NpcOption> SHOT_OPTIONS;
     static final List<NpcOption> ACTION_OPTIONS = List.of(new NpcOption(IMPLANT, "Поставить имплант"),
-            new NpcOption(CURE, "Вылечить имплант"), new NpcOption(UPGRADE, "Обновить прошивку"));
+            new NpcOption(CURE, "Вылечить имплант"), new NpcOption(UPGRADE, "Обновить прошивку"),
+            new NpcOption(REMOVE, "Снять имплант"));
     static final List<NpcOption> TAG_OPTIONS;
     /** What a plate is about. In the order of the pictures in tools/Npc.java. */
     static final List<NpcOption> SIGNS = List.of(new NpcOption("info", "Сообщение"), new NpcOption("task", "Задание"),

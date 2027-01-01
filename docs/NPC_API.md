@@ -178,6 +178,7 @@ public final class OculusBridge implements Listener {
 | `implant` | Поставить имплант |
 | `cure` | Вылечить имплант, платно |
 | `upgrade` | Поставить следующую прошивку, за АР со счёта |
+| `remove` | Снять имплант, платно (деньги) |
 
 ## Другие метки
 

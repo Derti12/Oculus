@@ -369,6 +369,8 @@ public final class NpcManager implements Listener {
             figure.wear(SkinLibrary.STUMP, null);
         } else if (look.amelie()) {
             figure.wear(SkinLibrary.AMELIE, null);
+        } else if (look.broker()) {
+            figure.wear(SkinLibrary.BROKER, null);
         } else if (look.picture() != null) { // the client takes no pictures for a mannequin, so without a pack it has the usual skin
             figure.wear(skins.wear(look.picture(), look.slim(), look.label()), null);
         } else if (look.texture() == null) {

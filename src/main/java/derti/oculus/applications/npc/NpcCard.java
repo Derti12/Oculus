@@ -69,6 +69,11 @@ public record NpcCard(boolean mechanic, String name, @Nullable Look look, int zo
         boolean amelie() {
             return texture == null && picture == null && label.equals(Skins.AMELIE);
         }
+
+        /** Whether it is the body of the Broker in his cloak. */
+        boolean broker() {
+            return texture == null && picture == null && label.equals(Skins.BROKER);
+        }
     }
 
     /**

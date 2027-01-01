@@ -1,0 +1,24 @@
+{
+  "texture_size": [64, 64],
+  "textures": { "skin": "oculus:item/npc/broker", "gear": "oculus:item/npc/broker_gear", "cloak": "oculus:item/npc/broker_cloak", "particle": "oculus:item/npc/broker_cloak" },
+  "elements": [
+{ "from": [6.0, 2.0, 6.0], "to": [10.0, 10.0, 10.0], "faces": {
+  "east": { "uv": [0.0, 6.0, 1.0, 8.0], "texture": "#skin" },
+  "north": { "uv": [1.0, 6.0, 2.0, 8.0], "texture": "#skin" },
+  "west": { "uv": [2.0, 6.0, 3.0, 8.0], "texture": "#skin" },
+  "south": { "uv": [3.0, 6.0, 4.0, 8.0], "texture": "#skin" },
+  "up": { "uv": [1.0, 6.0, 2.0, 7.0], "texture": "#skin" },
+  "down": { "uv": [3.0, 4.0, 2.0, 5.0], "texture": "#skin" }
+} },
+{ "from": [5.7, 1.7, 5.7], "to": [10.3, 10.3, 10.3], "faces": {
+  "east": { "uv": [0.0, 10.0, 1.0, 12.0], "texture": "#skin" },
+  "north": { "uv": [1.0, 10.0, 2.0, 12.0], "texture": "#skin" },
+  "west": { "uv": [2.0, 10.0, 3.0, 12.0], "texture": "#skin" },
+  "south": { "uv": [3.0, 10.0, 4.0, 12.0], "texture": "#skin" },
+  "up": { "uv": [1.0, 10.0, 2.0, 11.0], "texture": "#skin" },
+  "down": { "uv": [3.0, 8.0, 2.0, 9.0], "texture": "#skin" }
+} },
+    { "from": [6.30, 4.20, 5.10], "to": [9.70, 8.40, 5.80], "faces": { "north": { "uv": [4.0, 0.0, 8.0, 4.0], "texture": "#gear" }, "south": { "uv": [4.0, 0.0, 8.0, 4.0], "texture": "#gear" }, "east": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "west": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "up": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" }, "down": { "uv": [4.0, 0.0, 4.5, 0.5], "texture": "#gear" } } },
+    { "from": [6.90, 8.00, 4.80], "to": [9.10, 9.50, 5.80], "faces": { "north": { "uv": [0.0, 0.0, 1.0, 1.0], "texture": "#gear" }, "south": { "uv": [0.0, 0.0, 1.0, 1.0], "texture": "#gear" }, "east": { "uv": [0.0, 0.0, 0.5, 1.0], "texture": "#gear" }, "west": { "uv": [0.0, 0.0, 0.5, 1.0], "texture": "#gear" }, "up": { "uv": [0.0, 0.0, 1.0, 0.5], "texture": "#gear" }, "down": { "uv": [0.0, 0.0, 1.0, 0.5], "texture": "#gear" } } }
+  ]
+}

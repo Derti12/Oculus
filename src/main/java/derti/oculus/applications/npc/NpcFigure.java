@@ -82,6 +82,12 @@ final class NpcFigure {
     private static final int THIRST = 9 * SECOND;
     /** Ticks for one of them. */
     private static final double ACT = 90;
+    /** Blocks in which somebody must be for the box of Amélie to play. */
+    private static final int JINGLE = 9;
+    /** Where things come out of it, in pixels from her left shoulder, and half tones that fit together. */
+    private static final Vector3f SPEAKER = new Vector3f(5.6f, -0.6f, 0.4f);
+    private static final Vector3f ANTENNA = new Vector3f(4.2f, 9.4f, -1.5f);
+    private static final int[] TUNE = {-5, -3, 0, 2, 4, 7, 9, 12};
     /** Height of the box that catches clicks when he sits. */
     private static final float LOW = 1.35f;
 
@@ -188,9 +194,14 @@ final class NpcFigure {
     private final List<Player> struck = new ArrayList<>();
     /** Of the merchant, as they were drawn last. */
     private Map<Part, NpcPose.Placed> drawn = Map.of();
+    /** Whether he stands like the Broker. */
+    private boolean broker;
     /** Of Amélie: what she says to herself, the words over her head, and ticks the box on her shoulder still talks. */
     private @Nullable Chatter chatter;
     private @Nullable TextDisplay bubble;
+    /** What her box plays when nobody has asked for it, and what flies out of it. */
+    private final Jingle jingle = new Jingle(ThreadLocalRandom.current());
+    private final Marks marks = new Marks();
     private int airing;
     /** Ticks since it began. */
     private int onAir;
@@ -250,6 +261,7 @@ final class NpcFigure {
         owl = build == Build.MERCHANT ? new MerchantPose(ThreadLocalRandom.current().nextLong()) : null;
         stump = build == Build.STUMP ? new StumpPose(ThreadLocalRandom.current().nextLong()) : null;
         grudge.forget();
+        broker = models.equals(SkinLibrary.BROKER);
         chatter = models.equals(SkinLibrary.AMELIE) ? new Chatter() : null;
         airing = 0;
     }
@@ -679,6 +691,9 @@ final class NpcFigure {
             if (radio() && (gesture == Gesture.STAND || gesture == Gesture.NOD) && !walks() && grip <= 0) {
                 return AmeliePose.stand(own, clock, partners.isEmpty());
             }
+            if (broker && (gesture == Gesture.STAND || gesture == Gesture.NOD) && !walks() && grip <= 0) {
+                return BrokerPose.stand(own, clock, partners.isEmpty());
+            }
             return radio() && OTHER_HAND.contains(gesture) ? own.otherHand() : own;
         }
         if (stance.upright && !StancePose.seated(gesture)) { // he talks already while his arms come down
@@ -818,6 +833,8 @@ final class NpcFigure {
         box = null;
         bubble = null;
         lit = false;
+        marks.clear();
+        jingle.hush();
     }
 
     /** Shows every player near the body their client can draw. */
@@ -862,6 +879,7 @@ final class NpcFigure {
         if (!plugin.isEnabled() || !player.isOnline()) {
             return;
         }
+        marks.clear();
         parts.values().forEach(part -> see(player, part, !gone));
         see(player, tool, !gone);
         see(player, thing, !gone);
@@ -1112,7 +1130,7 @@ final class NpcFigure {
             }
         } else if (partner == null && gesture == Gesture.STAND && awake <= 0 && night(settings)) {
             perform(Gesture.SLEEP);
-        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down() && used < 0 && !grudge.sore()) {
+        } else if (partner == null && gesture == Gesture.STAND && preview == 0 && settings.idle() && !down() && used < 0 && !grudge.sore() && !jingle.busy()) {
             patience--;
             if (patience <= 0) {
                 Gesture[] bored = stump != null
@@ -1120,6 +1138,8 @@ final class NpcFigure {
                         : owl != null
                         ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.SWIVEL, Gesture.SWIVEL, Gesture.RUFFLE, Gesture.BOB, Gesture.GROAN, Gesture.GROAN,
                                 Gesture.VIAL, Gesture.TILT, Gesture.WRAP, Gesture.KNOCK, Gesture.HANDS, Gesture.STRETCH}
+                        : broker
+                        ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.PONDER} // he is not one to stretch before others
                         : radio()
                         ? new Gesture[] {Gesture.LOOK_AROUND, Gesture.TUNE, Gesture.TUNE, Gesture.HANDS, Gesture.PONDER, Gesture.STRETCH}
                         : new Gesture[] {Gesture.STRETCH, Gesture.SCRATCH, Gesture.LOOK_AROUND, Gesture.PONDER, Gesture.HANDS};
@@ -1135,7 +1155,10 @@ final class NpcFigure {
             }
         }
         if (chatter != null) {
-            chat(chatter, settings);
+            if (!jingle.busy()) {
+                chat(chatter, settings);
+            }
+            play(chatter, settings);
             air(settings);
         }
         Player seen = partner;
@@ -1163,6 +1186,59 @@ final class NpcFigure {
     /** It talks now; has to be called every tick while it does. */
     void transmit() {
         airing = 2;
+    }
+
+    /** Music that nobody has asked for, and what she does about it. */
+    private void play(Chatter chatter, NpcSettings settings) {
+        boolean still = partners.isEmpty() && chatter.word() == null && !down() && !walks() && grip <= 0 && gesture != Gesture.SLEEP && gesture != Gesture.STOW;
+        Player near = nearest(JINGLE);
+        // It does not begin in the middle of something else, but what she does then is a part of it.
+        boolean free = still && near != null && (jingle.busy() || gesture == Gesture.STAND && preview == 0);
+        switch (jingle.tick(settings.radio().musicSeconds(), free)) {
+            case NOTICE -> react(Gesture.START);
+            case TUNE -> react(Gesture.TUNE);
+            case MUTE -> react(Gesture.MUTE);
+            case NONE -> { }
+        }
+        if (jingle.plays()) {
+            airing = Math.max(airing, 1); // its lamps blink
+        }
+        if (jingle.sends()) {
+            emit(settings);
+        }
+        marks.tick();
+    }
+
+    /** At once, whatever she is doing. */
+    private void react(Gesture wanted) {
+        preview = 0;
+        focus = null;
+        gesture = Gesture.STAND;
+        perform(wanted);
+    }
+
+    private void emit(NpcSettings settings) {
+        ItemDisplay arm = parts.get(Part.LEFT_ARM);
+        if (arm == null || shown == null) {
+            return;
+        }
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        boolean signal = random.nextInt(3) == 0;
+        NpcPose.Placed shoulder = moved(pose.place(Part.LEFT_ARM, yaw));
+        Vector3f from = shoulder.turn().transform(new Vector3f(signal ? ANTENNA : SPEAKER).mul(Puppet.PIXEL)).add(shoulder.at());
+        Vector3f way = new Quaternionf().rotationY((float) Math.toRadians(-yaw))
+                .transform(new Vector3f((float) random.nextDouble(0.1, 0.5), (float) random.nextDouble(0.45, 0.85), (float) random.nextDouble(-0.15, 0.4)));
+        List<String> pictures = signal ? Marks.SIGNALS : Marks.NOTES;
+        List<Player> viewers = watchers.stream().map(plugin.getServer()::getPlayer).filter(player -> player != null && player.canSee(arm)).toList();
+        Location feet = shown.clone();
+        feet.setRotation(0, 0);
+        marks.send(plugin, feet, pictures.get(random.nextInt(pictures.size())), from, way, viewers);
+        SoundSpec note = settings.radio().sounds().get("note");
+        if (note != null) {
+            Location speaker = feet.add(from.x, from.y, from.z);
+            float pitch = note.pitch() * (float) Math.pow(2, TUNE[random.nextInt(TUNE.length)] / 12.0);
+            viewers.forEach(player -> note.play(player, speaker, pitch));
+        }
     }
 
     /** What she says while nobody talks to her. */
@@ -1296,7 +1372,7 @@ final class NpcFigure {
                 around.remove(id);
                 if (guests.remove(id) && free && range > 0) {
                     focus = player;
-                    perform(build == Build.MERCHANT ? Gesture.BOW : Gesture.GOODBYE); // it is below him to wave, but not to mock
+                    perform(build == Build.MERCHANT ? Gesture.BOW : broker ? Gesture.NOD : Gesture.GOODBYE); // it is below him to wave, but not to mock
                 }
             } else if (distance <= range && around.add(id) && free && time - nodded.getOrDefault(id, -(long) NOD_PAUSE) >= NOD_PAUSE) {
                 nodded.put(id, time);

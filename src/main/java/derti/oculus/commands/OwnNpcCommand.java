@@ -183,7 +183,7 @@ public final class OwnNpcCommand {
                     npcs.update(job.npc(), card -> card.withName(name));
                     return "Теперь его зовут " + name + ".";
                 }))))
-                .then(Commands.literal("skin").then(words("nick").suggests(suggest(context -> Stream.of(Skins.MECHANIC, Skins.USUAL, Skins.MERCHANT, Skins.STUMP, Skins.AMELIE)))
+                .then(Commands.literal("skin").then(words("nick").suggests(suggest(context -> Stream.of(Skins.MECHANIC, Skins.USUAL, Skins.MERCHANT, Skins.STUMP, Skins.AMELIE, Skins.BROKER)))
                         .executes(run(this::skin))))
                 .then(Commands.literal("zoom").then(Commands.argument("percent", IntegerArgumentType.integer(NpcCard.ZOOM_MIN, NpcCard.ZOOM_MAX))
                         .executes(run((context, job) -> {

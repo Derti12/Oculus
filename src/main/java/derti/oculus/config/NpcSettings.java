@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.bukkit.Material;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,10 +38,11 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                           Clicks usual, Clicks oculus,
                           @Nullable SoundSpec work, @Nullable SoundSpec installed, @Nullable SoundSpec plate, @Nullable SoundSpec paper,
                           @Nullable SoundSpec grim, Map<String, SoundSpec> merchant, Map<String, SoundSpec> stump, Anger anger,
-                          List<List<String>> thoughts, Tincture tincture, Radio radio) {
+                          List<List<String>> thoughts, Tincture tincture, Radio radio, Removal removal) {
 
     public static final List<String> OPTIONS = List.of("who", "harm", "harm-again", "install", "cure", "upgrade", "cure-yes",
-            "cut", "dose", "leave-it", "gerbi", "merchant", "amelie", "amelie-news", "refuse", "bye", "take", "leave", "diagnose", "silent-ask");
+            "cut", "dose", "leave-it", "gerbi", "merchant", "amelie", "amelie-news", "refuse", "bye", "take", "leave", "diagnose", "silent-ask",
+            "removal-pay", "removal-give", "removal-finds", "removal-refuse");
     /** Whoever is full of mycelium hears another line instead of the one with this id, if there is one. */
     public static final String SCORN = "-scorn";
     /** What must be there; an empty one is skipped. */
@@ -51,21 +53,24 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
             "greeting-scorn", "who-scorn", "harm-scorn", "declined-scorn", "bye-scorn",
             "diagnose", "diagnose-look", "diagnose-clean", "diagnose-implant", "diagnose-virus", "found-fight", "found-early",
             "diagnose-late", "diagnose-calm", "tincture-offer", "tincture-sold", "offer-both", "offer-cut", "left-alone", "greeting-glitch", "about-gerbi", "about-merchant",
-            "about-amelie", "about-amelie-after", "amelie-news", "silent", "silent-why", "silent-bye");
+            "about-amelie", "about-amelie-after", "amelie-news", "silent", "silent-why", "silent-bye",
+            "greeting-removed", "removal-offer", "removal-finds", "removal-look", "removal-work", "removed", "removal-none", "removal-poor", "removal-closed", "removal-declined");
     /** He says only one line of these. */
-    public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake", "diagnose-look", "silent-bye");
+    public static final List<String> ONE_OF = List.of("greeting-again", "greeting-back", "wake", "diagnose-look", "silent-bye", "greeting-removed");
     /** Sounds of the merchant: names of MerchantPose.Cue. */
     public static final List<String> MERCHANT = List.of("groan", "breath", "hoot", "ruffle", "knock", "step", "laugh", "mutter",
             "snap", "hiss", "swing", "blow", "toss", "catch", "shine", "heart", "warning", "thought");
     /** Sounds of Gerbi: what he says and names of Perch.Cue. */
     public static final List<String> STUMP = List.of("mutter", "step", "jump", "land");
-    /** Sounds of the box of Amélie: it begins, goes on, is over; letters of a strange voice. */
-    public static final List<String> RADIO = List.of("static", "crackle", "beep", "voice");
+    /** Sounds of the box of Amélie: it begins, goes on, is over; letters of a strange voice; a note that flies out of it. */
+    public static final List<String> RADIO = List.of("static", "crackle", "beep", "voice", "note");
+    /** Sounds while an implant is taken out: the tongs close, a pull, it is out, its light dies, it hangs on his strap. */
+    public static final List<String> REMOVAL = List.of("grip", "tug", "tear", "fade", "hang");
     /** What is said in one message at most. */
     public static final int MESSAGE = 8;
     /** Thoughts that are before the eyes at the same time. */
     public static final int THOUGHTS = 3;
-    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged", "mutation", "tincture");
+    public static final List<String> TOASTS = List.of("installed", "cured", "upgraded", "designed", "purged", "mutation", "tincture", "removed");
     /** The one of {@link #TOASTS} that hangs before the eyes when the merchant holds out his mushroom. */
     public static final String MUTATION = "mutation";
     /** What he says when the player does not want it after all; one of its lines. */
@@ -88,11 +93,30 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
      * @param chance        percent, after every answer in a conversation with her; 0: never
      * @param pauseMinutes  between two messages for the same player
      * @param murmurSeconds between two things she says to herself, about; 0: she is silent
+     * @param musicSeconds  until the box begins to play by itself, about; 0: it does not
      * @param messages      every one is a list of {@code Who | what}; without {@code |} she says it herself
      * @param lingering     to somebody who stands beside her for long
      */
-    public record Radio(int chance, int pauseMinutes, int murmurSeconds, List<List<String>> messages, List<String> murmurs, List<String> lingering,
+    public record Radio(int chance, int pauseMinutes, int murmurSeconds, int musicSeconds, List<List<String>> messages, List<String> murmurs, List<String> lingering,
                         Map<String, SoundSpec> sounds) {
+    }
+
+    /**
+     * An implant is taken out.
+     *
+     * @param price in the money of the bank
+     * @param finds what he takes instead of it
+     */
+    public record Removal(boolean enabled, int price, List<Find> finds, Map<String, SoundSpec> sounds) {
+    }
+
+    /** @param name as he calls it */
+    public record Find(Material item, int amount, String name) {
+
+        /** With the amount, if it is more than one. */
+        public String label() {
+            return amount == 1 ? name : name + " – " + amount;
+        }
     }
 
     /** What the mechanic sells to those whom he cannot help any more. */
@@ -179,11 +203,26 @@ public record NpcSettings(boolean enabled, String name, int range, int lookRange
                 lists(reader.config().getList(base + ".thoughts"), THOUGHTS),
                 new Tincture(reader.config().getBoolean(base + ".tincture.enabled", true), reader.intIn(base + ".tincture.price", 12, 0, 1_000_000)),
                 new Radio(reader.intIn(base + ".amelie.radio-chance", 10, 0, 100), reader.intIn(base + ".amelie.radio-pause-minutes", 4, 0, 1440),
-                        reader.intIn(base + ".amelie.murmur-seconds", 70, 0, 3600),
+                        reader.intIn(base + ".amelie.murmur-seconds", 70, 0, 3600), reader.intIn(base + ".amelie.music-seconds", 50, 0, 3600),
                         lists(reader.config().getList(base + ".amelie.messages"), MESSAGE),
                         List.copyOf(reader.config().getStringList(base + ".amelie.murmurs")),
                         List.copyOf(reader.config().getStringList(base + ".amelie.lingering")),
-                        sounds(reader, base + ".sounds.radio.", RADIO)));
+                        sounds(reader, base + ".sounds.radio.", RADIO)),
+                new Removal(reader.config().getBoolean(base + ".removal.enabled", true), reader.intIn(base + ".removal.price", 24, 0, 1_000_000),
+                        finds(reader.config().getMapList(base + ".removal.finds")), sounds(reader, base + ".sounds.removal.", REMOVAL)));
+    }
+
+    /** What is no item is left out. */
+    private static List<Find> finds(List<Map<?, ?>> written) {
+        List<Find> finds = new ArrayList<>();
+        for (Map<?, ?> each : written) {
+            Material item = Material.matchMaterial(String.valueOf(each.get("item")));
+            if (item != null && !item.isAir()) {
+                int amount = each.get("amount") instanceof Number number ? Math.clamp(number.intValue(), 1, 64) : 1;
+                finds.add(new Find(item, amount, each.get("name") == null ? item.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ') : String.valueOf(each.get("name"))));
+            }
+        }
+        return List.copyOf(finds);
     }
 
     private static Map<String, SoundSpec> sounds(ConfigReader reader, String path, List<String> ids) {

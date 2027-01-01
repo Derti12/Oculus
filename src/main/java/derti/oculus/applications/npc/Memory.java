@@ -207,7 +207,7 @@ final class Memory {
         return null;
     }
 
-    private static int count(@Nullable ItemStack[] contents, ItemStack wanted) {
+    static int count(@Nullable ItemStack[] contents, ItemStack wanted) {
         int count = 0;
         for (ItemStack each : contents) {
             count += each != null && each.isSimilar(wanted) ? each.getAmount() : 0;
@@ -215,7 +215,7 @@ final class Memory {
         return count;
     }
 
-    private static void take(Inventory from, ItemStack wanted, int amount) {
+    static void take(Inventory from, ItemStack wanted, int amount) {
         int left = amount;
         for (int i = 0; i < SLOTS && left > 0; i++) {
             ItemStack each = from.getItem(i);

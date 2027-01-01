@@ -207,6 +207,11 @@ final class NpcFigure {
     /** Ticks since it began. */
     private int onAir;
     private boolean lit;
+    /** Of the mechanic: joints with weight, a face that talks, the model of it that is shown, and the gesture before. */
+    private @Nullable Motion motion;
+    private @Nullable MechanicFace mimic;
+    private String mien = Part.HEAD.model();
+    private Gesture before = Gesture.STAND;
     /** Players he talks to; he looks at the first one. */
     private final List<Player> partners = new ArrayList<>();
 
@@ -266,6 +271,9 @@ final class NpcFigure {
         broker = models.equals(SkinLibrary.BROKER);
         chatter = models.equals(SkinLibrary.AMELIE) ? new Chatter() : null;
         airing = 0;
+        boolean mechanic = models.equals(SkinLibrary.MECHANIC);
+        motion = mechanic ? new Motion() : null;
+        mimic = mechanic ? new MechanicFace(ThreadLocalRandom.current()) : null;
     }
 
     /** Whether there is a box on the shoulder that talks when it wants to. */
@@ -689,7 +697,7 @@ final class NpcFigure {
 
     private NpcPose wanted() {
         if (!down()) {
-            NpcPose own = NpcPose.of(gesture, age, clock, headYaw, headPitch);
+            NpcPose own = usual();
             if (radio() && (gesture == Gesture.STAND || gesture == Gesture.NOD) && !walks() && grip <= 0) {
                 return AmeliePose.stand(own, clock, partners.isEmpty());
             }
@@ -700,11 +708,14 @@ final class NpcFigure {
             return radio() && OTHER_HAND.contains(gesture) ? own.otherHand() : own;
         }
         if (stance.upright && !StancePose.seated(gesture)) { // he talks already while his arms come down
-            return NpcPose.of(gesture, age, clock, headYaw, headPitch);
+            return usual();
         }
         return StancePose.of(stance, moment());
     }
 
+    private NpcPose usual() {
+        return mimic != null ? MechanicPose.of(gesture, age, clock, headYaw, headPitch, mimic.beat()) : NpcPose.of(gesture, age, clock, headYaw, headPitch);
+    }
 
     /** From where he lives to where he is. */
     private org.bukkit.util.Vector shift() {
@@ -766,6 +777,7 @@ final class NpcFigure {
         for (Part part : build.parts) {
             parts.put(part, model(feet, skins.item(models, part), part == Part.BODY));
         }
+        mien = Part.HEAD.model();
         tool = model(feet, null, false); // in the pocket
         take();
         grip = thing != null && holds() ? 1 : 0;
@@ -847,6 +859,7 @@ final class NpcFigure {
         if (!dressed && skins.ready(models)) {
             dressed = true;
             parts.forEach((part, display) -> display.setItemStack(skins.item(models, part)));
+            mien = Part.HEAD.model();
         }
         Set<UUID> present = new HashSet<>();
         for (Player player : near) {
@@ -1055,6 +1068,13 @@ final class NpcFigure {
         }
     }
 
+    /** One tick of his own words, also when none of them comes. @param from,to letters of the text that appeared now */
+    void utter(Player player, String text, int from, int to) {
+        if (mimic != null && minds(player)) {
+            mimic.utter(text, from, to);
+        }
+    }
+
     /** Whether this player directs him. */
     boolean minds(Player player) {
         return !partners.isEmpty() && partners.getFirst() == player;
@@ -1177,8 +1197,11 @@ final class NpcFigure {
         boolean kneels = build == Build.MERCHANT && partner != null && !walks();
         kneeling += ((kneels ? 1 : 0) - kneeling) * 0.14;
         sees = seen != null;
+        if (mimic != null) {
+            frown(mimic);
+        }
         look(seen, partner != null && host == null && ready || partner == null && faces || stump != null && seen != null && !walks());
-        draw(GLIDE);
+        draw(motion != null ? STEP_GLIDE : GLIDE); // what is smooth already must not be smoothed away
         if (owl != null) {
             glide = owl.sharp() ? 1 : GLIDE;
             owl.heard().forEach(cue -> sound(settings, cue));
@@ -1319,6 +1342,18 @@ final class NpcFigure {
         }
     }
 
+    /** Another head for every shape of his mouth. */
+    private void frown(MechanicFace mimic) {
+        mimic.tick();
+        boolean sleeps = gesture == Gesture.SLEEP && age > SECOND || gesture == Gesture.STRETCH && age > 12 && age < 34;
+        String model = mimic.model(sleeps, gesture == Gesture.START || gesture == Gesture.SHRUG);
+        ItemDisplay head = parts.get(Part.HEAD);
+        if (head != null && !model.equals(mien)) {
+            mien = model;
+            head.setItemStack(SkinLibrary.item(models + model));
+        }
+    }
+
     private boolean glares(NpcSettings settings) {
         return focus != null && focus.isOnline() && !focus.isDead() && focus.getWorld().equals(world())
                 && focus.getLocation().distance(parts.get(Part.BODY).getLocation()) <= settings.range();
@@ -1456,7 +1491,7 @@ final class NpcFigure {
         }
         NpcPose wanted = wanted();
         HeldPose.apply(wanted, held.kind(), grip, using(), clock, eyes);
-        pose.approach(wanted);
+        move(wanted);
         boolean free = gesture == Gesture.STAND || gesture == Gesture.NOD;
         NpcPose now = walks() ? pose.walking(stride, walking, pace(), free) : pose;
 
@@ -1481,6 +1516,22 @@ final class NpcFigure {
             tool.setItemStack(null);
         }
         turnPlain();
+    }
+
+    private void move(NpcPose wanted) {
+        // At somebody's head, and where he sits or leans, he must not go a little too far.
+        if (motion == null || down() || gesture == Gesture.WORK || gesture == Gesture.STOW) {
+            pose.approach(wanted);
+            if (motion != null) {
+                motion.rest();
+            }
+        } else {
+            if (gesture != before && MechanicPose.WINDS.contains(gesture)) {
+                motion.wind(pose);
+            }
+            motion.follow(pose, wanted);
+        }
+        before = gesture;
     }
 
     private void turnPlain() {

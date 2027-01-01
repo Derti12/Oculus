@@ -489,7 +489,11 @@ final class Conversation {
         }
         int before = spoken;
         int length = now.text().length();
+        int heard = (int) said;
         proceed(now.words());
+        if (length > 0 && !now.strange() && !now.speaker().equals(player.getName())) {
+            figure.utter(player, now.text(), heard, (int) said);
+        }
         spoken = pack ? Math.max(spoken, (int) said) : length;
         if (spoken != before || lineAge % REFRESH == 0) {
             write(now);

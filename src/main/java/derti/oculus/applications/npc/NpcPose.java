@@ -197,6 +197,11 @@ final class NpcPose {
         ahead = forward;
     }
 
+    /** As they are given to {@link #hips(double, double, double)}. */
+    double[] hips() {
+        return new double[] {aside, lift, ahead};
+    }
+
     /** How much lower than on his feet his hips are, below zero, in pixels. */
     double lift() {
         return lift;
@@ -213,7 +218,7 @@ final class NpcPose {
         joint[2] = (float) z;
     }
 
-    private void add(Part part, double x, double y, double z) {
+    void add(Part part, double x, double y, double z) {
         float[] joint = of(part);
         joint[0] += (float) x;
         joint[1] += (float) y;
@@ -515,7 +520,7 @@ final class NpcPose {
     }
 
     /** Both, from wherever they are now. */
-    private void arms(double part, double rx, double rin, double rout, double rbend, double racross,
+    void arms(double part, double rx, double rin, double rout, double rbend, double racross,
                       double lx, double lin, double lout, double lbend, double lacross) {
         mix(Part.RIGHT_ARM, part, rx, rin, -rout);
         mix(Part.RIGHT_FOREARM, part, -rbend, racross, 0);
@@ -529,7 +534,7 @@ final class NpcPose {
     }
 
     /** One forearm lies on the other. */
-    private void crossed(double part, double lift) {
+    void crossed(double part, double lift) {
         arms(part, -40 - lift, 6, 2, 70, 66, -24 - lift, 6, 2, 82, 66);
     }
 

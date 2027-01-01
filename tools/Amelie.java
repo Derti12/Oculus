@@ -19,14 +19,16 @@ final class Amelie {
 
     private static final String SKIN = "amelie";
     private static final String GEAR = "amelie_gear";
+    private static final String LONG = "amelie_hair";
+
+    private static final String TILT = ", \"rotation\": { \"origin\": [8, 18, 5.75], \"x\": 15, \"y\": 0, \"z\": 0 }";
 
     private static final Map<Character, Integer> COLORS = Map.ofEntries(
             // face and arms from light to dark, a cheek, a freckle, the mouth, a lash, the white of an eye, the eye
             e('1', 0xE6BC9C), e('2', 0xD8A686), e('3', 0xC18A70), e('4', 0x9F6A5A), e('5', 0xD4967E), e('6', 0xB4775A), e('7', 0xB96E60),
             e('8', 0x3A2320), e('9', 0xEFE6DA), e('0', 0x6E4022),
-            // hair from dark to light, and the light strand
-            e('a', 0x211512), e('b', 0x2F1E1A), e('c', 0x3E2822), e('d', 0x50352B), e('e', 0x644538),
-            e('x', 0xA98562), e('y', 0xC8A57C), e('z', 0xDDBF95),
+            // hair from dark to light: a warm chestnut whose shadows turn to red
+            e('a', 0x472822), e('b', 0x5F382D), e('c', 0x774A3A), e('d', 0x8C5E4B), e('e', 0xA0725B), e('f', 0xB3886D),
             // shirt
             e('s', 0x9A8173), e('r', 0xC2AC8E), e('q', 0xDACAA9), e('p', 0xEBDFC3),
             // waistcoat
@@ -40,18 +42,25 @@ final class Amelie {
 
     // ── the skin, in the order of the sides of a box: her right, front, her left, back ──
 
+    /** The lower layer of the hair: all of it, darker, with the parting, and her ears. */
     private static final String[][] HEAD = {
-            {"cdccdccd", "bcdccdcc", "ccdcbccb", "bcccccbc", "cbcbccb3", "bccbcb33", "bcbccb33", "abbabb44"},
-            {"bccdcccb", "cdcdccdc", "b322223b", "c842248c", "39022093", "25616152", "32277223", "43222234"},
-            {"cdccdccd", "ccdccdcb", "bccbcdcc", "cbcccccb", "3bccbcbc", "33bcbccb", "33bccbcb", "44bbabba"},
-            {"cdccdcdc", "ccdccdcc", "bcdcbccb", "ccbccdcc", "bcbccbcb", "cbccbccb", "bcbbcbbc", "abbabbab"}};
-    private static final String[] HEAD_TOP = {"bccbcccb", "cdccdcdc", "cddcddcc", "cdeccedc", "ccdcdecd", "cdccddcc", "cedcdcdc", "ccdcdccb"};
+            {"cddcdcdd", "ccdccdcd", "bcdcbcdc", "bccab3bc", "abcb24ab", "bcbb23ba", "abcab4ba", "aabaaaba"},
+            {"ddcdaddc", "dccbbcdd", "ccb332cc", "b842248b", "39022093", "25616152", "32277223", "43222234"},
+            {"ddcdcddc", "dcdccdcc", "cdcbcdcb", "cb3baccb", "ba42bcba", "ab32bbcb", "ab4bacba", "abaaabaa"},
+            {"dcddcdcd", "cdcdcddc", "cdccbdcc", "bcdcbccb", "bccbabcb", "abcbabca", "abbaabba", "aabaabaa"}};
+    private static final String[] HEAD_TOP = {"deedeefd", "eebeeeee", "eebcbbed", "dccbeede", "eeecbcee", "efedbbce", "eeecbeee", "dceebeed"};
+    /** The upper one: a fringe that falls to both sides of the parting, waves that stand off below the temples and leave the
+     * ears free, and the ends of them. Above it is open, so that the two layers are seen one over the other. */
     private static final String[][] HAIR = {
-            {"ccbdccdc", "dcbdedcd", "ecbdedcd", "dcbcddce", "dbbcddcd", "cbacdcbd", "cbacdb.c", "b.a.c..b"},
-            {"cdccdedc", "dedcdedy", "dc.cd.cy", "d......z", "d......y", "c......y", "c......x", "b......."},
-            {"ydccdccb", "yzcdedcb", "zydcdecb", "zydcddcb", "yxdbcdbb", "yxdbcdba", "x.cacdba", "x.b.c..a"},
-            {"bcdccdcb", "bdedcdcb", "cdedcedc", "bddcbedc", "bcdcbddb", "bcdbacdb", "acdbacdb", "a.c.a.cb"}};
-    private static final String[] HAIR_TOP = {"cdccdccd", "dcedcdcc", "cdccdedc", "deddcdcd", "cdcedccd", "dcddcdey", "cdcdcdcy", "dcedcdcy"};
+            {"........", ".d....de", "ded..dee", "eedd..ed", "fede..ee", "deed..de", "cdedc.dd", "bcddc.cd"},
+            {"........", "dee..eed", "eeed.dfe", "fe....ee", "e......d", "d......e", "d......d", "c......c"},
+            {"........", "ed....d.", "eed..ded", "de..ddee", "ee..edef", "ed..deed", "dd.cdedc", "dc.cddcb"},
+            {"........", "..d...d.", ".ded.dde", "deeddeed", "efedceef", "deecdeed", "cdedcded", "bcdcbdcb"}};
+    /** What falls from the head over the clothes, in two layers as well: down the back, and a lock on each side of her chest. */
+    private static final String[] BACK = {"bcbccbcb", "cdcbcdcb", "cdccbddc", "bdcdbcdc", "bcddcbdc", "acdcdbcb", ".bdcccb.", ".bcbccb.", "..cb.ba.", "..b..b.."};
+    private static final String[] BACK_OVER = {"cdedcded", "deedceed", "dfed.eed", "ceec.ded", ".eed.dec", ".ded..d.", ".de...d.", "..d....."};
+    private static final String[] LOCK = {"cd", "dc", "cd", "bd", "cb", "b."};
+    private static final String[] LOCK_OVER = {"ed", "ee", "fe", ".e", "de", ".."};
 
     private static final String[][] SHIRT = {
             {"qppq", "rqpq", "rqqr", "srqr", "rqqr", "rrqq", "srqr", "rqrr", "srqr", "srrs", "tuut", "lmml"},
@@ -125,9 +134,10 @@ final class Amelie {
 
     static void write() throws IOException {
         PackGenerator.image("assets/oculus/textures/item/npc/" + SKIN + ".png", skin());
+        PackGenerator.image("assets/oculus/textures/item/npc/" + LONG + ".png", hair());
         PackGenerator.image("assets/oculus/textures/item/npc/" + GEAR + ".png", gear());
         save("head", Npc.box(4, 8, 4, 8, 8, 8, 0, 0, 0), Npc.box(4, 8, 4, 8, 8, 8, 32, 0, 0.5), glasses());
-        save("body", Npc.box(4, 8, 6, 8, 12, 4, 16, 16, 0), Npc.box(4, 8, 6, 8, 12, 4, 16, 32, 0.25), chest());
+        save("body", Npc.box(4, 8, 6, 8, 12, 4, 16, 16, 0), Npc.box(4, 8, 6, 8, 12, 4, 16, 32, 0.25), torso());
         arm("right", 7, 40, 16, 40, 32, List.of(), "right_arm");
         arm("left", 6, 32, 48, 48, 48, box(false), "left_arm");
         save("left_arm_live", Npc.limb(6, 4, 3, 6, 32, 48, 0, 0), Npc.limb(6, 4, 3, 6, 48, 48, 0, 0.27), box(true));
@@ -165,15 +175,47 @@ final class Amelie {
         return all;
     }
 
+    /** What lies on her chest and her back: the badge, the spark and the long hair. */
+    private static List<String> torso() {
+        List<String> all = chest();
+        // Down the back; it begins under the hair of the head, which is wider.
+        strand(all, 4.1, 10.3, 10.2, 11.9, 20.3, 10.75, 0, 0, 8, 10, false, "");
+        strand(all, 3.85, 12.5, 10.7, 12.15, 20.5, 11.2, 8, 0, 8, 8, false, "");
+        // The locks lie on the chest. The one on her left is the same in a mirror.
+        for (boolean left : new boolean[] {false, true}) {
+            double x = left ? 3.5 : 10.5;
+            strand(all, x, 18, 5.2, x + 2, 20.1, 5.7, 16, 0, 2, 2, left, "");
+            strand(all, x - 0.1, 18, 4.85, x + 2.1, 20.3, 5.2, 18, 0, 2, 2, left, "");
+            strand(all, x, 13.7, 5.2, x + 2, 18, 5.72, 16, 2, 2, 4, left, TILT);
+            strand(all, x - 0.1, 14.9, 4.85, x + 2.1, 18, 5.2, 18, 2, 2, 3, left, TILT);
+        }
+        return all;
+    }
+
+    /** A flat piece of long hair; its edges have the color of the pixels beside them. @param u,v,w,h on the picture of the long hair */
+    private static void strand(List<String> to, double x0, double y0, double z0, double x1, double y1, double z1, int u, int v, int w, int h,
+                               boolean mirrored, String turn) {
+        int first = mirrored ? u + w : u;
+        int step = mirrored ? -1 : 1;
+        to.add(String.format(Locale.ROOT, """
+                    { "from": [%s, %s, %s], "to": [%s, %s, %s]%s, "faces": {
+                      "north": %s,
+                      "south": %s,
+                      "east": %s,
+                      "west": %s,
+                      "up": %s
+                    } }""", x0, y0, z0, x1, y1, z1, turn, uv("hair", first, v, step * w, h, 32), uv("hair", first + step * w, v, -step * w, h, 32),
+                uv("hair", first, v, step, h, 32), uv("hair", first + step * (w - 1), v, step, h, 32), uv("hair", first, v, step * w, 1, 32)));
+    }
+
     /** A little forward at its lower edge; the same rows of the skin as below it, so nothing breaks off. */
     private static List<String> chest() {
         List<String> all = new ArrayList<>();
-        String tilt = ", \"rotation\": { \"origin\": [8, 18, 5.75], \"x\": 15, \"y\": 0, \"z\": 0 }";
-        front(all, 4.05, 14, 6, 11.95, 18, 8, 20, 22, 32, tilt);
-        front(all, 3.8, 13.85, 5.75, 12.2, 18, 7.8, 20, 38, 48, tilt);
+        front(all, 4.05, 14, 6, 11.95, 18, 8, 20, 22, 32, TILT);
+        front(all, 3.8, 13.85, 5.75, 12.2, 18, 7.8, 20, 38, 48, TILT);
         // The badge with her name on her right, the spark of the company on her left.
-        gear(all, 8.9, 14.9, 5.5, 11.2, 16.5, 5.8, new double[] {16, 0, 6, 4}, new double[] {16, 0, 1, 1}, tilt, 0);
-        gear(all, 5, 14.9, 5.55, 7, 16.9, 5.8, new double[] {16, 5, 4, 4}, new double[] {16, 5, 1, 1}, tilt, 0);
+        gear(all, 8.35, 14.9, 5.5, 10.35, 16.4, 5.8, new double[] {16, 0, 6, 4}, new double[] {16, 0, 1, 1}, TILT, 0);
+        gear(all, 5.65, 15, 5.55, 7.35, 16.7, 5.8, new double[] {16, 5, 4, 4}, new double[] {16, 5, 1, 1}, TILT, 0);
         return all;
     }
 
@@ -252,8 +294,8 @@ final class Amelie {
     private static BufferedImage skin() {
         BufferedImage image = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
         part(image, 0, 0, 8, HEAD, HEAD_TOP, HEAD_TOP);
-        rows(image, 16, 0, new String[] {"bbbbbbbb", "bbbbbbbb", "b433334b", "b433334b", "44333344", "43333334", "43333334", "44333344"});
-        part(image, 32, 0, 8, HAIR, HAIR_TOP, null);
+        rows(image, 16, 0, new String[] {"aabaabaa", "abaabaab", "b433334b", "a433334a", "44333344", "43333334", "43333334", "44333344"});
+        part(image, 32, 0, 8, HAIR, null, null);
         part(image, 16, 16, 4, SHIRT, SHOULDERS, HIPS);
         part(image, 16, 32, 4, WAISTCOAT, YOKE, null);
         part(image, 40, 16, 4, RIGHT_ARM, SHOULDER, PALM);
@@ -264,6 +306,16 @@ final class Amelie {
         part(image, 0, 32, 4, RIGHT_FOLDS, null, SOLE);
         part(image, 16, 48, 4, LEFT_LEG, THIGH, SOLE);
         part(image, 0, 48, 4, LEFT_FOLDS, null, SOLE);
+        return image;
+    }
+
+    /** What is longer than the head: 32x32. */
+    private static BufferedImage hair() {
+        BufferedImage image = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        rows(image, 0, 0, BACK);
+        rows(image, 8, 0, BACK_OVER);
+        rows(image, 16, 0, LOCK);
+        rows(image, 18, 0, LOCK_OVER);
         return image;
     }
 
@@ -326,12 +378,12 @@ final class Amelie {
         PackGenerator.write("assets/oculus/models/item/npc/amelie/" + name + ".json", """
                 {
                   "texture_size": [64, 64],
-                  "textures": { "skin": "oculus:item/npc/%s", "gear": "oculus:item/npc/%s", "particle": "oculus:item/npc/%s" },
+                  "textures": { "skin": "oculus:item/npc/%s", "gear": "oculus:item/npc/%s", "hair": "oculus:item/npc/%s", "particle": "oculus:item/npc/%s" },
                   "elements": [
                 %s
                   ]
                 }
-                """.formatted(SKIN, GEAR, SKIN, elements));
+                """.formatted(SKIN, GEAR, LONG, SKIN, elements));
         PackGenerator.write("assets/oculus/items/npc/amelie/" + name + ".json", """
                 {
                   "model": { "type": "minecraft:model", "model": "oculus:item/npc/amelie/%s" }

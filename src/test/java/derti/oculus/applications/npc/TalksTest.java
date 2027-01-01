@@ -45,6 +45,9 @@ class TalksTest {
         assertEquals(merchant, Talks.renew(before, 3));
         assertSame(before, Talks.renew(before, Talks.VERSION));
         assertFalse(Talks.signature(gerbi) == Talks.GERBI_BEFORE);
+        NpcCard amelie = without(Amelie.card(), "Чем вы занимаетесь?");
+        assertSame(amelie, Talks.renew(amelie, 4), "her words were changed by an admin");
+        assertFalse(Talks.signature(Amelie.card()) == Talks.AMELIE_BEFORE);
         NpcCard changed = Talks.renew(without(gerbi, NpcCard.ABOUT_MECHANIC, "Ты устал?"), 0);
         assertEquals("Мне пора", questions(changed).getLast());
         assertEquals(1, questions(changed).stream().filter(NpcCard.ABOUT_MECHANIC::equals).count());

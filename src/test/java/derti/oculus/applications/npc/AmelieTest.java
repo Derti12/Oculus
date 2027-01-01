@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 /** Amélie Rocher: what she says, what her box says, and what goes on between her and the mechanic. */
@@ -117,10 +118,18 @@ class AmelieTest {
         for (boolean met : new boolean[] {false, true}) {
             for (boolean grown : new boolean[] {false, true}) {
                 List<NpcCard.Line> said = lines.stream().filter(line -> Terms.hold(line.when(), new Guest(met, Set.of(), grown))).toList();
-                assertEquals(!met && grown ? 3 : 2, said.size());
+                assertEquals(met ? 2 : 3, said.size());
                 assertEquals(grown, said.getFirst().text().contains("Mon Dieu"));
             }
         }
+    }
+
+    @Test
+    void sheIsALittleDisappointedWhenItIsNotTheMechanic() {
+        List<NpcCard.Line> said = Amelie.card().topic(NpcCard.START).lines().stream()
+                .filter(line -> Terms.hold(line.when(), new Guest(true, Set.of(Amelie.GLAD), false))).toList();
+        assertEquals(1, said.size());
+        assertTrue(said.getFirst().text().contains("кое-кто другой"));
     }
 
     @Test
@@ -169,6 +178,30 @@ class AmelieTest {
         for (int i = 0; i < 500; i++) {
             assertTrue(new Radio().after(player, off, i, random).isEmpty());
         }
+    }
+
+    @Test
+    void sheStandsInHerOwnWayAndHerBootsStayWhereTheyAre() {
+        Vector3f[] before = new Vector3f[2];
+        for (int time = 0; time <= 2 * AmeliePose.ROUND; time++) {
+            NpcPose pose = stands(time, true);
+            for (int side = 0; side < 2; side++) {
+                NpcPose.Placed shin = pose.place(side == 0 ? Part.RIGHT_SHIN : Part.LEFT_SHIN, 0);
+                Vector3f sole = shin.turn().transform(new Vector3f(0, -6, 0)).mul(NpcPose.SCALE / 16).add(shin.at());
+                assertEquals(0, sole.y, 0.012, "on the ground at " + time);
+                assertTrue(before[side] == null || before[side].distance(sole) < 0.01, "slides at " + time);
+                before[side] = sole;
+            }
+        }
+        int watch = (AmeliePose.WATCH[0] + AmeliePose.WATCH[1]) / 2;
+        assertTrue(stands(watch, true).of(Part.HEAD)[0] > 25, "looks at her watch");
+        assertTrue(stands(watch, false).of(Part.HEAD)[0] < 10, "but not while somebody talks to her");
+        int glasses = (AmeliePose.GLASSES[0] + AmeliePose.GLASSES[1]) / 2;
+        assertTrue(stands(glasses, true).hand(false).y > 3 && stands(0, true).hand(false).y < -4);
+    }
+
+    private static NpcPose stands(int time, boolean alone) {
+        return AmeliePose.stand(NpcPose.of(Gesture.STAND, 0, time, 0, 0), time, alone);
     }
 
     @Test

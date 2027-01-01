@@ -676,6 +676,9 @@ final class NpcFigure {
     private NpcPose wanted() {
         if (!down()) {
             NpcPose own = NpcPose.of(gesture, age, clock, headYaw, headPitch);
+            if (radio() && (gesture == Gesture.STAND || gesture == Gesture.NOD) && !walks() && grip <= 0) {
+                return AmeliePose.stand(own, clock, partners.isEmpty());
+            }
             return radio() && OTHER_HAND.contains(gesture) ? own.otherHand() : own;
         }
         if (stance.upright && !StancePose.seated(gesture)) { // he talks already while his arms come down

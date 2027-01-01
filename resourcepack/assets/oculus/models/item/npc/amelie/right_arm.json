@@ -1,6 +1,6 @@
 {
   "texture_size": [64, 64],
-  "textures": { "skin": "oculus:item/npc/amelie", "gear": "oculus:item/npc/amelie_gear", "particle": "oculus:item/npc/amelie" },
+  "textures": { "skin": "oculus:item/npc/amelie", "gear": "oculus:item/npc/amelie_gear", "hair": "oculus:item/npc/amelie_hair", "particle": "oculus:item/npc/amelie" },
   "elements": [
 { "from": [7.0, 4.0, 6.0], "to": [10.0, 10.0, 10.0], "faces": {
   "east": { "uv": [10.0, 5.0, 11.0, 6.5], "texture": "#skin" },

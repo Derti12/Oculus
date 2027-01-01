@@ -66,7 +66,7 @@ java -Djava.awt.headless=true -Dfile.encoding=UTF-8 tools/PackGenerator.java res
 | Дубинка и наручники | `textures/item/guard/`, `models/item/guard/` |
 | Торговец | `items/npc/merchant/`, `models/item/npc/merchant/`, `textures/item/npc/merchant.png` (рисует `tools/Merchant.java`) |
 | Герби, пенёк | `items/npc/stump/`, `models/item/npc/stump/`, `textures/item/npc/stump.png` (рисует `tools/Stump.java`) |
-| Амелия Роше | `items/npc/amelie/`, `models/item/npc/amelie/`, `textures/item/npc/amelie.png` (скин) и `amelie_gear.png` (колонка, очки, бейдж); рисует `tools/Amelie.java` |
+| Амелия Роше | `items/npc/amelie/`, `models/item/npc/amelie/`, `textures/item/npc/amelie.png` (скин), `amelie_hair.png` (длинные волосы на спине и груди, два слоя) и `amelie_gear.png` (колонка, очки, бейдж); рисует `tools/Amelie.java` |
 | Тело для любого скина | `items/npc/any/`, `models/item/npc/any/`, карта пикселей `skin_map.json` (делает `tools/Canvas.java`) |
 | Механик | `items/npc/`, `models/item/npc/`, скин `textures/item/npc/mechanic.png` (исходник — `tools/npc/mechanic.png`) |
 | Разговор с NPC | `textures/talk/`, шрифты `font/talk.json` и `font/talk/`; ответы — `textures/holo/option_*.png`; вид «Грибница» (сон заражённых) — `mycel_*.png` и `option_mycel_*.png` |

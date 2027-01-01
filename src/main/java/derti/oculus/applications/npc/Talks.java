@@ -8,15 +8,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * New things to talk about for the merchant and Gerbi who stand on a server already. It is done once, see
+ * New things to talk about for the merchant, Gerbi and Amélie who stand on a server already. It is done once, see
  * {@link #VERSION}: a question that an admin removes afterwards stays away.
  */
 public final class Talks {
 
     /** Of the dialogues in npcs.yml. */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     /** The dialogue of Gerbi in 1.26.0, if nobody has changed a word of it. */
     static final int GERBI_BEFORE = -863178205;
+    /** The same for Amélie in 1.28.0. */
+    static final int AMELIE_BEFORE = 536027418;
 
     /** What they said in 1.27.0, by the question; whoever still says it word by word says the new things instead. */
     private static final List<List<String>> OLD = List.of(
@@ -37,7 +39,9 @@ public final class Talks {
      */
     public static NpcCard renew(NpcCard card, int version) {
         NpcCard now = version < 2 ? added(card) : version < 3 ? reworded(card) : card;
-        return version < 4 ? aboutAmelie(now) : now;
+        now = version < 4 ? aboutAmelie(now) : now;
+        boolean amelie = version < 5 && card.look() != null && card.look().amelie() && signature(card) == AMELIE_BEFORE;
+        return amelie ? replaced(card, Amelie.card()) : now;
     }
 
     private static NpcCard aboutAmelie(NpcCard card) {
@@ -65,16 +69,21 @@ public final class Talks {
             if (signature(card) != GERBI_BEFORE) {
                 return with(card, now.topic(NpcCard.START).answers(), NpcCard.ABOUT_MECHANIC);
             }
-            NpcCard changed = card;
-            for (Map.Entry<String, Topic> topic : now.topics().entrySet()) {
-                changed = changed.withTopic(topic.getKey(), topic.getValue());
-            }
-            return changed;
+            return replaced(card, now);
         }
         if (card.isMerchant()) {
             return with(card, NpcCard.merchant().topic(NpcCard.START).answers(), NpcCard.ABOUT_GERBI, NpcCard.ABOUT_MECHANIC);
         }
         return card;
+    }
+
+    /** All topics of the other one; the name, the clothes and the place stay. */
+    private static NpcCard replaced(NpcCard card, NpcCard now) {
+        NpcCard changed = card;
+        for (Map.Entry<String, Topic> topic : now.topics().entrySet()) {
+            changed = changed.withTopic(topic.getKey(), topic.getValue());
+        }
+        return changed;
     }
 
     /** Puts these questions before the last answer, with which the player goes. */

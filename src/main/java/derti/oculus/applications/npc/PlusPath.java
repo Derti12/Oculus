@@ -2,7 +2,6 @@ package derti.oculus.applications.npc;
 
 import static derti.oculus.applications.npc.MerchantPose.pulse;
 import static derti.oculus.applications.npc.MerchantPose.ramp;
-import static derti.oculus.applications.npc.MerchantPose.snap;
 
 import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.applications.npc.NpcPose.Placed;
@@ -95,6 +94,15 @@ final class PlusPath {
     private double looksAcross;
     private double looksDown;
 
+    /** Hips, how the body leans, the head, the hands, and how far the elbows are out. */
+    private static final int HIPS = 0;
+    private static final int LEANS = 3;
+    private static final int HEAD = 6;
+    private static final int RIGHT = 9;
+    private static final int LEFT = 12;
+    private static final int SPREAD = 15;
+    private final Springs springs = new Springs(SPREAD + 1).head(HEAD).hand(RIGHT).hand(LEFT);
+
     PlusPath(Shot shot) {
         this(shot, true);
     }
@@ -103,6 +111,8 @@ final class PlusPath {
     PlusPath(Shot shot, boolean window) {
         this.shot = shot;
         this.window = window;
+        goals();
+        springs.settle();
     }
 
     /** @param mycelium its window is open */
@@ -112,6 +122,9 @@ final class PlusPath {
         grabbed = Math.clamp(grabbed + (mycelium && gone == 0 ? 1 : -1), 0, GRAB);
         looksAcross += (across - looksAcross) * 0.16;
         looksDown += (down - looksDown) * 0.16;
+        goals();
+        // In time for the sound at the temple and for the end; between them without any hurry.
+        springs.move(Math.max(0.75 * (1 - ramp(age, TOUCHES, TOUCHES + 10)), 0.75 * ramp(gone, 1, 4)));
     }
 
     int age() {
@@ -140,7 +153,7 @@ final class PlusPath {
 
     /** From 0 to 1: the hand is at the temple. */
     double raised() {
-        return snap(age, 2, TOUCHES - 2) * (1 - ramp(gone, 1, OVER));
+        return ramp(age, 0, TOUCHES - 2) * (1 - ramp(gone, 0, OVER - 3));
     }
 
     /** From 0 to 1: both hands hold the head. */
@@ -158,34 +171,61 @@ final class PlusPath {
     }
 
     Map<Part, Placed> body() {
+        Puppet puppet = new Puppet();
+        puppet.hip.add(now(HIPS));
+        puppet.body = MerchantPose.turn(springs.at[LEANS], springs.at[LEANS + 1], springs.at[LEANS + 2]);
+        puppet.head = MerchantPose.turn(springs.at[HEAD], springs.at[HEAD + 1], springs.at[HEAD + 2]);
+        puppet.spread = (float) Math.clamp(springs.at[SPREAD], 0, 1);
+        puppet.hands[0].set(now(RIGHT));
+        puppet.hands[1].set(now(LEFT));
+        puppet.soles[0].set(-2.4f, 0, 0.6f);
+        puppet.soles[1].set(2.3f, 0, -0.6f);
+        return puppet.place();
+    }
+
+    private Vector3f now(int which) {
+        return new Vector3f((float) springs.at[which], (float) springs.at[which + 1], (float) springs.at[which + 2]);
+    }
+
+    private void goal(int which, double x, double y, double z) {
+        springs.goal[which] = x;
+        springs.goal[which + 1] = y;
+        springs.goal[which + 2] = z;
+    }
+
+    private void goals() {
         double raised = raised();
         double held = held();
         double presses = (1 - held) * (pulse(age, TOUCHES - 2, 6) + pulse(age, tapped, TAP));
         double breath = Math.sin(age * (0.09 + 0.05 * held));
         double shakes = held * Math.sin(age * 0.9) * (0.6 + 0.4 * Math.sin(age * 0.13));
-        Puppet puppet = new Puppet();
-        puppet.hip.add(0, (float) (held * (-1.1 + 0.25 * breath)), (float) (-1.6 * held));
-        puppet.body = MerchantPose.turn(0.6 * breath + held * (17 + 2 * breath), -14 - 8 * raised - 2 * held, -1.5 * raised * (1 - held));
+        double sways = 0.5 * Math.sin(age * 0.045) * (1 - held);
+        goal(HIPS, sways, held * (-1.1 + 0.25 * breath), -1.6 * held);
+        goal(LEANS, 0.6 * breath + held * (17 + 2 * breath), -14 - 8 * raised - 2 * held, -1.5 * raised * (1 - held) - 1.2 * sways);
         // First down, as one who listens into themselves; then over the window and to what was clicked.
         double sees = !window ? 0 : ramp(age, OPENS, STILL + 2) * (1 - ramp(gone, 1, OVER)) * (1 - held);
         double turns = -20 - 22 * sees + 9 * sees * looksAcross + sees * 2.6 * Math.sin(age * 0.047) + held * (-5 + 5 * Math.sin(age * 0.11));
         double nods = 13 * raised * (1 - sees) * (1 - held) + sees * (1 + 8 * looksDown + 1.8 * Math.sin(age * 0.071)) + 1.5 * presses
                 + held * (39 + 3 * breath);
         double tilts = sees * 1.6 * Math.sin(age * 0.039) + 3 * raised * (1 - held) + held * 6 * Math.sin(age * 0.083) + 1.3 * shakes;
-        puppet.head = MerchantPose.turn(nods, turns + 1.6 * shakes, tilts);
-        puppet.spread = (float) held;
+        goal(HEAD, nods, turns + 1.6 * shakes, tilts);
+        springs.goal[SPREAD] = held;
 
+        // The hands go where the head is going.
+        Puppet puppet = new Puppet();
+        puppet.hip.add((float) springs.goal[HIPS], (float) springs.goal[HIPS + 1], (float) springs.goal[HIPS + 2]);
+        puppet.body = MerchantPose.turn(springs.goal[LEANS], springs.goal[LEANS + 1], springs.goal[LEANS + 2]);
+        puppet.head = MerchantPose.turn(nods, turns + 1.6 * shakes, tilts);
         Vector3f neck = puppet.body.transform(new Vector3f(0, 12, 0)).add(puppet.hip);
         Vector3f temple = puppet.head.transform(new Vector3f(TEMPLE).add((float) (0.75 * presses - 0.3), 0, 0).lerp(holds(-1), (float) held)).add(neck);
         Vector3f hangs = beside(puppet, -1, breath);
         // Not through the chest, but in a bow before it.
-        puppet.hands[0].set(curve(hangs, bow(puppet, -1, hangs, temple), temple, (float) raised));
+        Vector3f right = curve(hangs, bow(puppet, -1, hangs, temple), temple, (float) raised);
+        goal(RIGHT, right.x, right.y, right.z);
         Vector3f left = beside(puppet, 1, breath);
         Vector3f other = puppet.head.transform(holds(1)).add(neck);
-        puppet.hands[1].set(curve(left, bow(puppet, 1, left, other), other, (float) held));
-        puppet.soles[0].set(-2.4f, 0, 0.6f);
-        puppet.soles[1].set(2.3f, 0, -0.6f);
-        return puppet.place();
+        Vector3f helps = curve(left, bow(puppet, 1, left, other), other, (float) held);
+        goal(LEFT, helps.x, helps.y, helps.z);
     }
 
     private static Vector3f holds(int side) {

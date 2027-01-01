@@ -487,13 +487,19 @@ final class NpcPose {
     static double forward(double phase, double speed) {
         double ground = ground(speed);
         double step = step(speed);
-        return phase < ground ? step / 2 - step * phase / ground : -step / 2 + step * smooth((phase - ground) / (1 - ground));
+        if (phase < ground) {
+            return step / 2 - step * phase / ground;
+        }
+        // It leaves the ground and comes back to it as fast as the ground goes by, so there is no jerk in a step.
+        double part = (phase - ground) / (1 - ground);
+        double slope = -step * (1 - ground) / ground;
+        return -step / 2 + step * smooth(part) + slope * part * (1 - part) * (1 - 2 * part);
     }
 
     /** How high a foot is on its way to the front, from 0 to 1. */
     static double lifted(double phase, double speed) {
         double ground = ground(speed);
-        return phase < ground ? 0 : Math.sin(Math.PI * (phase - ground) / (1 - ground));
+        return phase < ground ? 0 : Math.pow(Math.sin(Math.PI * (phase - ground) / (1 - ground)), 1.4);
     }
 
     /** Of the hip above the lowest edge of the sole, when the foot is there. */

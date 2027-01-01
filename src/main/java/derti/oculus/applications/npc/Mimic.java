@@ -2,6 +2,7 @@ package derti.oculus.applications.npc;
 
 import java.util.Locale;
 import java.util.random.RandomGenerator;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The face of somebody who talks: a few dots of his skin that become a mouth, eyes that blink and a brow, as far as they
@@ -23,6 +24,9 @@ final class Mimic {
      * @param wordless there is no text at all, somebody only looks at a gesture
      */
     record Beat(int number, int since, double talks, boolean wordless) {
+
+        /** Of somebody who says nothing. */
+        static final Beat SILENT = new Beat(0, 1000, 0, false);
     }
 
     /** Ticks a shape stays at least: ten of them in a second are as quick as talking looks. */
@@ -30,7 +34,7 @@ final class Mimic {
     /** Ticks until the mouth may be wide open again; otherwise he would be shouting. */
     static final int CALM = 9;
     /** Letters a phrase has at least, and after which one without a comma ends at the next gap. */
-    private static final int PHRASE = 24;
+    static final int PHRASE = 24;
     private static final int LONG = 64;
     /** More letters than this at once were not spoken: the player did not want to wait. */
     private static final int SKIPPED = 12;
@@ -45,8 +49,9 @@ final class Mimic {
     private static final String STOPS = ".!?…";
     private static final String BREAKS = STOPS + ",;:—–";
 
-    private final Bearing bearing;
+    private final @Nullable Bearing bearing;
     private final RandomGenerator random;
+    private final int phrase;
     private Mouth mouth = Mouth.SHUT;
     private int shaped;
     private int calm;
@@ -65,8 +70,15 @@ final class Mimic {
     private boolean again;
 
     Mimic(Bearing bearing, RandomGenerator random) {
+        this(bearing, random, PHRASE);
+    }
+
+    /** @param bearing {@code null}: he has a face of his own, only his phrases are counted @param phrase letters one has at least */
+    Mimic(@Nullable Bearing bearing, RandomGenerator random, int phrase) {
         this.bearing = bearing;
         this.random = random;
+        this.phrase = phrase;
+        letters = phrase;
     }
 
     /** One tick of his words, also when none of them comes. @param from,to letters of it that were said now */
@@ -74,7 +86,7 @@ final class Mimic {
         unheard = 0;
         if (from == 0 && to > 0) {
             broken = true; // a new line
-            letters = PHRASE;
+            letters = phrase;
         }
         if (to <= from) {
             return;
@@ -83,7 +95,7 @@ final class Mimic {
             shape(Mouth.SHUT, true);
             asks = false;
             broken = true;
-            letters = PHRASE;
+            letters = phrase;
             return;
         }
         silent = 0;
@@ -91,7 +103,7 @@ final class Mimic {
         for (int i = 0; i < now.length(); i++) {
             char letter = now.charAt(i);
             if (Character.isLetterOrDigit(letter)) {
-                if (broken && letters >= PHRASE) {
+                if (broken && letters >= phrase) {
                     number++;
                     since = 0;
                     letters = 0;
@@ -183,8 +195,8 @@ final class Mimic {
 
     /** Model of his head now. @param asleep his eye is shut, @param raised the brow is up, whatever he says */
     String model(boolean asleep, boolean raised) {
-        String eyes = asleep || blink > 0 ? "blink" : bearing.brow && (raised || asks) ? "brow" : "look";
-        return model(eyes, bearing.mouth ? mouth : Mouth.SHUT);
+        String eyes = asleep || blink > 0 ? "blink" : bearing != null && bearing.brow && (raised || asks) ? "brow" : "look";
+        return model(eyes, bearing != null && bearing.mouth ? mouth : Mouth.SHUT);
     }
 
     static String model(String eyes, Mouth mouth) {

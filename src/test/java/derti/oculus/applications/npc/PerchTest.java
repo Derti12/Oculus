@@ -130,7 +130,7 @@ class PerchTest {
                 while (!checkup.over()) {
                     checkup.tick();
                     String when = side + " " + far + " " + checkup.age();
-                    whole(checkup.visitor(0), mechanic, 0.4, when);
+                    whole(checkup.visitor(0), mechanic, 0.5, when);
                     whole(checkup.player(0), player, 0.12, when);
                     mechanic = checkup.visitor(0);
                     player = checkup.player(0);

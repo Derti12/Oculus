@@ -75,9 +75,9 @@ final class Gift {
     private final Vector3f eyes;
     /** On which side the cameras are: 1 to the left of the player. */
     private final float side;
-    private final double[] at = new double[AXES];
-    private final double[] speed = new double[AXES];
-    private final double[] goal = new double[AXES];
+    private final Springs springs = new Springs(AXES).head(HEAD_PITCH).hand(RIGHT).hand(LEFT);
+    private final double[] at = springs.at;
+    private final double[] goal = springs.goal;
     private int age;
     /** Ticks since the player has decided; 0: not yet. */
     private int since;
@@ -93,7 +93,7 @@ final class Gift {
         this.eyes = eyes;
         this.side = side < 0 ? -1 : 1;
         goals();
-        System.arraycopy(goal, 0, at, 0, AXES);
+        springs.settle();
     }
 
     int age() {
@@ -133,11 +133,7 @@ final class Gift {
         since += since > 0 ? 1 : 0;
         grip = since <= GRABS ? new Vector3f(fist) : grip;
         goals();
-        double quick = taken ? pulse(since, 0, GRABS + 6) : 0;
-        for (int i = 0; i < AXES; i++) {
-            speed[i] += (goal[i] - at[i]) * mix(i >= RIGHT ? 0.09 : 0.11, 0.3, quick) - speed[i] * mix(0.5, 0.66, quick);
-            at[i] += speed[i];
-        }
+        springs.move(taken ? 0.6 * pulse(since, 0, GRABS + 6) : 0);
         thing = new Vector3f(fist).lerp(between(), (float) given());
         calm.lerp(thing, age < SHOWN ? 1 : 0.22f);
     }

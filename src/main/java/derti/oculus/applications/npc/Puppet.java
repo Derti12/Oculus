@@ -18,6 +18,8 @@ final class Puppet {
 
     static final float PIXEL = NpcPose.SCALE / 16;
     private static final float THIGH = 6;
+    /** A hand does not come nearer to its shoulder. */
+    private static final float ROUND = 5.5f;
 
     final Vector3f hip = new Vector3f(0, 12, 0);
     Quaternionf body = new Quaternionf();
@@ -39,8 +41,13 @@ final class Puppet {
             boolean right = i == 0;
             int side = right ? -1 : 1;
             Vector3f shoulder = body.transform(new Vector3f(side * 5, 10, 0)).add(hip);
-            Vector3f back = body.transform(new Vector3f(side * 0.55f, -0.75f, -0.45f).lerp(new Vector3f(side * 0.9f, -0.55f, 0.3f), spread)).normalize();
             Vector3f hand = new Vector3f(hands[i]);
+            MerchantPose.ease(shoulder, hand, NpcPose.ELBOW + NpcPose.HAND);
+            float near = Math.max(0, 1 - hand.distance(shoulder) / ROUND);
+            if (near > 0) { // round the shoulder and not through it, or the elbow would not know where to go
+                hand.add(body.transform(new Vector3f(side * 0.5f, -0.35f, 0.8f)).mul(ROUND * (float) NpcPose.smooth(near)));
+            }
+            Vector3f back = MerchantPose.elbow(body, side, new Vector3f(hand).sub(shoulder), new Vector3f(side * 0.55f, -0.75f, -0.45f), spread);
             Vector3f elbow = bend(shoulder, hand, NpcPose.ELBOW, NpcPose.HAND, back);
             Vector3f front = new Vector3f(back).negate();
             parts.put(right ? Part.RIGHT_ARM : Part.LEFT_ARM, placed(shoulder, aim(new Vector3f(elbow).sub(shoulder), front)));

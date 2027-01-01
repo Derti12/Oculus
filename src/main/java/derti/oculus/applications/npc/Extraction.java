@@ -4,6 +4,7 @@ import static derti.oculus.applications.npc.MerchantPose.pulse;
 import static derti.oculus.applications.npc.MerchantPose.ramp;
 import static derti.oculus.applications.npc.MerchantPose.snap;
 
+import derti.oculus.applications.npc.NpcPose.Part;
 import derti.oculus.applications.npc.NpcPose.Placed;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -45,11 +46,7 @@ final class Extraction extends Visit {
     void tick() {
         super.tick();
         if (age() >= GRIPS && age() < OUT) { // his fist does not slip
-            Vector3f held = his(target());
-            int pulls = pulls();
-            at[pulls] = held.x;
-            at[pulls + 1] = held.y;
-            at[pulls + 2] = held.z;
+            hold(pulls(), his(target()));
         }
     }
 
@@ -66,7 +63,8 @@ final class Extraction extends Visit {
 
     /** His fist, where its model ends. */
     Vector3f fist() {
-        return outside(now(pulls()));
+        Placed forearm = visitor(0).get(side > 0 ? Part.RIGHT_FOREARM : Part.LEFT_FOREARM); // where it is, and not where he wants it
+        return forearm.turn().transform(new Vector3f(0, -NpcPose.HAND * PIXEL * NpcPose.Build.BROKER.tall(), 0)).add(forearm.at());
     }
 
     /** Which pull begins just now, from 1; 0: none. */
@@ -94,6 +92,11 @@ final class Extraction extends Visit {
         return Math.max(pull, ramp(age(), LAST, OUT) * (1 - snap(age(), OUT, 6)));
     }
 
+    /** Before he pulls he leans in, from 0 to 1. */
+    private double gathers() {
+        return Math.max(Math.max(pulse(age(), TUGS[0] - 9, 11), pulse(age(), TUGS[1] - 9, 11)), pulse(age(), LAST - 9, 12));
+    }
+
     /** How far the fist has pulled the wires out, in pixels. */
     private double loose() {
         return 1.9 * snap(age(), TUGS[0] + 1, 4) + 1.7 * snap(age(), TUGS[1] + 1, 4) + 1.6 * ramp(age(), LAST, OUT);
@@ -105,12 +108,13 @@ final class Extraction extends Visit {
         double held = ramp(age, TOUCHES - 5, TOUCHES + 6) * (1 - ramp(age, OUT + 1, OUT + 10));
         double nears = ramp(age, 4, THERE) * (1 - ramp(age, GOES, GOES + 16));
         double pull = pull();
+        double gathers = gathers();
         double trembles = held * (0.4 + pull) * Math.sin(age * 1.9);
         double freed = pulse(age, OUT, 24);
         double dizzy = ramp(age, OUT + 6, OUT + 24) * (1 - ramp(age, HANGS, GOES + 8));
         goal[HEAD_YAW] = -side * 20 * held + side * 14 * nears * (1 - held) + 9 * dizzy * Math.sin(age * 0.11);
         goal[HEAD_PITCH] = mix(-8 * nears, 5, held) + breath + trembles + 16 * freed + 9 * dizzy;
-        goal[HEAD_ROLL] = side * (13 * held - 17 * pull + 12 * freed - 4 * dizzy);
+        goal[HEAD_ROLL] = side * (13 * held - 17 * pull + 5 * gathers + 12 * freed - 4 * dizzy);
         goal[PITCH] = breath - 3 * nears + 9 * freed + 5 * dizzy;
         goal[YAW] = -side * 5 * held;
         goal[KNEES] = 1.3 * freed + 0.3 * dizzy;
@@ -122,8 +126,8 @@ final class Extraction extends Visit {
         double works = ramp(age, THERE - 2, TOUCHES) * (1 - ramp(age, OUT + 2, OUT + 12));
         double looks = ramp(age, OUT + 6, LOOKS + 4) * (1 - ramp(age, HANGS + 6, GOES));
         double hangs = ramp(age, DIES + 4, HANGS) * (1 - ramp(age, HANGS + 4, GOES));
-        goal[HIS] = 1 + breath + 8 * works - 13 * pull - 7 * freed;
-        goal[HIS + 1] = -side * 7 * pull;
+        goal[HIS] = 1 + breath + 8 * works + 6 * gathers - 13 * pull - 7 * freed;
+        goal[HIS + 1] = side * 4 * gathers - side * 7 * pull;
         goal[HIS + 2] = 4 - 2 * works + 15 * looks + 12 * hangs;
         goal[HIS + 3] = side * 7 * works - side * 32 * looks * (1 - hangs);
         goal[HIS + 4] = side * 7 * works + side * 8 * looks * ramp(age, LOOKS + 12, LOOKS + 24) * (1 - hangs);

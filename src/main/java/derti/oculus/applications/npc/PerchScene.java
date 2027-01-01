@@ -88,7 +88,7 @@ final class PerchScene {
         if (perch.age() == 0) {
             figure.vanish(viewer, true);
         }
-        perch.tick();
+        perch.tick(figure.beat());
         if (perch.films()) {
             View view = perch.view();
             camera.film(stage.world(view), view.shot() != shot);

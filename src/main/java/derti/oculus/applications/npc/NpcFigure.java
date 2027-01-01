@@ -284,7 +284,8 @@ final class NpcFigure {
         airing = 0;
         bearing = Bearing.of(models);
         motion = bearing == null ? null : new Motion(bearing);
-        mimic = bearing == null ? null : new Mimic(bearing, ThreadLocalRandom.current());
+        mimic = bearing != null ? new Mimic(bearing, ThreadLocalRandom.current()) : owl == null && stump == null ? null
+                : new Mimic(null, ThreadLocalRandom.current(), stump != null ? StumpPose.PHRASE : Mimic.PHRASE);
         pockets = bearing == Bearing.MECHANIC ? new Pockets(ThreadLocalRandom.current()) : null;
         murmur = "";
     }
@@ -1219,12 +1220,15 @@ final class NpcFigure {
         kneeling += ((kneels ? 1 : 0) - kneeling) * 0.14;
         sees = seen != null;
         if (mimic != null) {
-            frown(mimic);
+            mimic.tick();
+            if (bearing != null) {
+                frown(mimic);
+            }
         }
         look(seen, partner != null && host == null && ready || partner == null && faces || stump != null && seen != null && !walks());
-        draw(motion != null ? STEP_GLIDE : GLIDE); // what is smooth already must not be smoothed away
+        draw(mimic != null ? STEP_GLIDE : GLIDE); // what is smooth already must not be smoothed away
         if (owl != null) {
-            glide = owl.sharp() ? 1 : GLIDE;
+            glide = owl.sharp() ? 1 : STEP_GLIDE;
             owl.heard().forEach(cue -> sound(settings, cue));
         }
     }
@@ -1371,7 +1375,6 @@ final class NpcFigure {
 
     /** Another head for every shape of his mouth. */
     private void frown(Mimic mimic) {
-        mimic.tick();
         boolean sleeps = gesture == Gesture.SLEEP && age > SECOND || gesture == Gesture.STRETCH && age > 12 && age < 34;
         boolean wonders = pockets != null && pockets.find() != null && pockets.age() >= Pockets.LOOKS && pockets.age() < Pockets.LOOKS + SECOND;
         String model = mimic.model(sleeps, gesture == Gesture.START || gesture == Gesture.SHRUG || wonders);
@@ -1498,11 +1501,16 @@ final class NpcFigure {
         return nearest;
     }
 
+    /** Where he is in his words. */
+    Mimic.Beat beat() {
+        return mimic == null ? Mimic.Beat.SILENT : mimic.beat();
+    }
+
     private void draw(int ticks) {
         if (owl != null) {
             owl.angry(grudge.angry());
             owl.walk(stride, walking, pace());
-            owl.tick(gesture, age, sees, headYaw, headPitch, walks() ? 0 : kneeling);
+            owl.tick(gesture, age, sees, headYaw, headPitch, walks() ? 0 : kneeling, beat());
             drawn = owl.place(yaw);
             int smooth = ticks > 0 && owl.sharp() ? 1 : ticks; // a blow that is smoothed is a stroke
             parts.forEach((part, display) -> put(display, drawn.get(part), build.scale(part), smooth));
@@ -1511,9 +1519,9 @@ final class NpcFigure {
         }
         if (stump != null) {
             stump.walk(stride, walking);
-            stump.tick(gesture, age, sees, headYaw, headPitch);
+            stump.tick(gesture, age, sees, headYaw, headPitch, beat());
             drawn = stump.place(yaw);
-            parts.forEach((part, display) -> put(display, drawn.get(part), build.scale(part), walks() && ticks > 0 ? STEP_GLIDE : ticks));
+            parts.forEach((part, display) -> put(display, drawn.get(part), build.scale(part), ticks));
             turnPlain();
             return;
         }

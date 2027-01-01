@@ -59,7 +59,7 @@ final class Checkup extends Visit {
         int feels = side > 0 ? HIS_RIGHT : HIS_LEFT;
         int holds = side > 0 ? HIS_LEFT : HIS_RIGHT;
         double searches = 0.5 * Math.sin(age * 0.5) * ramp(age, TOUCHES, TOUCHES + 6);
-        reach(feels, his(onHead(side * (TEMPLE_X + 2.2f), TEMPLE_Y - 0.6f + (float) searches, TEMPLE_Z + 3.2f)), works);
+        reach(feels, his(onHead(side * (TEMPLE_X + 1.8f), TEMPLE_Y - 0.6f + (float) searches, TEMPLE_Z + 2.7f)), works);
         reach(holds, his(onHead(-side * 2.6f, 0.4f, 5.6f)), works);
         int nearer = side > 0 ? HIS_RIGHT : HIS_LEFT;
         reach(nearer, new Vector3f(side > 0 ? -1.6f : 1.6f, 23.4f, 6.4f), thinks); // to his chin

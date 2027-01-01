@@ -121,9 +121,9 @@ final class NightmarePath {
     /** Somebody who sits, on springs. */
     private static final class Sitter {
 
-        private final double[] at = new double[AXES];
-        private final double[] speed = new double[AXES];
-        private final double[] goal = new double[AXES];
+        private final Springs springs = new Springs(AXES).head(HEAD_PITCH).hand(RIGHT).hand(LEFT);
+        private final double[] at = springs.at;
+        private final double[] goal = springs.goal;
         /** From 0, sitting, to 1, standing. */
         private double stands;
         /** From 0 to 1: two steps, first with the right foot. */
@@ -153,12 +153,6 @@ final class NightmarePath {
             goal[HEAD_ROLL] = headRoll;
         }
 
-        private void move(double quick) {
-            for (int i = 0; i < AXES; i++) {
-                speed[i] += (goal[i] - at[i]) * (0.12 + 0.3 * quick) - speed[i] * (0.52 + 0.2 * quick);
-                at[i] += speed[i];
-            }
-        }
 
         private Vector3f neck() {
             return turn(at[LEAN], at[TWIST], at[ROLL]).transform(new Vector3f(0, 12, 0)).add(hip());
@@ -203,8 +197,8 @@ final class NightmarePath {
 
     NightmarePath() {
         goals();
-        System.arraycopy(player.goal, 0, player.at, 0, AXES);
-        System.arraycopy(copy.goal, 0, copy.at, 0, AXES);
+        player.springs.settle();
+        copy.springs.settle();
     }
 
     void tick() {
@@ -213,12 +207,12 @@ final class NightmarePath {
         voiced += (voice - voiced) * 0.4;
         voice *= 0.6;
         goals();
-        player.move(Math.max(pulse(age, LIGHT, 20), pulse(age, THROWS - 8, 24)));
+        player.springs.move(Math.max(pulse(age, LIGHT, 20), pulse(age, THROWS - 8, 24)));
         double quick = pulse(age, TORN - 4, 26);
         for (int tug : TUGS) {
             quick = Math.max(quick, pulse(age, tug - 2, 14));
         }
-        copy.move(Math.max(quick, Math.max(pulse(age, LAUGHS - 2, 30), Math.max(ramp(gone, CLAPS - 6, CLAPS) * (1 - ramp(gone, TURNS - 6, TURNS)), pulls()))));
+        copy.springs.move(Math.max(quick, Math.max(pulse(age, LAUGHS - 2, 30), Math.max(ramp(gone, CLAPS - 6, CLAPS) * (1 - ramp(gone, TURNS - 6, TURNS)), pulls()))));
         if (age == FLIES) {
             thrown = held();
         }

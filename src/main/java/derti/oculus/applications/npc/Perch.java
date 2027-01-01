@@ -73,14 +73,16 @@ final class Perch {
     private final int side;
     private final RandomGenerator random;
     private final StumpPose stump;
-    private final double[] at = new double[AXES];
-    private final double[] speed = new double[AXES];
-    private final double[] goal = new double[AXES];
+    private final Springs springs = new Springs(AXES).head(HEAD_PITCH).hand(RIGHT).hand(LEFT);
+    private final double[] at = springs.at;
+    private final double[] goal = springs.goal;
     private final List<Key> way = new ArrayList<>();
     private final List<Cue> heard = new ArrayList<>();
     /** Ticks since the last of {@link #way} that he has passed. */
     private int gone;
     private Key from;
+    /** How fast he was there. */
+    private Vector3f fast = new Vector3f();
     private Vector3f spot;
     private Quaternionf facing;
     private double phase;
@@ -127,7 +129,7 @@ final class Perch {
         go(3, new Vector3f(8.6f, 19.5f, BACK), behind, new Vector3f(0, 1, 0));
         shoulder(3);
         goals();
-        System.arraycopy(goal, 0, at, 0, AXES);
+        springs.settle();
     }
 
     // ── his way ──────────────────────────────────────────────────
@@ -188,6 +190,7 @@ final class Perch {
     private void arrive() {
         if (!way.isEmpty()) {
             from = way.getLast();
+            fast = new Vector3f();
             way.clear();
             gone = 0;
         }
@@ -197,6 +200,7 @@ final class Perch {
     void part() {
         since = 1;
         from = new Key(new Vector3f(spot), new Quaternionf(facing), 0);
+        fast = new Vector3f();
         way.clear();
         gone = 0;
         Vector3f landing = new Vector3f(perched * 8, 0, 17);
@@ -223,6 +227,11 @@ final class Perch {
     }
 
     void tick() {
+        tick(Mimic.Beat.SILENT);
+    }
+
+    /** @param beat where he is in his words */
+    void tick(Mimic.Beat beat) {
         age++;
         since += since > 0 ? 1 : 0;
         acted++;
@@ -253,12 +262,9 @@ final class Perch {
         stump.beside(beside() ? perched : 0, way.isEmpty() && since == 0 && !hangs);
         // From the shoulder he looks at the face beside him; on his way ahead.
         boolean sits = way.isEmpty() && since == 0;
-        stump.tick(leaps ? Gesture.START : gesture, leaps ? Math.min(6, since) : acted, sits, sits ? perched * 26 : 0, -8);
+        stump.tick(leaps ? Gesture.START : gesture, leaps ? Math.min(6, since) : acted, sits, sits ? perched * 26 : 0, -8, beat);
         goals();
-        for (int i = 0; i < AXES; i++) {
-            speed[i] += (goal[i] - at[i]) * 0.13 - speed[i] * 0.5;
-            at[i] += speed[i];
-        }
+        springs.move(0);
         calm.lerp(new Vector3f(spot).mul(PIXEL), age < 3 ? 1 : 0.2f);
     }
 
@@ -276,16 +282,35 @@ final class Perch {
         Key to = way.getFirst();
         gone++;
         double part = Math.min(1, gone / (double) to.ticks());
-        spot = new Vector3f(from.at()).lerp(to.at(), (float) part);
+        boolean leaps = since > 0 && since <= LANDS;
+        Vector3f then = leaps || way.size() < 2 ? new Vector3f() : passes(from, to, way.get(1));
+        spot = leaps ? new Vector3f(from.at()).lerp(to.at(), (float) part) : curve(from.at(), fast, to.at(), then, (float) part, to.ticks());
         facing = new Quaternionf(from.turn()).slerp(to.turn(), (float) NpcPose.smooth(Math.min(1, part * 1.4)));
-        if (since > 0 && since <= LANDS) { // a jump
+        if (leaps) { // a jump
             spot.y += (float) (Math.sin(Math.PI * part) * 6);
         }
         if (gone >= to.ticks()) {
             from = to;
+            fast = then;
             way.removeFirst();
             gone = 0;
         }
+    }
+
+    /** How fast he goes by a place on his way, in pixels a tick; he stops where he only turns round. */
+    private static Vector3f passes(Key before, Key here, Key after) {
+        if (before.at().distance(here.at()) < 0.1f || here.at().distance(after.at()) < 0.1f) {
+            return new Vector3f();
+        }
+        return new Vector3f(after.at()).sub(before.at()).div(here.ticks() + after.ticks());
+    }
+
+    /** Round the corners instead of from one to the next. */
+    private static Vector3f curve(Vector3f from, Vector3f begins, Vector3f to, Vector3f ends, float part, int ticks) {
+        float two = part * part;
+        float three = two * part;
+        return new Vector3f(from).mul(2 * three - 3 * two + 1).add(new Vector3f(begins).mul((three - 2 * two + part) * ticks))
+                .add(new Vector3f(to).mul(3 * two - 2 * three)).add(new Vector3f(ends).mul((three - two) * ticks));
     }
 
     // ── what is asked about it ───────────────────────────────────
@@ -435,16 +460,20 @@ final class Perch {
         if (since == 0) {
             float far = Math.max(1.6f, home.z * PIXEL);
             if (age < FOOT - 1) { // low beside his way
-                return View.of(0, new Vector3f(side * 1.7f, 0.55f, far * 0.55f + 0.5f), new Vector3f(calm.x * 0.6f, calm.y + 0.3f, calm.z * 0.8f));
+                return View.between(0, new Vector3f(side * 1.75f, 0.62f, far * 0.55f + 0.7f), new Vector3f(side * 1.6f, 0.5f, far * 0.5f + 0.4f),
+                        new Vector3f(calm.x * 0.6f, calm.y + 0.3f, calm.z * 0.8f), new Vector3f(calm.x * 0.6f, calm.y + 0.3f, calm.z * 0.8f), age / (double) FOOT);
             }
             double rises = ramp(age, FOOT, UP + 6); // up with him, to where the conversation is seen from
             return View.between(1, new Vector3f(side * 0.95f, 0.8f, 1.75f), new Vector3f(side * 0.4f, 1.62f, 1.7f),
                     new Vector3f(0, 0.5f, 0), new Vector3f(0, 1.58f, 0), rises);
         }
         if (since < RUNS + 2) {
-            return View.of(2, new Vector3f(side * 1.9f, 1.15f, 2.5f), new Vector3f(0, 0.95f + 0.1f * calm.y, 0.35f));
+            return View.between(2, new Vector3f(side * 1.8f, 1.2f, 2.4f), new Vector3f(side * 2, 1.05f, 2.6f),
+                    new Vector3f(0, 0.95f + 0.1f * calm.y, 0.35f), new Vector3f(0, 0.9f + 0.1f * calm.y, 0.35f), since / (double) (RUNS + 2));
         }
         Vector3f there = new Vector3f(home).mul(PIXEL);
-        return View.of(3, new Vector3f(side * 0.85f, 1.75f, -1.05f), new Vector3f(there.x * 0.8f, there.y + 0.45f, Math.max(0.9f, there.z)));
+        Vector3f aim = new Vector3f(there.x * 0.8f, there.y + 0.45f, Math.max(0.9f, there.z));
+        return View.between(3, new Vector3f(side * 0.9f, 1.8f, -1.15f), new Vector3f(side * 0.8f, 1.72f, -0.9f), aim, aim,
+                Math.min(1, (since - RUNS - 2) / (double) (OVER - RUNS - 2)));
     }
 }
